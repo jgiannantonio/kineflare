@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the built Halation app in the background, so it survives your terminal closing.
+# Runs the built Kineflare app in the background, so it survives your terminal closing.
 #
 #   deploy/start.sh         real generations (TREG_TOKEN in .env.local, with its daily budget)
 #   deploy/start.sh mock    free sample files instead of real generations
@@ -13,7 +13,7 @@
 #   origin.txt     optional: the public https address, if the app sits behind a link or proxy
 #   engine/        optional: run Supercomputer on a Hermes agent (see docs/hermes-on-orgo.md)
 #     hermes-api.key   the agent's API key
-#     engine.token     the token the agent uses to call Halation's tools
+#     engine.token     the token the agent uses to call Kineflare's tools
 #     name.txt         the name members see (default: Hermes)
 #     url.txt          where the agent's API is (default: this machine's end of tunnel.sh)
 #     off              an empty file with this name turns the engine off
@@ -36,12 +36,12 @@ mkdir -p "$RUN_DIR"
 # Supercomputer cannot start cloud computers or connect outside apps by accident.
 vars=(
   "PATH=$PATH" "HOME=$HOME" "NODE_ENV=production"
-  "HALATION_DATA_DIR=$RUN_DIR/data"
+  "KINEFLARE_DATA_DIR=$RUN_DIR/data"
   "SUPER_MODE=mock"
 )
 if [ -s "$RUN_DIR/origin.txt" ]; then
   origin="$(tr -d ' \n\r' < "$RUN_DIR/origin.txt")"
-  vars+=("HALATION_ORIGIN=$origin")
+  vars+=("KINEFLARE_ORIGIN=$origin")
   case "$origin" in https://*) vars+=("COOKIE_SECURE=1") ;; esac
 fi
 if [ "${1:-}" = "mock" ]; then vars+=("TREG_MODE=mock"); fi

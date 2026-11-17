@@ -21,7 +21,7 @@ export const closable = {
 
 export type ClosableName = keyof typeof closable;
 
-const STORE = "halation:closed";
+const STORE = "kineflare:closed";
 
 function mark(name: ClosableName) {
   const root = document.documentElement;

@@ -205,7 +205,7 @@ interface PumpState {
   timer: ReturnType<typeof setInterval> | null;
   busy: boolean;
 }
-const pumpState: PumpState = ((globalThis as unknown as { __halationCinemaPump?: PumpState }).__halationCinemaPump ??= { timer: null, busy: false });
+const pumpState: PumpState = ((globalThis as unknown as { __kineflareCinemaPump?: PumpState }).__kineflareCinemaPump ??= { timer: null, busy: false });
 
 /** Feeds waiting items into free slots, and keeps a timer going while any batch runs. */
 export function pump() {

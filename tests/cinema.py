@@ -334,7 +334,7 @@ lines = payload.decode().strip().split("\r\n")
 check("export: csv shot list", s == 200 and "text/csv" in h.get("Content-Type", "") and lines[0].startswith('"Shot"') and len(lines) == 9, f"{s} {len(lines)}")
 s, h, payload = call("GET", f"/api/cinema/projects/{pid}/export?format=json", raw=True)
 data = json.loads(payload) if s == 200 else {}
-check("export: json project", s == 200 and data.get("format") == "halation-cinema" and len(data["scenes"]) == 2, f"{s}")
+check("export: json project", s == 200 and data.get("format") == "kineflare-cinema" and len(data["scenes"]) == 2, f"{s}")
 s, out = call("GET", f"/api/cinema/projects/{pid}/export?format=pdf")
 check("export: unknown format refused", s == 400, f"{s}")
 s, out = call("POST", f"/api/cinema/projects/{pid}/render")

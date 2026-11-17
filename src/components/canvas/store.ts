@@ -35,7 +35,7 @@ export interface Board {
   updatedAt: number;
 }
 
-const PREFIX = "halation.canvas.v1:";
+const PREFIX = "kineflare.canvas.v1:";
 const memory = new Map<string, string>();
 let broken = false;
 const listeners = new Set<() => void>();

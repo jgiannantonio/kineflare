@@ -3,7 +3,7 @@
  * `Artwork` component in "@/ui" looks it up here. A name that is not listed is drawn as a
  * soft dark gradient, so a page is complete before its pictures exist.
  *
- * Every file listed here is our own: made with Halation or drawn for it, and stored under
+ * Every file listed here is our own: made with Kineflare or drawn for it, and stored under
  * /public/media. Never add a picture taken from another product or from the design.
  */
 export const media: Record<string, string> = {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stops the Halation server that deploy/start.sh started.
+# Stops the Kineflare server that deploy/start.sh started.
 set -uo pipefail
 
 RUN_DIR="$(cd "$(dirname "$0")" && pwd)/run"

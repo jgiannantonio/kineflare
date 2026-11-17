@@ -118,11 +118,11 @@ function searchModels(q: string) {
 /* ------------------------------- FTS5 index -------------------------------- */
 
 const REBUILD_MS = 60_000;
-const holder = globalThis as unknown as { __halationNotifyFts?: { ok: boolean; rebuiltAt: number } };
+const holder = globalThis as unknown as { __kineflareNotifyFts?: { ok: boolean; rebuiltAt: number } };
 
 /** Creates the trigram index on first use. False when this SQLite has no FTS5 or no trigram tokenizer. */
 function ftsReady(): boolean {
-  if (!holder.__halationNotifyFts) {
+  if (!holder.__kineflareNotifyFts) {
     let ok = false;
     try {
       db().exec(
@@ -132,9 +132,9 @@ function ftsReady(): boolean {
     } catch {
       ok = false;
     }
-    holder.__halationNotifyFts = { ok, rebuiltAt: 0 };
+    holder.__kineflareNotifyFts = { ok, rebuiltAt: 0 };
   }
-  const state = holder.__halationNotifyFts;
+  const state = holder.__kineflareNotifyFts;
   if (!state.ok) return false;
   try {
     const now = Date.now();

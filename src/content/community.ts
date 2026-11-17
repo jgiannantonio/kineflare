@@ -1,6 +1,6 @@
 /**
  * The words and lists of the Community, post, profile and contest screens. Layout comes from
- * the design; every word here is Halation's own.
+ * the design; every word here is Kineflare's own.
  */
 
 export const communityWords = {

@@ -1,6 +1,6 @@
 """Developer API, webhooks and MCP, in mock mode. Usage: developer.py <base-url>
 
-Webhook delivery checks need the server started with HALATION_ALLOW_LOCAL_WEBHOOKS=1
+Webhook delivery checks need the server started with KINEFLARE_ALLOW_LOCAL_WEBHOOKS=1
 (so it may call http://127.0.0.1). Without it, the test checks that the local URL is
 refused instead, and says so.
 """
@@ -115,10 +115,10 @@ HOOK = f"http://127.0.0.1:{receiver.server_address[1]}"
 
 
 def signature_ok(secret, item):
-    ts = item["headers"].get("halation-webhook-timestamp", "")
+    ts = item["headers"].get("kineflare-webhook-timestamp", "")
     want = "v1=" + hmac.new(secret.encode(), f"{ts}.".encode() + item["body"], hashlib.sha256).hexdigest()
     fresh = ts.isdigit() and abs(time.time() - int(ts)) < 300
-    return fresh and hmac.compare_digest(want, item["headers"].get("halation-webhook-signature", ""))
+    return fresh and hmac.compare_digest(want, item["headers"].get("kineflare-webhook-signature", ""))
 
 
 def wait_received(pred, seconds=20):
@@ -410,8 +410,8 @@ check("webhooks: signed out is 401", s == 401, f"{s}")
 
 s, out = a.call("POST", "/api/developer/webhooks", {"url": HOOK + "/ok", "description": "test receiver"})
 if s == 400 and err_code(out) == "invalid_url":
-    check("webhooks: local URL refused without HALATION_ALLOW_LOCAL_WEBHOOKS", True)
-    print("NOTE delivery checks skipped: start the server with HALATION_ALLOW_LOCAL_WEBHOOKS=1 to run them")
+    check("webhooks: local URL refused without KINEFLARE_ALLOW_LOCAL_WEBHOOKS", True)
+    print("NOTE delivery checks skipped: start the server with KINEFLARE_ALLOW_LOCAL_WEBHOOKS=1 to run them")
 else:
     HOOK_ID, SECRET = out.get("webhook", {}).get("id"), out.get("secret", "")
     check("webhooks: created with secret", s == 201 and SECRET.startswith("whsec_") and out["webhook"]["events"], f"{s} {str(out)[:160]}")
@@ -424,7 +424,7 @@ else:
 
     s, out = a.call("POST", f"/api/developer/webhooks/{HOOK_ID}/test")
     d = out.get("delivery", {})
-    got = wait_received(lambda i: i["headers"].get("halation-webhook-id") == d.get("id"), 5)
+    got = wait_received(lambda i: i["headers"].get("kineflare-webhook-id") == d.get("id"), 5)
     check("webhooks: test event delivered", s == 200 and d.get("status") == "delivered" and d.get("responseStatus") == 200 and got, f"{s} {str(out)[:200]}")
     check("webhooks: signature verifies", got and signature_ok(SECRET, got), "")
     check("webhooks: wrong secret does not verify", got and not signature_ok("whsec_wrong", got), "")

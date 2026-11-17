@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Give a Hermes agent Halation's tools: add the `halation` MCP server to its config.yaml.
+"""Give a Hermes agent Kineflare's tools: add the `kineflare` MCP server to its config.yaml.
 
 Run it on the agent's machine, with the Python that Hermes uses (it needs PyYAML):
 
-    python3 add-halation-to-hermes.py --token-file /path/to/engine.token
+    python3 add-kineflare-to-hermes.py --token-file /path/to/engine.token
         [--url http://127.0.0.1:13100/api/super/mcp]
-        [--config ~/.hermes/config.yaml] [--name halation] [--remove] [--dry-run]
+        [--config ~/.hermes/config.yaml] [--name kineflare] [--remove] [--dry-run]
 
-The token file holds the same value as Halation's SUPER_ENGINE_TOKEN. It is written into the
+The token file holds the same value as Kineflare's SUPER_ENGINE_TOKEN. It is written into the
 config file (which already holds the agent's other secrets) and is never printed.
 
 The edit is plain text, so the file's comments and layout stay as they are. A dated copy of
@@ -20,7 +20,7 @@ p = argparse.ArgumentParser()
 p.add_argument('--config', default=os.path.expanduser('~/.hermes/config.yaml'))
 p.add_argument('--url', default='http://127.0.0.1:13100/api/super/mcp')
 p.add_argument('--token-file')
-p.add_argument('--name', default='halation')
+p.add_argument('--name', default='kineflare')
 p.add_argument('--remove', action='store_true')
 p.add_argument('--dry-run', action='store_true', help='check the edit, change nothing')
 a = p.parse_args()

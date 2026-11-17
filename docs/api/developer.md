@@ -1,12 +1,12 @@
 # Developer API, webhooks and MCP
 
-Developers and AI agents can use Halation without the website. There are three parts:
+Developers and AI agents can use Kineflare without the website. There are three parts:
 
 - **Account routes** under `/api/developer/*`. These use the normal cookie session, and the developer screens call them. They manage API keys, the usage log and webhook endpoints.
 - **The public REST API** under `/api/v1/*`. It authenticates with `Authorization: Bearer <key>`. The OpenAPI document is at `/api/v1/openapi.json`.
 - **The MCP server** at `/api/mcp`, for AI agents. It uses the same bearer keys.
 
-Conventions are the same as the rest of Halation:
+Conventions are the same as the rest of Kineflare:
 
 - Times are Unix milliseconds.
 - Credit amounts are **millicredits** (1000 = 1 credit).
@@ -132,7 +132,7 @@ The request log behind a usage table, newest first, plus totals per key for the 
 ```json
 {
   "id": "whk_...",
-  "url": "https://example.com/halation-hook",
+  "url": "https://example.com/kineflare-hook",
   "description": "Production",
   "events": ["generation.succeeded", "generation.failed"],
   "enabled": true,
@@ -255,10 +255,10 @@ Puts a `delivered` or `failed` delivery back in the queue, with a fresh set of a
 ### How deliveries work (for the docs screen)
 
 - Each delivery is a `POST` of JSON (the `payload` above) with these headers:
-  - `Halation-Webhook-Id`: the delivery id. It is the same on every retry, so receivers can drop repeats.
-  - `Halation-Webhook-Event`: the event name.
-  - `Halation-Webhook-Timestamp`: Unix **seconds**.
-  - `Halation-Webhook-Signature`: `v1=` followed by the hex HMAC-SHA256 of `"<timestamp>.<raw body>"`, keyed with the endpoint's secret.
+  - `Kineflare-Webhook-Id`: the delivery id. It is the same on every retry, so receivers can drop repeats.
+  - `Kineflare-Webhook-Event`: the event name.
+  - `Kineflare-Webhook-Timestamp`: Unix **seconds**.
+  - `Kineflare-Webhook-Signature`: `v1=` followed by the hex HMAC-SHA256 of `"<timestamp>.<raw body>"`, keyed with the endpoint's secret.
 - To verify a delivery, compute the same HMAC, compare it in constant time, and reject timestamps older than 5 minutes.
 - Any 2xx answer counts as delivered. Anything else, a timeout (10 s) or a connection error is retried after 30 s, 2 min, 10 min, 1 h and 6 h. After 6 attempts the delivery is `failed`.
 - Redirects are not followed.
@@ -268,7 +268,7 @@ Example receiver check (Python):
 
 ```python
 expected = "v1=" + hmac.new(secret.encode(), f"{ts}.".encode() + raw_body, hashlib.sha256).hexdigest()
-ok = hmac.compare_digest(expected, request.headers["Halation-Webhook-Signature"])
+ok = hmac.compare_digest(expected, request.headers["Kineflare-Webhook-Signature"])
 ```
 
 ---
@@ -276,7 +276,7 @@ ok = hmac.compare_digest(expected, request.headers["Halation-Webhook-Signature"]
 ## 2. Public REST API: `/api/v1`
 
 - **Auth:** `Authorization: Bearer pxk_...` on every request except `/api/v1/openapi.json`. A missing, unknown or revoked key gets `401 unauthorized`. A key without the route's scope gets `403 forbidden` ("This key does not have the "generate" scope."). Session cookies are ignored.
-- **Rate limits:** each key may make 120 requests per minute (fixed window). This can be changed with `HALATION_API_RATE_LIMIT`. Every response carries:
+- **Rate limits:** each key may make 120 requests per minute (fixed window). This can be changed with `KINEFLARE_API_RATE_LIMIT`. Every response carries:
   - `X-RateLimit-Limit`
   - `X-RateLimit-Remaining`
   - `X-RateLimit-Reset` (Unix seconds)
@@ -506,7 +506,7 @@ An OpenAPI 3.1 document for all the routes above. It is built from the same rout
 
 ```bash
 curl -s -X POST https://<host>/api/v1/generations \
-  -H "Authorization: Bearer $HALATION_KEY" -H "Idempotency-Key: 7d1c..." \
+  -H "Authorization: Bearer $KINEFLARE_KEY" -H "Idempotency-Key: 7d1c..." \
   -H "Content-Type: application/json" \
   -d '{"modelId":"flux-schnell","prompt":"a lighthouse in fog"}'
 ```
@@ -536,7 +536,7 @@ On every revision:
 - Notifications get `202` with an empty body.
 - `GET` and `DELETE` get `405`.
 - A request with an `Origin` header from another site gets `403`.
-- A missing or bad key gets `401` (Halation error shape, with `WWW-Authenticate: Bearer`).
+- A missing or bad key gets `401` (Kineflare error shape, with `WWW-Authenticate: Bearer`).
 - Rate limit headers and the request log work as for REST.
 
 Tools (`tools/list`):
@@ -576,8 +576,8 @@ Client setup to show on the connect screen:
 
 | Variable | Effect |
 |---|---|
-| `HALATION_API_RATE_LIMIT` | Requests per minute per key (default 120). |
-| `HALATION_ALLOW_LOCAL_WEBHOOKS=1` | Allows `http://127.0.0.1:<port>` webhook URLs. For tests only. |
+| `KINEFLARE_API_RATE_LIMIT` | Requests per minute per key (default 120). |
+| `KINEFLARE_ALLOW_LOCAL_WEBHOOKS=1` | Allows `http://127.0.0.1:<port>` webhook URLs. For tests only. |
 
 ## Open improvements
 

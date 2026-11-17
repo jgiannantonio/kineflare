@@ -13,7 +13,7 @@ export const GET = route<{ id: string }>(({ req, user, params }) => {
   if (format !== "json") throw badRequest("Format must be json or csv.");
   const board = storyboard(user.id, params.id);
   const name = board.project.title.replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "project";
-  return new Response(JSON.stringify({ format: "halation-cinema", version: 1, exportedAt: Date.now(), ...board }, null, 2), {
+  return new Response(JSON.stringify({ format: "kineflare-cinema", version: 1, exportedAt: Date.now(), ...board }, null, 2), {
     headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="${name}.json"` },
   });
 });

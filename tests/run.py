@@ -54,10 +54,10 @@ def keep_or_clean(data: str, code: int) -> int:
 
 
 def run_one(test: str) -> int:
-    data = tempfile.mkdtemp(prefix="halation-test-")
+    data = tempfile.mkdtemp(prefix="kineflare-test-")
     # Tests never see a real key: outside services run as mocks, and key variables are removed.
     env = {k: v for k, v in os.environ.items() if not k.endswith(("_API_KEY", "_TOKEN"))}
-    env.update(TREG_MODE="mock", SUPER_MODE="mock", HALATION_DATA_DIR=data, HALATION_DEMO_BILLING="1")
+    env.update(TREG_MODE="mock", SUPER_MODE="mock", KINEFLARE_DATA_DIR=data, KINEFLARE_DEMO_BILLING="1")
     if hosts_itself(test):
         os.makedirs(os.path.join(data, "logs"))
         own = [sys.executable, test, APP, os.path.join(data, "data"), PORT]

@@ -6,13 +6,13 @@ import type { NextRequest } from "next/server";
  * The app's own address, as people reach it.
  *
  * On a laptop that is simply the address of the request. Behind a proxy or a public link the
- * server may only see an inner address, so the operator names the outer one in HALATION_ORIGIN
- * (for example https://halation.example.com).
+ * server may only see an inner address, so the operator names the outer one in KINEFLARE_ORIGIN
+ * (for example https://kineflare.example.com).
  */
 
-/** HALATION_ORIGIN as a clean origin, or null when it is unset or not an address. */
+/** KINEFLARE_ORIGIN as a clean origin, or null when it is unset or not an address. */
 export function configuredOrigin(): string | null {
-  const raw = process.env.HALATION_ORIGIN?.trim();
+  const raw = process.env.KINEFLARE_ORIGIN?.trim();
   if (!raw) return null;
   try {
     return new URL(raw).origin;

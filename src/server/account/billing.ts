@@ -6,7 +6,7 @@ import type { Interval } from "./plans";
 
 /**
  * Billing sits behind this interface so a real payment provider can replace the demo one
- * without touching plan logic. There is no real provider in Halation: the `demo` provider
+ * without touching plan logic. There is no real provider in Kineflare: the `demo` provider
  * approves every charge at once and writes a receipt. No card data exists anywhere.
  */
 
@@ -51,7 +51,7 @@ export const demoProvider: BillingProvider = {
 };
 
 export function demoBillingOn(): boolean {
-  return process.env.HALATION_DEMO_BILLING !== "off";
+  return process.env.KINEFLARE_DEMO_BILLING !== "off";
 }
 
 /** The provider in use, or null when billing is closed. */

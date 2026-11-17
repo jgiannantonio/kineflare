@@ -1,6 +1,6 @@
 /**
  * The Library's words and lists. Layout and style come from the design; every word here
- * is Halation's own.
+ * is Kineflare's own.
  */
 
 export type SectionId = "all" | "folders" | "favourites" | "elements" | "trash" | "image" | "video" | "audio" | "uploads";

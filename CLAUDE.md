@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# Halation
+# Kineflare
 
 An open-source AI image, video and audio studio (Next.js 16, React 19, Node's built-in SQLite),
 with an agent chat ("Supercomputer") that can run on a Hermes agent.
@@ -17,7 +17,7 @@ with an agent chat ("Supercomputer") that can run on a Hermes agent.
 
 ```bash
 npm ci
-HALATION_DEMO_SEED=1 npm run dev   # http://localhost:3000, mock mode, demo feed
+KINEFLARE_DEMO_SEED=1 npm run dev   # http://localhost:3000, mock mode, demo feed
 npm run typecheck
 npm run lint
 npm run check:registry             # every model and control combination has an exact price
@@ -54,4 +54,4 @@ Node 22.13 or newer. Tests start the built app in mock mode with every key strip
 
 ## Environment
 
-All optional, in `.env.local` (see `.env.example`). `TREG_TOKEN` switches to live generations; set `TREG_DAILY_BUDGET_USD` low when you do. App variables use the `HALATION_` prefix (`HALATION_DATA_DIR`, `HALATION_ORIGIN`, `HALATION_DEMO_SEED`, `HALATION_DEMO_BILLING`).
+All optional, in `.env.local` (see `.env.example`). `TREG_TOKEN` switches to live generations; set `TREG_DAILY_BUDGET_USD` low when you do. App variables use the `KINEFLARE_` prefix (`KINEFLARE_DATA_DIR`, `KINEFLARE_ORIGIN`, `KINEFLARE_DEMO_SEED`, `KINEFLARE_DEMO_BILLING`).

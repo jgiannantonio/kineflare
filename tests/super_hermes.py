@@ -124,7 +124,7 @@ class Out:
 
     def ours(self, name, args, key):
         """Announce one of the app's tools, call it for real, close it."""
-        full = f"mcp__halation__{name}"
+        full = f"mcp__kineflare__{name}"
         cid = self.tool_start(full, args)
         text, _ = tool(name, {**args, "turn": key})
         self.tool_end(cid, full, args, text)
@@ -200,9 +200,9 @@ class Agent(http.server.BaseHTTPRequestHandler):
             worker.start()
             time.sleep(0.4)
             out.say("Before the tool. ")
-            cid = out.tool_start("mcp__halation__generate_media", args)
+            cid = out.tool_start("mcp__kineflare__generate_media", args)
             worker.join()
-            out.tool_end(cid, "mcp__halation__generate_media", args, "ok")
+            out.tool_end(cid, "mcp__kineflare__generate_media", args, "ok")
             out.say("After the tool.")
             return out.finish()
         if m:
@@ -216,8 +216,8 @@ class Agent(http.server.BaseHTTPRequestHandler):
             # The stream never shows this call starting until it is already over.
             out.say("One. ")
             first, _ = tool("remember", {"fact": m.group(1), "turn": key})
-            cid = out.tool_start("mcp__halation__remember", {"fact": m.group(1)})
-            out.tool_end(cid, "mcp__halation__remember", {}, first)
+            cid = out.tool_start("mcp__kineflare__remember", {"fact": m.group(1)})
+            out.tool_end(cid, "mcp__kineflare__remember", {}, first)
             out.ours("recall", {"query": ""}, key)
             out.say("Two.")
             return out.finish()
@@ -306,7 +306,7 @@ class Agent(http.server.BaseHTTPRequestHandler):
 # --- the app -------------------------------------------------------------------------
 
 def boot(log, **extra):
-    env = dict(os.environ, TREG_MODE="mock", SUPER_MODE="mock", MOCK_DELAY_MS="300", HALATION_DATA_DIR=DATA, HALATION_DEMO_BILLING="1",
+    env = dict(os.environ, TREG_MODE="mock", SUPER_MODE="mock", MOCK_DELAY_MS="300", KINEFLARE_DATA_DIR=DATA, KINEFLARE_DEMO_BILLING="1",
                SUPER_ENGINE="hermes", HERMES_URL=f"http://127.0.0.1:{FAKE_PORT}/", SUPER_ENGINE_NAME="Doug", **extra)
     return subprocess.Popen(["node", "node_modules/next/dist/bin/next", "start", "-p", PORT], cwd=APP, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 
@@ -483,8 +483,8 @@ try:
     reply = [r for r in new if r["body"].get("role") == "assistant"]
     check("reply: it streamed and then settled", reply and reply[0]["updatedSeq"] > reply[0]["seq"] and reply[0]["body"]["streaming"] is False, str(reply)[:200])
     req = Fake.requests[-1]
-    check("request: streamed, stored, one conversation per chat", req.get("stream") is True and req.get("store") is True and req.get("conversation") == f"halation-{cid}" and req.get("model") == "hermes-agent" and "text/event-stream" in (req.get("_accept") or ""), str({k: req.get(k) for k in ("stream", "store", "conversation", "model")}))
-    check("request: instructions name our tools and carry a turn key", "mcp__halation__generate_media" in req.get("instructions", "") and Fake.keys[-1], str(Fake.keys[-1])[:4])
+    check("request: streamed, stored, one conversation per chat", req.get("stream") is True and req.get("store") is True and req.get("conversation") == f"kineflare-{cid}" and req.get("model") == "hermes-agent" and "text/event-stream" in (req.get("_accept") or ""), str({k: req.get(k) for k in ("stream", "store", "conversation", "model")}))
+    check("request: instructions name our tools and carry a turn key", "mcp__kineflare__generate_media" in req.get("instructions", "") and Fake.keys[-1], str(Fake.keys[-1])[:4])
     check("request: the agent's key was accepted, nothing else was sent to it", Fake.bad_auth == 0 and ENGINE_TOKEN not in json.dumps(req), f"{Fake.bad_auth}")
     hs = Fake.handshake or {}
     check("handshake: initialize, then the notification gets 202", hs and hs["init"]["json"]["result"]["protocolVersion"] == "2025-06-18" and hs["note"] == 202, str(hs.get("note")))
@@ -535,11 +535,11 @@ try:
     late = [c for c in Fake.calls if c["tool"] == "remember"][-1]
     check("order: it waited a moment for the stream, not forever", 1.2 < late["seconds"] < 4, f"{late['seconds']:.2f}s")
 
-    # --- memory and questions go through Halation ---
+    # --- memory and questions go through Kineflare ---
     new = turn(cid, "what do you remember")
     check("memory: recall reads the member's own notes", any("teal" in r["body"].get("text", "") for r in new if r["kind"] == "message"), str(shape(new)))
     s, mem = call("GET", "/api/super/memory")
-    check("memory: saved in Halation, where the member can see it", any("teal" in m["text"] for m in mem.get("memories", [])), str(mem)[:160])
+    check("memory: saved in Kineflare, where the member can see it", any("teal" in m["text"] for m in mem.get("memories", [])), str(mem)[:160])
     send(cid, "ask me whether blue works")
     q = wait_for(lambda: cards(cid, "question", "pending"), 20)
     check("ask_user: a question card with choices", q and q[0]["body"]["choices"] == ["Yes", "No"], str(q[0]["body"] if q else None)[:160])
@@ -587,7 +587,7 @@ try:
     check("keys: not even half of it shows while the reply streams", len(writes) >= 2 and not any(leaked[:6] in w for w in writes), f"{len(writes)} writes")
     db = b""
     for name in os.listdir(DATA):
-        if name.startswith("halation.db"):
+        if name.startswith("kineflare.db"):
             with open(os.path.join(DATA, name), "rb") as f:
                 db += f.read()
     check("keys: none is stored", not any(k.encode() in db for k in Fake.keys), "")

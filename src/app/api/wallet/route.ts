@@ -14,7 +14,7 @@ export const GET = route(({ req, user: signedIn }) => {
     balance: balance(user.id),
     plan: planOf(user.plan),
     packs: TOPUP_PACKS,
-    demoBilling: process.env.HALATION_DEMO_BILLING !== "off",
+    demoBilling: process.env.KINEFLARE_DEMO_BILLING !== "off",
     history: rows.map((r) => ({ id: r.id, kind: r.kind, amount: r.amount, note: r.note ?? "", jobId: r.job_id, createdAt: r.created_at })),
   };
 });

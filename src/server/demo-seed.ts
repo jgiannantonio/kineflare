@@ -10,8 +10,8 @@ import { imageSize, sniff } from "./media";
  * Demo content for a fresh install: a few house accounts that have already published pictures,
  * so the community feed and the home page are not empty the first time the app is opened.
  *
- * It runs only when HALATION_DEMO_SEED=1, and only once per data directory. Every picture in
- * `seed/demo/` was generated with Halation itself, and each post carries the prompt and the
+ * It runs only when KINEFLARE_DEMO_SEED=1, and only once per data directory. Every picture in
+ * `seed/demo/` was generated with Kineflare itself, and each post carries the prompt and the
  * model that made it, so Recreate works on all of them. The accounts have no email and no
  * password, so nobody can sign in as them. The likes and follows between them are real rows.
  */
@@ -76,7 +76,7 @@ function store(userId: string, file: string): Stored {
 }
 
 export function ensureDemoSeed(): void {
-  if (process.env.HALATION_DEMO_SEED !== "1") return;
+  if (process.env.KINEFLARE_DEMO_SEED !== "1") return;
   const list = path.join(seedDir(), "posts.json");
   if (!fs.existsSync(list)) {
     console.warn("[demo seed] seed/demo/posts.json is missing, so nothing was added.");

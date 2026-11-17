@@ -329,7 +329,7 @@ export function CinemaBanner() {
   );
 }
 
-/** Every place in Halation, as grey chips. */
+/** Every place in Kineflare, as grey chips. */
 export function MoreFeatures() {
   return (
     <section

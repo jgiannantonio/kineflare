@@ -39,7 +39,7 @@ def call(method, path, body=None):
 
 
 def boot(log):
-    env = dict(os.environ, TREG_MODE="mock", MOCK_DELAY_MS="6000", HALATION_DATA_DIR=DATA)
+    env = dict(os.environ, TREG_MODE="mock", MOCK_DELAY_MS="6000", KINEFLARE_DATA_DIR=DATA)
     proc = subprocess.Popen(
         ["node", "node_modules/next/dist/bin/next", "start", "-p", PORT],
         cwd=APP, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
@@ -69,7 +69,7 @@ def wait_port(up=True):
 
 
 def rows(ids):
-    db = sqlite3.connect(f"file:{DATA}/halation.db?mode=ro", uri=True, timeout=5)
+    db = sqlite3.connect(f"file:{DATA}/kineflare.db?mode=ro", uri=True, timeout=5)
     try:
         marks = ",".join("?" * len(ids))
         got = {r[0]: r[1:] for r in db.execute(f"SELECT id, status, treg_call_id, attempts, error_code FROM jobs WHERE id IN ({marks})", ids)}
@@ -106,7 +106,7 @@ crash(first)
 check("server is down", wait_port(up=False))
 
 # Make two of them look like the crash hit in the middle of the provider call.
-db = sqlite3.connect(os.path.join(DATA, "halation.db"), timeout=5)
+db = sqlite3.connect(os.path.join(DATA, "kineflare.db"), timeout=5)
 db.execute("UPDATE jobs SET treg_call_id = NULL WHERE id IN (?, ?)", (ids[1], ids[2]))
 db.commit()
 db.close()

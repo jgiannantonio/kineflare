@@ -195,7 +195,7 @@ export async function sendTest(userId: string, webhookId: string) {
   const hook = ownedWebhook(userId, webhookId);
   const id = newId("dlv");
   const now = Date.now();
-  const payload = { id, type: TEST_EVENT, createdAt: now, data: { message: "This is a test event from Halation." } };
+  const payload = { id, type: TEST_EVENT, createdAt: now, data: { message: "This is a test event from Kineflare." } };
   run(
     `INSERT INTO dev_webhook_deliveries (id, webhook_id, user_id, event, job_id, payload, status, next_attempt_at, created_at)
      VALUES (?, ?, ?, ?, NULL, ?, 'pending', ?, ?)`,
@@ -246,7 +246,7 @@ function post(urlText: string, body: string, headers: Record<string, string>): P
       url,
       {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(body)), "User-Agent": "Halation-Webhooks/1" },
+        headers: { ...headers, "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(body)), "User-Agent": "Kineflare-Webhooks/1" },
         lookup: guardedLookup(local),
         timeout: TIMEOUT_MS,
       },
@@ -271,10 +271,10 @@ async function attempt(d: DeliveryRow) {
   let error: string | null = null;
   try {
     status = await post(hook.url, d.payload, {
-      "Halation-Webhook-Id": d.id,
-      "Halation-Webhook-Event": d.event,
-      "Halation-Webhook-Timestamp": String(ts),
-      "Halation-Webhook-Signature": sign(hook.secret, ts, d.payload),
+      "Kineflare-Webhook-Id": d.id,
+      "Kineflare-Webhook-Event": d.event,
+      "Kineflare-Webhook-Timestamp": String(ts),
+      "Kineflare-Webhook-Signature": sign(hook.secret, ts, d.payload),
     });
     if (status < 200 || status >= 300) error = `The endpoint answered ${status}.`;
   } catch (err) {
@@ -344,8 +344,8 @@ interface DispatchState {
   timer: ReturnType<typeof setTimeout> | null;
   inflight: Set<string>;
 }
-const shared = globalThis as typeof globalThis & { __halationDispatch?: DispatchState };
-const state: DispatchState = (shared.__halationDispatch ??= { owner: null, timer: null, inflight: new Set() });
+const shared = globalThis as typeof globalThis & { __kineflareDispatch?: DispatchState };
+const state: DispatchState = (shared.__kineflareDispatch ??= { owner: null, timer: null, inflight: new Set() });
 const me = Symbol("dispatcher");
 const TICK_MS = 1000;
 

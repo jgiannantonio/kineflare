@@ -1,6 +1,6 @@
 # Supercomputer API (agent chat)
 
-Supercomputer is Halation's agent chat. A member talks to an assistant that plans and runs
+Supercomputer is Kineflare's agent chat. A member talks to an assistant that plans and runs
 creative work: it generates images, video, speech and music with any registry model, uses
 files from the member's library, drives a cloud computer, and acts in connected apps.
 
@@ -354,7 +354,7 @@ every chat of the project.
 
 ### Skills
 
-Skills are reusable instruction packs. Built-in skills come with Halation and cannot be
+Skills are reusable instruction packs. Built-in skills come with Kineflare and cannot be
 changed. Members can add their own. Attach skills to a chat with
 `PATCH /api/super/chats/:id { skillIds }`, up to 10.
 
@@ -408,7 +408,7 @@ match, 409 `connect_failed`. The sign-in window does not land here: it lands on 
 | POST | `/api/super/connectors/mcp` | `{ name 1–60, url }` (https only, no user info, ≤500) | `{ server }` |
 | DELETE | `/api/super/connectors/mcp/:id` | | `{ ok }` |
 
-`McpServer = { id, name, url, createdAt }`. Servers are **stored only**. Halation does not
+`McpServer = { id, name, url, createdAt }`. Servers are **stored only**. Kineflare does not
 call them yet, so tell the member they are saved for later. The limit is 20.
 
 ### Memory
@@ -503,25 +503,25 @@ From `migrations/080_super.sql`. Every table is keyed to `users(id)` with cascad
 The chat can run on one of two engines. Members see the same chat either way: the same
 rows, cards, credits and approvals.
 
-**Built-in** (the default). Halation runs the loop itself: it calls the assistant model,
+**Built-in** (the default). Kineflare runs the loop itself: it calls the assistant model,
 runs the tools it asks for, and repeats up to `SUPER_MAX_STEPS` times.
 
-**Hermes** (`SUPER_ENGINE=hermes`). A Hermes agent runs the loop. Halation sends each message to the agent's API server and shows its answer
-as it streams. The agent reaches Halation's tools over MCP, so media generation, the
-member's library, memory, questions and schedules still run inside Halation, as that
+**Hermes** (`SUPER_ENGINE=hermes`). A Hermes agent runs the loop. Kineflare sends each message to the agent's API server and shows its answer
+as it streams. The agent reaches Kineflare's tools over MCP, so media generation, the
+member's library, memory, questions and schedules still run inside Kineflare, as that
 member, with their credits and their approval cards.
 
 ```
-member ──▶ Halation ──POST {HERMES_URL}/v1/responses (stream)──▶ Hermes agent
+member ──▶ Kineflare ──POST {HERMES_URL}/v1/responses (stream)──▶ Hermes agent
                 ▲                                                    │
                 └────────── POST /api/super/mcp (tools) ◀────────────┘
 ```
 
-### What Halation sends
+### What Kineflare sends
 
 One request per message: `input` is the member's message, `instructions` is the same
 system prompt the built-in engine uses plus a few notes for the agent, and `conversation`
-is `halation-<chatId>`, so the agent keeps the thread on its side. The agent's own persona
+is `kineflare-<chatId>`, so the agent keeps the thread on its side. The agent's own persona
 and settings stay as they are; the instructions are added on top for that one answer.
 
 ### `POST /api/super/mcp`: the engine's tool server
@@ -531,7 +531,7 @@ MCP over Streamable HTTP, for the engine only. It answers **404** on the built-i
 - **Who may call.** `Authorization: Bearer <SUPER_ENGINE_TOKEN>`. Sessions and API keys are
   not accepted. A wrong token is 401, and repeated wrong tokens from one address are
   throttled (429).
-- **Whose turn.** Every tool takes a required `turn` argument: a key Halation makes for each
+- **Whose turn.** Every tool takes a required `turn` argument: a key Kineflare makes for each
   message and gives to the agent in that message's instructions. A call with no key, a
   made-up key, or the key of a reply that has ended is refused as a tool error. The key is
   never stored, and it is cut out of the reply if the agent repeats it.
@@ -544,26 +544,26 @@ MCP over Streamable HTTP, for the engine only. It answers **404** on the built-i
   `message` event with the JSON-RPC result.
 
 The agent sees the tools as `mcp__<HERMES_MCP_NAME>__<tool>`, for example
-`mcp__halation__generate_media`.
+`mcp__kineflare__generate_media`.
 
 ### Setting it up
 
 1. On the agent's machine, turn on Hermes' API server and note its key (`API_SERVER_KEY`).
-2. Make a long random engine token for Halation (`openssl rand -hex 32`).
-3. Add Halation to the agent's `config.yaml`:
+2. Make a long random engine token for Kineflare (`openssl rand -hex 32`).
+3. Add Kineflare to the agent's `config.yaml`:
    ```yaml
    mcp_servers:
-     halation:
-       url: https://<your-halation>/api/super/mcp
+     kineflare:
+       url: https://<your-kineflare>/api/super/mcp
        headers:
          Authorization: "Bearer <the engine token>"
        timeout: 2100          # longer than SUPER_APPROVAL_MS
        connect_timeout: 30
    ```
-4. Start Halation with `SUPER_ENGINE=hermes`, `HERMES_URL`, `HERMES_API_KEY_FILE` and
+4. Start Kineflare with `SUPER_ENGINE=hermes`, `HERMES_URL`, `HERMES_API_KEY_FILE` and
    `SUPER_ENGINE_TOKEN_FILE`.
 
-Both sides must reach each other: Halation calls the agent, and the agent calls Halation
+Both sides must reach each other: Kineflare calls the agent, and the agent calls Kineflare
 back. When they are on private machines, one SSH tunnel with a local and a remote forward
 does both: `deploy/tunnel.sh`. The full walk-through is
 [`docs/hermes-on-orgo.md`](../hermes-on-orgo.md).
@@ -573,12 +573,12 @@ engine.
 
 ### Read this before you point it at a personal agent
 
-- **The agent's own tools are not behind Halation's approval cards.** A Hermes agent often
+- **The agent's own tools are not behind Kineflare's approval cards.** A Hermes agent often
   has a shell, file access, a browser and its own connected accounts. A chat can ask it to
   use them. They show in the chat as a step with a name only, and nothing asks the member
   first. Use an agent whose tools you would hand to everyone who can open the chat: a
   separate Hermes home with a narrow toolset is the safe choice for anything public.
-- **The agent keeps the conversation.** Deleting a chat in Halation does not delete it on
+- **The agent keeps the conversation.** Deleting a chat in Kineflare does not delete it on
   the agent's side. An incognito chat tells the agent to save nothing, but the agent is not
   forced to obey.
 - **Limits.** `SUPER_TURN_MS` still ends a reply that runs too long. `SUPER_MAX_STEPS` does
@@ -598,12 +598,12 @@ engine.
 | `SUPER_ENGINE_TOKEN` or `SUPER_ENGINE_TOKEN_FILE` | | The token the agent sends to `/api/super/mcp`. At least 24 characters |
 | `SUPER_ENGINE_NAME` | `Hermes` | The name members see in the model picker |
 | `HERMES_MODEL` | `hermes-agent` | The `model` field sent to the agent |
-| `HERMES_MCP_NAME` | `halation` | The name of the Halation entry in the agent's `mcp_servers` |
+| `HERMES_MCP_NAME` | `kineflare` | The name of the Kineflare entry in the agent's `mcp_servers` |
 | `ANTHROPIC_API_KEY` | | Assistant model key (live only) |
 | `SUPER_LLM_MODEL` | `claude-opus-5-5` | The model used for `auto` |
 | `ORGO_API_KEY`, `ORGO_WORKSPACE_ID` | | Cloud computer key and workspace (live only) |
 | `COMPOSIO_API_KEY` | | Connected apps key (live only) |
-| `HALATION_ORIGIN` | the request's own address | Public origin for connect links. Scheduled runs have no request, so they fall back to `http://localhost:3000` |
+| `KINEFLARE_ORIGIN` | the request's own address | Public origin for connect links. Scheduled runs have no request, so they fall back to `http://localhost:3000` |
 | `SUPER_MAX_STEPS`, `SUPER_TURN_MS`, `SUPER_APPROVAL_MS`, `SUPER_JOB_WAIT_MS`, `SUPER_COMPUTER_IDLE_MIN` | 12, 300000, 1800000, 600000, 20 | Limits |
 
 ## Open improvements
@@ -616,7 +616,7 @@ engine.
    differ from the charge. `submitJobs` stays the only path that charges.
 2. **A hook when a job finishes.** For example `onJobDone(fn)` in `worker.ts`. A turn now
    checks its jobs with `getJob` once a second while it waits.
-3. **A canonical public origin.** Done: `src/server/origin.ts` reads `HALATION_ORIGIN`
+3. **A canonical public origin.** Done: `src/server/origin.ts` reads `KINEFLARE_ORIGIN`
    (`publicOrigin(req)` for links, `sameOrigin(req)` for the cross-site check).
 4. **A page for the connect callback.** Done: the link now lands on
    `/supercomputer/connect/<app>`, which calls the callback route and closes the window.

@@ -87,7 +87,7 @@ export interface Skill {
   category: string;
 }
 
-/** Built-in instruction packs. Written for Halation. */
+/** Built-in instruction packs. Written for Kineflare. */
 export const BUILT_IN_SKILLS: Skill[] = [
   {
     id: "skill-storyboard",

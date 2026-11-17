@@ -65,7 +65,7 @@ export interface LibElement {
   updatedAt: number;
 }
 
-const EVENT = "halation:library-changed";
+const EVENT = "kineflare:library-changed";
 
 /** Lists paged with useSWRInfinite are not reached by a filtered `mutate`, so they listen here. */
 export function onLibraryChange(fn: () => void) {

@@ -19,10 +19,10 @@ interface Holder {
 }
 
 // Kept on globalThis so hot reload in development does not open a second connection.
-const holder = ((globalThis as unknown as { __halationDb?: Holder }).__halationDb ??= {});
+const holder = ((globalThis as unknown as { __kineflareDb?: Holder }).__kineflareDb ??= {});
 
 export function dataDir(): string {
-  return process.env.HALATION_DATA_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), "data");
+  return process.env.KINEFLARE_DATA_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), "data");
 }
 
 function migrationsDir(): string {
@@ -52,13 +52,27 @@ export function db(): DatabaseSync {
   if (holder.db) return holder.db;
   const dir = dataDir();
   fs.mkdirSync(path.join(dir, "assets"), { recursive: true });
-  const database = new DatabaseSync(path.join(dir, "halation.db"));
+  carryOverPreRenameDb(dir);
+  const database = new DatabaseSync(path.join(dir, "kineflare.db"));
   database.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   migrate(database);
   holder.db = database;
   holder.statements = new Map();
   holder.depth = 0;
   return database;
+}
+
+/**
+ * Installs from before the Halation -> Kineflare rename keep their data: on first start, an
+ * existing halation.db (with its WAL and shared-memory files) is renamed in place.
+ */
+function carryOverPreRenameDb(dir: string): void {
+  const next = path.join(dir, "kineflare.db");
+  const prev = path.join(dir, "halation.db");
+  if (fs.existsSync(next) || !fs.existsSync(prev)) return;
+  for (const suffix of ["", "-wal", "-shm"]) {
+    if (fs.existsSync(prev + suffix)) fs.renameSync(prev + suffix, next + suffix);
+  }
 }
 
 function statement(sql: string): StatementSync {

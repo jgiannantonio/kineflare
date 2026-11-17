@@ -390,7 +390,7 @@ export function pump(user: User) {
   }
 }
 
-const holder = (globalThis as unknown as { __halationAdsPump?: { timer?: ReturnType<typeof setInterval> } }).__halationAdsPump ??= {};
+const holder = (globalThis as unknown as { __kineflareAdsPump?: { timer?: ReturnType<typeof setInterval> } }).__kineflareAdsPump ??= {};
 
 /** Starts the background feeder once per process. Routes call this; it is cheap after the first time. */
 export function ensurePump() {
