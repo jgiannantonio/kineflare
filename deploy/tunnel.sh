@@ -43,8 +43,9 @@ case "${1:-status}" in
   start)
     if [ ! -s "$CONF" ]; then echo "no $CONF yet: see docs/hermes-on-orgo.md"; exit 1; fi
     running && stop > /dev/null
+    . "$(dirname "$0")/detach.sh"
     # Reconnects by itself. The log gets one line per attempt and no addresses.
-    setsid nohup bash -c '
+    detach nohup bash -c '
       while true; do
         echo "$(date -u +%FT%TZ) connecting" >> "$4"
         ssh -F "$0" -N -o LogLevel=ERROR -o ExitOnForwardFailure=yes \

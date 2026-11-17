@@ -134,7 +134,8 @@ deploy/stop.sh
 ```
 
 `deploy/start.sh` runs the built app in the background with a clean environment and keeps its
-data and log in `deploy/run/`. Read [`SECURITY.md`](SECURITY.md) before you put it on the
+data and log in `deploy/run/`. It listens on `127.0.0.1` only, so put a proxy or tunnel on the
+same machine in front of it, or start it with `BIND=0.0.0.0` to open it to the network. Read [`SECURITY.md`](SECURITY.md) before you put it on the
 internet.
 
 ## Checks and tests

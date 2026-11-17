@@ -102,7 +102,8 @@ echo "http://127.0.0.1:8642" > deploy/run/engine/url.txt
 
 To open the app to a browser, make an Orgo public URL for Kineflare's port (3000) and write
 that address to `deploy/run/origin.txt`, for example `https://your-link.example`. Leave
-port 8642 private.
+port 8642 private. `start.sh` listens on `127.0.0.1` only; if the public URL cannot reach the
+app, start it with `BIND=0.0.0.0 deploy/start.sh`.
 
 ### B. Two computers (Kineflare here, the agent on Orgo)
 

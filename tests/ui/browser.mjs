@@ -17,7 +17,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const CHROME = [process.env.CHROME_BIN, "/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].filter(Boolean);
+const CHROME = [
+  process.env.CHROME_BIN,
+  "/usr/local/bin/google-chrome",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+].filter(Boolean);
 
 export async function launch({ width = 1440, height = 900, out = ".", mobile = width < 600 } = {}) {
   const bin = CHROME.find((p) => existsSync(p));
@@ -98,14 +106,27 @@ export async function launch({ width = 1440, height = 900, out = ".", mobile = w
     }
     throw new Error(`timed out waiting for: ${what}`);
   }
-  /** Centre of the first visible match; with `text`, the first whose aria-label or text contains it. */
+  /**
+   * Centre of the first visible match; with `text`, the first whose aria-label or text contains it.
+   * It waits (up to about a second) until the element holds still for three frames, so a click
+   * never lands where something was a moment ago: a smooth scroll, a menu still being placed.
+   */
   async function centre(selector, text) {
-    const pt = await evaluate(`(() => {
+    const pt = await evaluate(`(async () => {
       const want = ${JSON.stringify(text ?? null)};
       const all = [...document.querySelectorAll(${JSON.stringify(selector)})].filter((e) => e.getClientRects().length > 0);
       const el = want === null ? all[0] : all.find((e) => ((e.getAttribute("aria-label") || "") + " " + e.textContent).toLowerCase().includes(want.toLowerCase()));
       if (!el) return null;
       el.scrollIntoView({ block: "nearest" });
+      const frame = () => new Promise((done) => { requestAnimationFrame(() => done()); setTimeout(done, 50); });
+      let last = "", still = 0;
+      for (let i = 0; i < 60 && still < 3; i++) {
+        await frame();
+        const r = el.getBoundingClientRect();
+        const now = [r.x, r.y, r.width, r.height].map(Math.round).join();
+        still = now === last ? still + 1 : 0;
+        last = now;
+      }
       const r = el.getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);

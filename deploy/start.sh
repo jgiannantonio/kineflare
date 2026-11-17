@@ -18,14 +18,17 @@
 #     url.txt          where the agent's API is (default: this machine's end of tunnel.sh)
 #     off              an empty file with this name turns the engine off
 #
-# PORT (default 3000) and BIND (default 0.0.0.0) can be set when calling the script.
+# PORT (default 3000) and BIND can be set when calling the script. BIND defaults to 127.0.0.1,
+# so only this machine can reach the app. A proxy, tunnel or link on this machine still can.
+# BIND=0.0.0.0 opens it to the whole local network; do that only when something on another
+# machine has to reach this port directly.
 set -euo pipefail
 
 DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 RUN_DIR="$DEPLOY_DIR/run"
 PORT="${PORT:-3000}"
-BIND="${BIND:-0.0.0.0}"
+BIND="${BIND:-127.0.0.1}"
 
 if [ ! -d "$APP_DIR/.next" ]; then echo "not built yet: run npm ci && npm run build"; exit 1; fi
 mkdir -p "$RUN_DIR"
@@ -69,7 +72,26 @@ if [ -s "$RUN_DIR/env" ]; then
 fi
 
 cd "$APP_DIR"
-setsid nohup env -i "${vars[@]}" node node_modules/next/dist/bin/next start -H "$BIND" -p "$PORT" \
+. "$DEPLOY_DIR/detach.sh"
+detach nohup env -i "${vars[@]}" node node_modules/next/dist/bin/next start -H "$BIND" -p "$PORT" \
   >> "$RUN_DIR/server.log" 2>&1 < /dev/null &
-echo $! > "$RUN_DIR/server.pid"
-echo "started, pid $(cat "$RUN_DIR/server.pid"), port $PORT, mode ${1:-live}, chat engine: $engine"
+pid=$!
+echo "$pid" > "$RUN_DIR/server.pid"
+
+# Say "started" only once the server answers, so a failed start is never reported as running.
+case "$BIND" in 0.0.0.0|::|'[::]') host=127.0.0.1 ;; *:*) host="[$BIND]" ;; *) host="$BIND" ;; esac
+for _ in $(seq 1 120); do
+  if ! kill -0 "$pid" 2> /dev/null; then
+    rm -f "$RUN_DIR/server.pid"
+    echo "the server stopped while starting. The end of $RUN_DIR/server.log:"
+    tail -n 20 "$RUN_DIR/server.log"
+    exit 1
+  fi
+  if curl -s -o /dev/null -m 2 "http://$host:$PORT/api/auth/me"; then
+    echo "started, pid $pid, http://$host:$PORT, mode ${1:-live}, chat engine: $engine"
+    exit 0
+  fi
+  sleep 0.5
+done
+echo "pid $pid is running but did not answer on http://$host:$PORT within 60 seconds. See $RUN_DIR/server.log"
+exit 1
