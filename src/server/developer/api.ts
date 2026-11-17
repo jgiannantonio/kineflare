@@ -32,7 +32,7 @@ type Result = Response | Record<string, unknown>;
 
 export const RATE_WINDOW_MS = 60_000;
 export function rateLimitMax(): number {
-  const n = Number(process.env.PARALLAX_API_RATE_LIMIT);
+  const n = Number(process.env.HALATION_API_RATE_LIMIT);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 120;
 }
 
@@ -40,7 +40,7 @@ interface Bucket {
   n: number;
   reset: number;
 }
-const buckets = ((globalThis as unknown as { __parallaxApiLimits?: Map<string, Bucket> }).__parallaxApiLimits ??= new Map());
+const buckets = ((globalThis as unknown as { __halationApiLimits?: Map<string, Bucket> }).__halationApiLimits ??= new Map());
 
 export interface RateState {
   limit: number;

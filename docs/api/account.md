@@ -199,7 +199,7 @@ Errors: `400` (no `DELETE`), `400`/`403 wrong_password`, `500 delete_failed` (no
 
 There is **no real payment**. Billing goes through a `BillingProvider`; the only one is `demo`,
 which approves at once and writes a receipt. It is on unless the server runs with
-`PARALLAX_DEMO_BILLING=off`. When it is off, every plan change answers
+`HALATION_DEMO_BILLING=off`. When it is off, every plan change answers
 `503 billing_closed` "Plan changes are not open yet…"; reading plans, cancel and resume still work.
 There is no card form and none should be built.
 
@@ -334,13 +334,13 @@ Renewals have descriptions starting with "Renewal:". There are no downloadable i
 
 ### `POST /api/billing/promo`
 
-`{ "code": "hello-parallax" }` (case and surrounding spaces do not matter)
-→ `200 { "code": "HELLO-PARALLAX", "credits": 25000, "balance": 2174900 }`
+`{ "code": "hello-halation" }` (case and surrounding spaces do not matter)
+→ `200 { "code": "HELLO-HALATION", "credits": 25000, "balance": 2174900 }`
 
 Each code works once per member. Errors: `400` (empty), `404 invalid_code`,
 `409 already_redeemed`, `410 code_expired`, `410 code_used_up`, `429 rate_limited` (20 an hour).
 
-Codes that exist out of the box: `HELLO-PARALLAX` (25 credits, no limit) and `STUDIO-100`
+Codes that exist out of the box: `HELLO-HALATION` (25 credits, no limit) and `STUDIO-100`
 (100 credits, first 1000 members). New codes are rows in `account_promo_codes`; there is no
 admin API for them yet.
 

@@ -8,8 +8,8 @@ import { EventEmitter } from "node:events";
  * notices created on the same process (the stream also re-checks every few seconds,
  * so nothing is lost, it just arrives later).
  */
-const holder = globalThis as unknown as { __parallaxNotifyBus?: EventEmitter };
-const bus = (holder.__parallaxNotifyBus ??= new EventEmitter().setMaxListeners(0));
+const holder = globalThis as unknown as { __halationNotifyBus?: EventEmitter };
+const bus = (holder.__halationNotifyBus ??= new EventEmitter().setMaxListeners(0));
 
 export type BusEvent = { event: "notice" | "unread"; data: Record<string, unknown> };
 

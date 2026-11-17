@@ -39,8 +39,8 @@ interface State {
   recovered: boolean;
 }
 
-const shared = globalThis as typeof globalThis & { __parallaxWorker?: State };
-const state: State = (shared.__parallaxWorker ??= { owner: null, timer: null, inflight: new Set(), recovered: false });
+const shared = globalThis as typeof globalThis & { __halationWorker?: State };
+const state: State = (shared.__halationWorker ??= { owner: null, timer: null, inflight: new Set(), recovered: false });
 const me = Symbol("worker");
 
 /** Starts the loop if this process is not running it yet. Cheap; called on every request. */

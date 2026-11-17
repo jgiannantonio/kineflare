@@ -31,7 +31,7 @@ export function ConnectLanding({ slug }: { slug: string }) {
         void mutate(keys.connectors);
         // Tell the page that opened us, then close after a moment to let the member read it.
         try {
-          window.opener?.postMessage({ type: "parallax:connected", app: res.connection.app }, window.location.origin);
+          window.opener?.postMessage({ type: "halation:connected", app: res.connection.app }, window.location.origin);
         } catch {}
         window.setTimeout(() => {
           if (!closed && window.opener) window.close();

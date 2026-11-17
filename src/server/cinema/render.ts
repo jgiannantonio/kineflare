@@ -41,7 +41,7 @@ export async function renderProject(userId: string, projectId: string) {
   if (clips.length === 0) throw new ApiError(409, "nothing_to_render", "No shot has a finished video take yet. Animate a still first.");
 
   const { w, h } = frameSize(board.project.aspect);
-  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "parallax-cut-"));
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "halation-cut-"));
   const out = path.join(dir, "cut.mp4");
   try {
     const inputs = clips.flatMap((c) => ["-i", assetFile(c)]);

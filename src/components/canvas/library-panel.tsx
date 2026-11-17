@@ -14,7 +14,7 @@ interface Page {
   nextCursor: string | null;
 }
 
-export const DRAG_TYPE = "application/x-parallax-asset";
+export const DRAG_TYPE = "application/x-halation-asset";
 
 /**
  * The member's own pictures from the library, to place on the board. A side panel at full

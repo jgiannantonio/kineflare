@@ -19,10 +19,10 @@ interface Holder {
 }
 
 // Kept on globalThis so hot reload in development does not open a second connection.
-const holder = ((globalThis as unknown as { __parallaxDb?: Holder }).__parallaxDb ??= {});
+const holder = ((globalThis as unknown as { __halationDb?: Holder }).__halationDb ??= {});
 
 export function dataDir(): string {
-  return process.env.PARALLAX_DATA_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), "data");
+  return process.env.HALATION_DATA_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), "data");
 }
 
 function migrationsDir(): string {
@@ -52,7 +52,7 @@ export function db(): DatabaseSync {
   if (holder.db) return holder.db;
   const dir = dataDir();
   fs.mkdirSync(path.join(dir, "assets"), { recursive: true });
-  const database = new DatabaseSync(path.join(dir, "parallax.db"));
+  const database = new DatabaseSync(path.join(dir, "halation.db"));
   database.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   migrate(database);
   holder.db = database;

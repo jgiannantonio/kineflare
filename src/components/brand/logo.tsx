@@ -2,7 +2,7 @@ import { brand } from "@/config/brand";
 import { cn } from "@/ui";
 
 /**
- * The Parallax mark: two slanted bars, the near one solid and the far one faint, on a white
+ * The Halation mark: two slanted bars, the near one solid and the far one faint, on a white
  * tile. It is our own drawing. `size` is the tile's side in pixels (20 in the nav, 18 inline).
  */
 export function LogoMark({ size = 20, className, title }: { size?: number; className?: string; title?: string }) {

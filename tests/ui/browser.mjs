@@ -23,7 +23,7 @@ export async function launch({ width = 1440, height = 900, out = ".", mobile = w
   const bin = CHROME.find((p) => existsSync(p));
   if (!bin) throw new Error("no Chrome found. Set CHROME_BIN.");
   mkdirSync(out, { recursive: true });
-  const profile = mkdtempSync(join(tmpdir(), "parallax-chrome-"));
+  const profile = mkdtempSync(join(tmpdir(), "halation-chrome-"));
   const port = 9400 + Math.floor(Math.random() * 500);
   const chrome = spawn(
     bin,

@@ -175,7 +175,7 @@ export interface ComputerStatus {
   status: "none" | ComputerRow["status"];
   lastUsedAt: number | null;
   screenshotAt: number | null;
-  /** Latest screenshot, served by Parallax. Null until the first one. */
+  /** Latest screenshot, served by Halation. Null until the first one. */
   screenshotUrl: string | null;
 }
 
@@ -231,7 +231,7 @@ export async function ensureComputer(userId: string): Promise<string> {
     );
     publish(userId, "computer", computerStatus(userId));
     try {
-      const { externalId } = await client.create(`parallax-${userId.slice(-10)}`);
+      const { externalId } = await client.create(`halation-${userId.slice(-10)}`);
       run("UPDATE super_computers SET external_id = ?, status = 'running', last_used_at = ? WHERE user_id = ?", externalId, Date.now(), userId);
       publish(userId, "computer", computerStatus(userId));
       return externalId;

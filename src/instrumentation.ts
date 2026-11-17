@@ -22,7 +22,7 @@ export async function register() {
     }
   }
 
-  // Demo accounts and posts for a fresh install. Does nothing unless PARALLAX_DEMO_SEED=1.
+  // Demo accounts and posts for a fresh install. Does nothing unless HALATION_DEMO_SEED=1.
   try {
     (await import("./server/demo-seed")).ensureDemoSeed();
   } catch (err) {

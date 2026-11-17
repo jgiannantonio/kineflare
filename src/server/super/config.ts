@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
  * and its own key is set; otherwise that one service runs as a mock.
  *
  * The assistant itself can also run on an outside engine: a Hermes agent (SUPER_ENGINE=hermes).
- * Then Hermes does the thinking and Parallax serves it our tools; see `hermes.ts`.
+ * Then Hermes does the thinking and Halation serves it our tools; see `hermes.ts`.
  */
 
 export type Service = "llm" | "computer" | "connectors";
@@ -78,7 +78,7 @@ export function hermesEngine(): HermesEngine | null {
     token,
     model: process.env.HERMES_MODEL?.trim() || "hermes-agent",
     name: (process.env.SUPER_ENGINE_NAME?.trim() || "Hermes").slice(0, 40),
-    mcpName: (process.env.HERMES_MCP_NAME?.trim() || "parallax").replace(/[^A-Za-z0-9_]/g, "_"),
+    mcpName: (process.env.HERMES_MCP_NAME?.trim() || "halation").replace(/[^A-Za-z0-9_]/g, "_"),
   };
 }
 

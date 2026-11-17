@@ -11,7 +11,7 @@ starts from a still), or video from text. The **storyboard** reads the whole pro
 All routes are under `/api/cinema`. Everything except `GET /api/cinema/catalog` needs a
 signed-in member (guests count); signed out answers `401 unauthorized`.
 
-Conventions (same as the rest of Parallax):
+Conventions (same as the rest of Halation):
 
 - Bodies are JSON objects. Unknown fields are ignored. Writes from another site answer `403 forbidden`.
 - Errors: `{ "error": { "code": "...", "message": "..." } }`. Show `message` to the member as written.
@@ -402,7 +402,7 @@ Stops feeding: waiting items become `canceled`. Already submitted takes keep run
 
 ### `GET /api/cinema/projects/:id/export?format=json`
 A download (`Content-Disposition: attachment; filename="<title>.json"`) of
-`{ "format": "parallax-cinema", "version": 1, "exportedAt": ms, …storyboard }`.
+`{ "format": "halation-cinema", "version": 1, "exportedAt": ms, …storyboard }`.
 
 ### `GET /api/cinema/projects/:id/export?format=csv`
 A download `<title>-shots.csv` (UTF-8, CRLF), one row per shot in storyboard order:

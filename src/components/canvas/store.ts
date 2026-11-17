@@ -35,7 +35,7 @@ export interface Board {
   updatedAt: number;
 }
 
-const PREFIX = "parallax.canvas.v1:";
+const PREFIX = "halation.canvas.v1:";
 const memory = new Map<string, string>();
 let broken = false;
 const listeners = new Set<() => void>();

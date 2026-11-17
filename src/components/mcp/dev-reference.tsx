@@ -72,7 +72,7 @@ function sample(s: Schema | undefined, key: string): unknown {
 function curl(server: string, path: string, method: string, op: Operation): string {
   const query = (op.parameters ?? []).filter((p) => p.in === "query" && p.name === "limit").map((p) => `${p.name}=10`);
   const url = `${server}${path.replace(/\{(\w+)\}/g, (_m, n: string) => `$${n.toUpperCase()}`)}${query.length ? `?${query.join("&")}` : ""}`;
-  const lines = [`curl -s${method === "GET" ? "" : ` -X ${method}`} "${url}" \\`, `  -H "Authorization: Bearer $PARALLAX_KEY"`];
+  const lines = [`curl -s${method === "GET" ? "" : ` -X ${method}`} "${url}" \\`, `  -H "Authorization: Bearer $HALATION_KEY"`];
   const json = op.requestBody?.content["application/json"]?.schema;
   const multipart = op.requestBody?.content["multipart/form-data"];
   if (json) {

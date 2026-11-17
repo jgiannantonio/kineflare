@@ -9,10 +9,10 @@ import net from "node:net";
  * public. The check runs again at send time inside the socket's own DNS lookup, so a
  * host that changes its answer after we checked it is still refused.
  *
- * `http://127.0.0.1:<port>` is allowed only when PARALLAX_ALLOW_LOCAL_WEBHOOKS=1 (tests).
+ * `http://127.0.0.1:<port>` is allowed only when HALATION_ALLOW_LOCAL_WEBHOOKS=1 (tests).
  */
 
-export const localWebhooksAllowed = () => process.env.PARALLAX_ALLOW_LOCAL_WEBHOOKS === "1";
+export const localWebhooksAllowed = () => process.env.HALATION_ALLOW_LOCAL_WEBHOOKS === "1";
 
 function v4Private(ip: string): boolean {
   const [a, b] = ip.split(".").map(Number);

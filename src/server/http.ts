@@ -103,7 +103,7 @@ export function intParam(req: NextRequest, name: string, fallback: number, min: 
 }
 
 /* A small in-memory limiter. Enough to blunt password guessing on one node. */
-const buckets = ((globalThis as unknown as { __parallaxLimits?: Map<string, { n: number; reset: number }> }).__parallaxLimits ??= new Map());
+const buckets = ((globalThis as unknown as { __halationLimits?: Map<string, { n: number; reset: number }> }).__halationLimits ??= new Map());
 
 export function rateLimit(key: string, max: number, windowMs: number) {
   const now = Date.now();
