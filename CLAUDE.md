@@ -3,8 +3,8 @@
 # Halation
 
 An open-source AI image, video and audio studio (Next.js 16, React 19, Node's built-in SQLite),
-with an agent chat ("Supercomputer") that can run on a Hermes agent. Forked from
-[Parallax](https://github.com/nickvasilescu/parallax) under MIT; keep `LICENSE` unchanged.
+with an agent chat ("Supercomputer") that can run on a Hermes agent.
+
 
 ## Read first
 

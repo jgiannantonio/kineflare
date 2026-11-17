@@ -179,9 +179,7 @@ the same ones the agents worked from.
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md). Agents: read [`AGENTS.md`](AGENTS.md) first.
 
-## Licence
-
-[MIT](LICENSE). Halation is a fork of [Parallax](https://github.com/nickvasilescu/parallax) by Nick Vasilescu, used under its MIT licence.
+## Disclaimer
 
 Halation is an independent project. It is not affiliated with, endorsed by, or sponsored by
 any company whose models, products or services it mentions or connects to. Model and product
