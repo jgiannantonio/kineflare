@@ -70,8 +70,9 @@ function carryOverPreRenameDb(dir: string): void {
   const next = path.join(dir, "kineflare.db");
   const prev = path.join(dir, "halation.db");
   if (fs.existsSync(next) || !fs.existsSync(prev)) return;
+  // The data folder is chosen at run time, so the build must not try to trace these paths.
   for (const suffix of ["", "-wal", "-shm"]) {
-    if (fs.existsSync(prev + suffix)) fs.renameSync(prev + suffix, next + suffix);
+    if (fs.existsSync(/* turbopackIgnore: true */ prev + suffix)) fs.renameSync(/* turbopackIgnore: true */ prev + suffix, /* turbopackIgnore: true */ next + suffix);
   }
 }
 
