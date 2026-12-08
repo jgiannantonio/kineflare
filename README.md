@@ -170,16 +170,19 @@ at phone size. To run a few: `python3 tests/run.py tests/core_e2e.py tests/ui/ho
 
 ## How this was built
 
-Kineflare was built in a day by a swarm of coding agents working from a written product spec
-and a design system, each on its own cloud computer, with one orchestrator merging the work.
-The API notes in `docs/api/` and the rules in `CONTRIBUTING.md` and `docs/ui/README.md` are
-the same ones the agents worked from.
+Kineflare is built on [Parallax](https://github.com/nickvasilescu/parallax) by Nick Vasilescu,
+used under the MIT licence. Parallax was built in a day by a swarm of coding agents working
+from a written product spec and a design system, each on its own cloud computer, with one
+orchestrator merging the work. The API notes in `docs/api/` and the rules in `CONTRIBUTING.md`
+and `docs/ui/README.md` started as the ones those agents worked from.
 
 ## Contributing
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md). Agents: read [`AGENTS.md`](AGENTS.md) first.
 
-## Disclaimer
+## Licence
+
+[MIT](LICENSE). Kineflare is a fork of [Parallax](https://github.com/nickvasilescu/parallax) by Nick Vasilescu, used under its MIT licence.
 
 Kineflare is an independent project. It is not affiliated with, endorsed by, or sponsored by
 any company whose models, products or services it mentions or connects to. Model and product
