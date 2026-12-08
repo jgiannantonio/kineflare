@@ -69,6 +69,9 @@ export async function launch({ width = 1440, height = 900, out = ".", mobile = w
       else resolve(msg.result);
     } else if (msg.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(msg.params.type)) {
       seen.push(`${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ")}`.slice(0, 400));
+    } else if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error" && msg.params.entry.source !== "network") {
+      // The browser's own complaints, such as a Content-Security-Policy refusal.
+      seen.push(`${msg.params.entry.source}: ${msg.params.entry.text}`.slice(0, 400));
     } else if (msg.method === "Runtime.exceptionThrown") {
       seen.push(`exception: ${msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text}`.slice(0, 400));
     } else if (msg.method === "Network.responseReceived" && msg.params.response.status >= 400) {
@@ -88,6 +91,7 @@ export async function launch({ width = 1440, height = 900, out = ".", mobile = w
 
   await send("Page.enable");
   await send("Runtime.enable");
+  await send("Log.enable");
   await send("Network.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
 
