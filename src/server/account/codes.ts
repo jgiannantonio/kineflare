@@ -3,6 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { MILLI } from "@/config/economy";
 import type { User } from "@/server/auth";
+import { demoBillingOn } from "@/server/config";
 import { grant } from "@/server/credits";
 import { get, run, tx } from "@/server/db";
 import { ApiError, badRequest } from "@/server/errors";
@@ -22,6 +23,13 @@ function cleanCode(raw: unknown, what: string): string {
   return code;
 }
 
+/**
+ * The codes the migrations seed as sample content. They hand out free credits to anyone who
+ * reads the README, so they only work while the demo billing is open (see `demoBillingOn`).
+ * Codes an operator adds to `account_promo_codes` are not affected.
+ */
+const SAMPLE_CODES = new Set(["HELLO-KINEFLARE", "STUDIO-100", "LAUNCH-WEEK"]);
+
 interface PromoRow {
   code: string;
   credits: number;
@@ -33,6 +41,7 @@ interface PromoRow {
 
 export function redeemPromo(userId: string, raw: unknown): { code: string; credits: number } {
   const code = cleanCode(raw, "a code");
+  if (SAMPLE_CODES.has(code) && !demoBillingOn()) throw new ApiError(404, "invalid_code", "That code does not exist.");
   return tx(() => {
     const promo = get<PromoRow>("SELECT * FROM account_promo_codes WHERE code = ?", code);
     if (!promo || !promo.active) throw new ApiError(404, "invalid_code", "That code does not exist.");

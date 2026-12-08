@@ -4,6 +4,9 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+
+  // A server marked public (KINEFLARE_PUBLIC=1) refuses to start until it is safe to be public.
+  if (process.env.NEXT_PHASE !== "phase-production-build") (await import("./server/config")).enforcePublicConfig();
   const { ensureWorker } = await import("./server/worker");
   ensureWorker();
 

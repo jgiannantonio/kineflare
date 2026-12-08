@@ -1,6 +1,7 @@
 import "server-only";
 
 import { newId, run } from "@/server/db";
+import { demoBillingOn } from "@/server/config";
 import { ApiError } from "@/server/errors";
 import type { Interval } from "./plans";
 
@@ -50,9 +51,8 @@ export const demoProvider: BillingProvider = {
   },
 };
 
-export function demoBillingOn(): boolean {
-  return process.env.KINEFLARE_DEMO_BILLING !== "off";
-}
+/** Whether the demo billing is open. See `demoBillingOn` in `@/server/config`. */
+export { demoBillingOn };
 
 /** The provider in use, or null when billing is closed. */
 export function billingProvider(): BillingProvider | null {
