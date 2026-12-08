@@ -9,12 +9,24 @@ import "server-only";
  * the demo-only ways to get free credits unless the operator opens them on purpose.
  */
 
-const on = (v: string | undefined) => v === "1" || v === "on" || v === "true";
-const off = (v: string | undefined) => v === "0" || v === "off" || v === "false";
+// Yes/no settings. Case does not matter, so `TRUE` or `Yes` mean what the operator meant.
+const word = (v: string | undefined) => v?.trim().toLowerCase() ?? "";
+const on = (v: string | undefined) => ["1", "on", "true", "yes"].includes(word(v));
+const off = (v: string | undefined) => ["0", "off", "false", "no"].includes(word(v));
 
 /** True when the operator says the app is open to the internet. */
 export function isPublicDeployment(): boolean {
-  return on(process.env.KINEFLARE_PUBLIC?.trim());
+  return on(process.env.KINEFLARE_PUBLIC);
+}
+
+/**
+ * True when KINEFLARE_PUBLIC holds something that is neither yes nor no (a typo such as
+ * `ture`). Reading that as "private" would skip every public check without a word, so the
+ * server refuses to start instead.
+ */
+function publicFlagUnclear(): boolean {
+  const v = process.env.KINEFLARE_PUBLIC;
+  return word(v) !== "" && !on(v) && !off(v);
 }
 
 /**
@@ -23,7 +35,7 @@ export function isPublicDeployment(): boolean {
  * a private install and closed on a public one.
  */
 export function demoBillingOn(): boolean {
-  const v = process.env.KINEFLARE_DEMO_BILLING?.trim();
+  const v = process.env.KINEFLARE_DEMO_BILLING;
   if (off(v)) return false;
   if (on(v)) return true;
   return !isPublicDeployment();
@@ -42,6 +54,7 @@ function liveGenerations(): boolean {
  * to set; none of them repeats a secret.
  */
 export function publicConfigProblems(): string[] {
+  if (publicFlagUnclear()) return ["KINEFLARE_PUBLIC must be 1 (open to the internet) or 0 (this machine only)."];
   if (!isPublicDeployment()) return [];
   const problems: string[] = [];
   const raw = process.env.KINEFLARE_ORIGIN?.trim();
@@ -70,7 +83,7 @@ export function publicConfigProblems(): string[] {
 export function enforcePublicConfig(): void {
   const problems = publicConfigProblems();
   if (problems.length > 0) {
-    console.error(`[boot] KINEFLARE_PUBLIC=1, but this server is not ready to be public:\n  - ${problems.join("\n  - ")}`);
+    console.error(`[boot] KINEFLARE_PUBLIC is set, but this server is not ready to be public:\n  - ${problems.join("\n  - ")}`);
     process.exit(1);
   }
   console.log(`[boot] ${configSummary()}`);

@@ -222,6 +222,17 @@ try:
 finally:
     stop(proc, data)
 
+# 6. The public flag is read the way an operator writes it. `TRUE` still means public, so the
+# checks run; a value that is neither yes nor no stops the start instead of meaning private.
+for name, value, needle in (("upper", "TRUE", "KINEFLARE_ORIGIN must"), ("typo", "ture", "KINEFLARE_PUBLIC must be 1")):
+    proc, data = boot(f"flag-{name}", {"KINEFLARE_PUBLIC": value}, drop=PUBLIC_DROP)
+    try:
+        proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        pass
+    check(f"KINEFLARE_PUBLIC={value}: refused with a reason", proc.returncode not in (None, 0) and needle in log_of(data), f"exit {proc.returncode}")
+    stop(proc, data)
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed")
 sys.exit(0 if passed == len(results) else 1)
