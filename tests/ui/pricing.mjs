@@ -2,7 +2,13 @@
 // checkout with a promo code, then the current plan with cancel and resume. Also /enterprise.
 // Run it with: python3 tests/run.py tests/ui/pricing.mjs
 // (the runner starts the app in mock mode and calls: node tests/ui/pricing.mjs <base-url> <out-dir> [width] [height])
+import { readFileSync } from "node:fs";
 import { launch, scenario } from "./browser.mjs";
+
+// The offer's real deadline, read from where the app keeps it, so this test stays right after
+// the offer ends (the banner then removes itself instead of counting down).
+const offerEnds = Date.parse(/endsAt: "([^"]+)"/.exec(readFileSync(new URL("../../src/content/site.ts", import.meta.url), "utf8"))?.[1] ?? "");
+const offerOver = !(Date.now() < offerEnds);
 
 const [base, out, W = "1440", H = "900"] = process.argv.slice(2);
 const b = await launch({ width: Number(W), height: Number(H), out });
@@ -35,7 +41,12 @@ try {
       if (shown !== want) throw new Error(`card shows ${shown}, server says ${want}`);
       return shown;
     }],
-    ["the offer banner counts down", async () => {
+    ["the offer banner counts down, or is gone once the offer ended", async () => {
+      if (offerOver) {
+        // The strip above the nav stays in the page, hidden, so only visible timers count.
+        await b.until(`!document.querySelector('section[aria-label="Launch offer"]') && ![...document.querySelectorAll('[role="timer"]')].some((e) => e.getClientRects().length > 0)`, 5000, "no offer banner");
+        return "the offer has ended";
+      }
       await b.until(`!!document.querySelector('[role="timer"]')`, 5000, "the countdown");
       const a = await b.evaluate(`document.querySelector('[role="timer"]').innerText`);
       await b.sleep(1300);
