@@ -15,10 +15,30 @@ const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["500", "700"], var
 const racingSans = Racing_Sans_One({ subsets: ["latin"], weight: "400", variable: "--font-racing-sans", display: "swap" });
 const spaceMono = Space_Mono({ subsets: ["latin"], weight: "700", variable: "--font-space-mono-face", display: "swap" });
 
+/**
+ * Links in shared previews (Open Graph, X cards) must be absolute. They are written at build
+ * time, so build a public server with KINEFLARE_ORIGIN set (docs/production.md).
+ */
+function siteUrl(): URL {
+  try {
+    return new URL(process.env.KINEFLARE_ORIGIN ?? "");
+  } catch {
+    return new URL("http://localhost:3000");
+  }
+}
+
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
   title: { default: `${brand.name}: ${brand.tagline}`, template: `%s · ${brand.name}` },
   description: brand.description,
   applicationName: brand.name,
+  openGraph: {
+    type: "website",
+    siteName: brand.name,
+    title: `${brand.name}: ${brand.tagline}`,
+    description: brand.description,
+  },
+  twitter: { card: "summary_large_image", title: `${brand.name}: ${brand.tagline}`, description: brand.description },
 };
 
 export const viewport: Viewport = {
