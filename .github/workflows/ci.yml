@@ -1,0 +1,74 @@
+# Checks every push to main and every pull request. No secrets: the app runs in mock mode, and
+# tests/run.py strips every *_API_KEY and *_TOKEN variable, so nothing can reach a paid service.
+#
+# Two jobs, so the stable one can be a required status check:
+#   ci  typecheck, registry prices, lint, build, and the API tests (tests/*.py)
+#   ui  the browser walk-throughs (tests/ui/*.mjs) in headless Chrome. They click through real
+#       pages with timing waits, so a slow shared runner can make one flaky; a failure uploads
+#       the screenshots. Make it required too once it has proved steady.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TREG_MODE: mock
+  SUPER_MODE: mock
+  NEXT_TELEMETRY_DISABLED: "1"
+  PORT: "3190"
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run check:registry
+      - run: npm run lint
+      - run: npm run build
+      - name: API tests (mock mode)
+        run: python3 tests/run.py $(ls tests/*.py | grep -v tests/run.py)
+
+  ui:
+    name: ui
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Find Chrome
+        run: |
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
+          if [ -z "$CHROME" ]; then echo "no Chrome on this runner"; exit 1; fi
+          "$CHROME" --version
+          echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
+      - name: Browser walk-throughs (mock mode)
+        run: python3 tests/run.py $(ls tests/ui/*.mjs | grep -v browser.mjs)
+      - name: Keep the screenshots of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots
+          path: ui-shots/
+          retention-days: 7
