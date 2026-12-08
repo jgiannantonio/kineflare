@@ -1,0 +1,12 @@
+# Never send these into an image: local state, keys, build output, test leftovers.
+.git
+node_modules
+.next
+data
+deploy/run
+ui-shots
+.env*
+!.env.example
+*.pem
+**/__pycache__
+docs/screenshots

@@ -54,4 +54,4 @@ Node 22.13 or newer. Tests start the built app in mock mode with every key strip
 
 ## Environment
 
-All optional, in `.env.local` (see `.env.example`). `TREG_TOKEN` switches to live generations; set `TREG_DAILY_BUDGET_USD` low when you do. App variables use the `KINEFLARE_` prefix (`KINEFLARE_DATA_DIR`, `KINEFLARE_ORIGIN`, `KINEFLARE_DEMO_SEED`, `KINEFLARE_DEMO_BILLING`).
+All optional, in `.env.local` (see `.env.example`). `TREG_TOKEN` switches to live generations; set `TREG_DAILY_BUDGET_USD` low when you do. App variables use the `KINEFLARE_` prefix (`KINEFLARE_DATA_DIR`, `KINEFLARE_ORIGIN`, `KINEFLARE_DEMO_SEED`, `KINEFLARE_DEMO_BILLING`, `KINEFLARE_PUBLIC`). Deployment settings are read in `src/server/config.ts`; running it publicly is `docs/production.md`.

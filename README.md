@@ -96,13 +96,16 @@ Two things to know before you start:
 ## What is not real yet
 
 - **Payments.** There is no payment processor. The top-up button adds credits for free and
-  says so. Close it with `KINEFLARE_DEMO_BILLING=off`.
+  says so. Close it with `KINEFLARE_DEMO_BILLING=off`. A server marked public
+  (`KINEFLARE_PUBLIC=1`) keeps it, the demo plan changes and the sample promo codes closed
+  unless you open them with `KINEFLARE_DEMO_BILLING=on`.
 - **Supercomputer's live mode.** `SUPER_MODE=live` can start cloud computers and connect
   outside apps, and both can cost money. It has had far less testing than the studios.
 - **The Hermes engine against a real agent.** See above.
 - **Canvas** boards live in the browser only. **Horizon** is a preview page.
-- **The offer on the home page** (the `LAUNCH-WEEK` code and the discount badge) is sample
-  marketing. Change it (search the code for `LAUNCH`) before you run this for anyone.
+- **The launch offer** (the `LAUNCH-WEEK` code and its countdown) is sample marketing. It
+  ended on 2026-11-20 and hides itself; `promo` in `src/content/site.ts` describes how to run
+  a new one. The `-17%` badge is the yearly price of the demo plans.
 
 Each page in `docs/api/` ends with an "Open improvements" list. Those are good first changes.
 
@@ -117,7 +120,8 @@ Everything is optional. Put them in `.env.local`.
 | `TREG_DAILY_BUDGET_USD` | Stop paid requests after this many dollars in 24 hours |
 | `KINEFLARE_DATA_DIR` | Where the database and files live. Default `./data` |
 | `KINEFLARE_DEMO_SEED` | `1` adds the demo accounts and posts to a new data folder |
-| `KINEFLARE_DEMO_BILLING` | `off` closes the free top-up button |
+| `KINEFLARE_PUBLIC` | `1` when the server is open to the internet. It will not start until `KINEFLARE_ORIGIN` is https and `COOKIE_SECURE=1` (and, with real generations, `TREG_DAILY_BUDGET_USD` is set), and it closes the demo billing by default. See [`docs/production.md`](docs/production.md) |
+| `KINEFLARE_DEMO_BILLING` | `off` closes the free top-up, the demo plan changes and the sample promo codes; `on` opens them. Unset: open, except when `KINEFLARE_PUBLIC=1` |
 | `KINEFLARE_ORIGIN` | The public address of the app when it runs behind a proxy or a public link, for example `https://kineflare.example.com`. The server writes its links with it and accepts requests from pages at that address |
 | `COOKIE_SECURE` | `1` when serving over https |
 | `SUPER_MODE` | `live` lets Supercomputer use the three keys below |
@@ -135,8 +139,12 @@ deploy/stop.sh
 
 `deploy/start.sh` runs the built app in the background with a clean environment and keeps its
 data and log in `deploy/run/`. It listens on `127.0.0.1` only, so put a proxy or tunnel on the
-same machine in front of it, or start it with `BIND=0.0.0.0` to open it to the network. Read [`SECURITY.md`](SECURITY.md) before you put it on the
-internet.
+same machine in front of it, or start it with `BIND=0.0.0.0` to open it to the network. It
+works on Linux and macOS.
+
+To put it on the internet, follow [`docs/production.md`](docs/production.md): the settings
+checklist, the `Dockerfile`, the proxy in front, the health check (`/api/health`) and backups
+of the data folder (`scripts/backup.mjs`). Read [`SECURITY.md`](SECURITY.md) too.
 
 ## Checks and tests
 
@@ -166,8 +174,10 @@ at phone size. To run a few: `python3 tests/run.py tests/core_e2e.py tests/ui/ho
 | `seed/demo/` | The demo content |
 | `docs/api/` | The API reference, one page per feature |
 | `docs/hermes-on-orgo.md` | Running Supercomputer on a Hermes agent |
+| `docs/production.md` | Putting it on the internet: settings, container, proxy, backups |
 | `docs/ui/README.md`, `CONTRIBUTING.md` | How to build a screen, and how to build a feature |
 | `deploy/` | Scripts to run the built app in the background, and to join it to an agent |
+| `Dockerfile`, `scripts/backup.mjs` | The container image, and backups of the data folder |
 
 ## How this was built
 
