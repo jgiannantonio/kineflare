@@ -56,6 +56,8 @@ try {
     }],
     ["search narrows the templates and says when nothing matches", async () => {
       await b.click('button[aria-label="Search canvases"]');
+      // The box takes focus a moment after it opens; typing before that goes nowhere.
+      await b.until(`document.activeElement?.getAttribute("placeholder") === "Search by name"`, 3000, "the search box has focus");
       await b.type("story");
       await b.until(`document.querySelectorAll('button[aria-label^="Start a canvas from"]').length === 1`, 3000, "one template");
       await b.type("zzz");
