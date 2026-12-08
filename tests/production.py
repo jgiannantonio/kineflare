@@ -1,0 +1,227 @@
+"""Production settings: the public-server start checks, security headers, health, demo billing.
+
+Runner: own-server. `python3 tests/run.py tests/production.py` calls this file as
+`production.py <app-root> <data-dir> <port>` and starts no server of its own, because each
+part needs the server started with different settings. Mock mode only; nothing is spent.
+"""
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+APP, DATA, PORT = sys.argv[1], sys.argv[2], sys.argv[3]
+BASE = f"http://127.0.0.1:{PORT}"
+ORIGIN = "https://kineflare.example"
+results = []
+
+
+def check(name, ok, detail=None):
+    ok = bool(ok)
+    results.append(ok)
+    print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail not in (None, "") else ""))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+opener = urllib.request.build_opener(NoRedirect)
+
+
+def request(method, path, body=None, headers=None, cookie=None):
+    """Returns (status, headers, parsed body). Cookies are handled by hand: the session cookie
+    is marked Secure on a public server, and urllib would not send it back over http."""
+    data = json.dumps(body).encode() if body is not None else None
+    h = dict(headers or {})
+    if data is not None:
+        h["Content-Type"] = "application/json"
+    if cookie:
+        h["Cookie"] = cookie
+    req = urllib.request.Request(BASE + path, data=data, method=method, headers=h)
+    try:
+        with opener.open(req, timeout=30) as res:
+            raw, status, hdrs = res.read(), res.status, res.headers
+    except urllib.error.HTTPError as err:
+        raw, status, hdrs = err.read(), err.code, err.headers
+    try:
+        parsed = json.loads(raw or b"{}")
+    except ValueError:
+        parsed = {}
+    return status, hdrs, parsed
+
+
+def session_cookie(hdrs):
+    for line in hdrs.get_all("Set-Cookie") or []:
+        if line.startswith("px_session="):
+            return line
+    return ""
+
+
+def boot(name, extra, drop=()):
+    data = f"{DATA}-{name}"
+    env = {k: v for k, v in os.environ.items() if k not in drop}
+    env.update({"TREG_MODE": "mock", "SUPER_MODE": "mock", "KINEFLARE_DATA_DIR": data, **extra})
+    log = open(f"{data}.log", "wb")
+    proc = subprocess.Popen(
+        ["node", "node_modules/next/dist/bin/next", "start", "-p", PORT],
+        cwd=APP, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+    )
+    return proc, data
+
+
+def wait_up(proc):
+    for _ in range(240):
+        if proc.poll() is not None:
+            return False
+        try:
+            urllib.request.urlopen(BASE + "/api/health", timeout=2).read()
+            return True
+        except Exception:
+            time.sleep(0.25)
+    return False
+
+
+def stop(proc, data):
+    if proc.poll() is None:
+        os.killpg(proc.pid, signal.SIGTERM)
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+    shutil.rmtree(data, ignore_errors=True)
+
+
+def log_of(data):
+    with open(f"{data}.log", encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+PUBLIC_DROP = ("KINEFLARE_DEMO_BILLING", "KINEFLARE_ORIGIN", "COOKIE_SECURE", "TREG_DAILY_BUDGET_USD")
+
+# 1. A public server with nothing set refuses to start, and says what to set.
+proc, data = boot("bare", {"KINEFLARE_PUBLIC": "1", "TREG_MODE": "live"}, drop=PUBLIC_DROP)
+try:
+    proc.wait(timeout=60)
+    exited = True
+except subprocess.TimeoutExpired:
+    exited = False
+log = log_of(data)
+check("public, unset: the server refuses to start", exited and proc.returncode != 0, f"exit {proc.returncode}")
+check("public, unset: names KINEFLARE_ORIGIN", "KINEFLARE_ORIGIN must" in log)
+check("public, unset: names COOKIE_SECURE", "COOKIE_SECURE must" in log)
+check("public, live without a budget: names TREG_DAILY_BUDGET_USD", "TREG_DAILY_BUDGET_USD must" in log)
+stop(proc, data)
+
+# 2. An http origin is not enough.
+proc, data = boot("http", {"KINEFLARE_PUBLIC": "1", "KINEFLARE_ORIGIN": "http://kineflare.example", "COOKIE_SECURE": "1"}, drop=PUBLIC_DROP)
+try:
+    proc.wait(timeout=60)
+except subprocess.TimeoutExpired:
+    pass
+check("public, http origin: refused", proc.returncode not in (None, 0) and "must start with https://" in log_of(data), f"exit {proc.returncode}")
+stop(proc, data)
+
+# 3. A correctly set public server.
+proc, data = boot("public", {"KINEFLARE_PUBLIC": "1", "KINEFLARE_ORIGIN": ORIGIN, "COOKIE_SECURE": "1"}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("public, set: the server starts", up, log_of(data)[-400:] if not up else "")
+    if not up:
+        raise SystemExit
+    check("public, set: the start-up line names the mode, not secrets", "[boot] public=yes generations=mock demo-billing=off secure-cookie=yes" in log_of(data))
+
+    s, h, out = request("GET", "/api/health")
+    check("health answers ok", s == 200 and out.get("status") == "ok", f"{s} {out}")
+    check("health is never cached", "no-store" in (h.get("Cache-Control") or ""))
+
+    s, h, _ = request("GET", "/")
+    csp = h.get("Content-Security-Policy") or ""
+    check("home page loads", s == 200, s)
+    check("CSP: no framing", "frame-ancestors 'none'" in csp, csp[:120])
+    check("CSP: nothing from other sites", "default-src 'self'" in csp and "connect-src 'self'" in csp and "object-src 'none'" in csp)
+    check("CSP: no upgrade over plain http", "upgrade-insecure-requests" not in csp)
+    check("nosniff", h.get("X-Content-Type-Options") == "nosniff")
+    check("referrer policy", h.get("Referrer-Policy") == "strict-origin-when-cross-origin")
+    check("X-Frame-Options DENY", h.get("X-Frame-Options") == "DENY")
+    check("no HSTS over plain http", h.get("Strict-Transport-Security") is None)
+    check("no X-Powered-By", h.get("X-Powered-By") is None)
+
+    s, h, _ = request("GET", "/", headers={"X-Forwarded-Proto": "https"})
+    check("HSTS behind an https proxy", (h.get("Strict-Transport-Security") or "").startswith("max-age="), h.get("Strict-Transport-Security"))
+    check("CSP upgrades stray http links behind an https proxy", "upgrade-insecure-requests" in (h.get("Content-Security-Policy") or ""))
+
+    s, h, _ = request("GET", "/media/hero/tile-1.jpg")
+    check("sample media is cacheable", s == 200 and "max-age=" in (h.get("Cache-Control") or ""), f"{s} {h.get('Cache-Control')}")
+
+    body = urllib.request.urlopen(BASE + "/robots.txt", timeout=10).read().decode()
+    check("robots.txt keeps crawlers out of the API and accounts", "Disallow: /api/" in body and "Disallow: /settings" in body, body[:200])
+
+    # Cross-site writes are refused; our own public address is accepted.
+    s, _, out = request("POST", "/api/auth/guest", headers={"Origin": "https://evil.example", "X-Forwarded-For": "10.0.0.1"})
+    check("a write from another site is refused", s == 403, s)
+    s, h, out = request("POST", "/api/auth/guest", headers={"Origin": ORIGIN, "X-Forwarded-For": "10.0.0.1"})
+    cookie_line = session_cookie(h)
+    check("a write from the public address works", s == 200 and out.get("user"), s)
+    check("session cookie is Secure and HttpOnly", "Secure" in cookie_line and "HttpOnly" in cookie_line, cookie_line.split(";", 1)[-1])
+    cookie = cookie_line.split(";", 1)[0]
+
+    # Demo billing is closed by default on a public server.
+    s, _, wallet = request("GET", "/api/wallet", cookie=cookie)
+    check("wallet says demo billing is off", s == 200 and wallet.get("demoBilling") is False, f"{s} {wallet.get('demoBilling')}")
+    pack = (wallet.get("packs") or [{}])[0].get("id")
+    s, _, out = request("POST", "/api/wallet/topup", {"packId": pack}, cookie=cookie)
+    check("free top-up is closed", s == 403, f"{s} {out}")
+    s, _, plans = request("GET", "/api/billing/plans", cookie=cookie)
+    check("plans say demo billing is off", s == 200 and plans.get("demoBilling") is False, s)
+    for code in ("HELLO-KINEFLARE", "launch-week", "STUDIO-100"):
+        s, _, out = request("POST", "/api/billing/promo", {"code": code}, cookie=cookie)
+        check(f"sample code {code} does not work", s == 404 and out.get("error", {}).get("code") == "invalid_code", f"{s} {out}")
+    s, _, after = request("GET", "/api/wallet", cookie=cookie)
+    check("balance did not change", after.get("balance") == wallet.get("balance"), f"{wallet.get('balance')} -> {after.get('balance')}")
+
+    # Rate limits key on the address our proxy wrote (the last X-Forwarded-For entry), so a
+    # client cannot dodge them by sending a new made-up address first.
+    codes = []
+    for i in range(11):
+        s, _, _ = request("POST", "/api/auth/guest", headers={"X-Forwarded-For": f"203.0.113.{i}, 198.51.100.7"})
+        codes.append(s)
+    check("made-up leading addresses do not dodge the guest limit", codes[:10] == [200] * 10 and codes[10] == 429, codes)
+    s, _, _ = request("POST", "/api/auth/guest", headers={"X-Forwarded-For": "198.51.100.8"})
+    check("another real address still gets in", s == 200, s)
+finally:
+    stop(proc, data)
+
+# 4. An operator can open the demo billing on purpose.
+proc, data = boot("public-demo", {"KINEFLARE_PUBLIC": "1", "KINEFLARE_ORIGIN": ORIGIN, "COOKIE_SECURE": "1", "KINEFLARE_DEMO_BILLING": "on"}, drop=PUBLIC_DROP)
+try:
+    check("public with demo billing on: starts", wait_up(proc))
+    s, h, _ = request("POST", "/api/auth/guest")
+    cookie = session_cookie(h).split(";", 1)[0]
+    s, _, wallet = request("GET", "/api/wallet", cookie=cookie)
+    check("KINEFLARE_DEMO_BILLING=on opens it", wallet.get("demoBilling") is True, wallet.get("demoBilling"))
+    s, _, out = request("POST", "/api/billing/promo", {"code": "HELLO-KINEFLARE"}, cookie=cookie)
+    check("sample codes work again", s == 200, f"{s} {out}")
+finally:
+    stop(proc, data)
+
+# 5. A private install (no KINEFLARE_PUBLIC) keeps the demo billing open by default.
+proc, data = boot("private", {}, drop=PUBLIC_DROP)
+try:
+    check("private install: starts without any of the public settings", wait_up(proc))
+    s, h, _ = request("POST", "/api/auth/guest")
+    cookie = session_cookie(h).split(";", 1)[0]
+    s, _, wallet = request("GET", "/api/wallet", cookie=cookie)
+    check("private install: demo billing on by default", wallet.get("demoBilling") is True, wallet.get("demoBilling"))
+finally:
+    stop(proc, data)
+
+passed = sum(results)
+print(f"{passed}/{len(results)} checks passed")
+sys.exit(0 if passed == len(results) else 1)
