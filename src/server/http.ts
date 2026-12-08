@@ -116,6 +116,14 @@ export function rateLimit(key: string, max: number, windowMs: number) {
   if (++b.n > max) throw new ApiError(429, "rate_limited", "Too many attempts. Wait a few minutes and try again.");
 }
 
+/**
+ * Who is asking, for rate limits. Behind a proxy the address comes from X-Forwarded-For. The
+ * last entry is the one our own proxy wrote; earlier ones came from the client and could be
+ * anything, so a client cannot dodge a limit by sending a new made-up address each time.
+ * Without a proxy there is no header and everyone shares one bucket, so run a public server
+ * behind a proxy that sets it (docs/production.md).
+ */
 export function clientKey(req: NextRequest): string {
-  return (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const hops = (req.headers.get("x-forwarded-for") ?? "").split(",").map((h) => h.trim()).filter(Boolean);
+  return hops.at(-1) ?? "local";
 }

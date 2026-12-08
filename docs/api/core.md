@@ -65,7 +65,8 @@ Branch on `status` and `code` together. The same code can come with two statuses
 Some endpoints count calls in a fixed window. When the limit is `N`, the first `N` calls in
 the window pass and the next one answers `429 rate_limited` ("Too many attempts. Wait a few
 minutes and try again.") until the window ends. Auth limits are counted per client address
-(the first `X-Forwarded-For` entry), so clients behind one address share a count. Failed
+(the last `X-Forwarded-For` entry, the one the proxy in front wrote; earlier entries come from
+the client and are ignored), so clients behind one address share a count. Failed
 attempts count too. The counters live in server memory and reset when the server restarts.
 
 ### Units
@@ -722,6 +723,16 @@ Response `200`:
 | 403 | `forbidden` | Demo billing is switched off on the server. "Top-ups are not open yet." |
 | 400 | `invalid_request` | `packId` missing or unknown. "Pick a credit pack." |
 | 429 | `rate_limited` | More than 20 top-ups in one hour by this account. |
+
+---
+
+## Health
+
+### `GET /api/health`
+
+Works signed out. For a load balancer, a container health check or an uptime monitor.
+Answers `200 { "status": "ok" }` with `Cache-Control: no-store` once the database answers,
+and nothing about how the server is set up.
 
 ---
 
