@@ -233,6 +233,27 @@ for name, value, needle in (("upper", "TRUE", "KINEFLARE_ORIGIN must"), ("typo",
     check(f"KINEFLARE_PUBLIC={value}: refused with a reason", proc.returncode not in (None, 0) and needle in log_of(data), f"exit {proc.returncode}")
     stop(proc, data)
 
+# 7. The daily budget is read as a number of dollars. On any live server, public or not, a value
+# such as "5 USD" stops the start: read as a number it is NaN, which once meant "no cap at all".
+# The servers here exit before serving anything, and run.py strips every key, so nothing is sent.
+for name, value in (("unit", "5 USD"), ("sign", "$5"), ("negative", "-1")):
+    proc, data = boot(f"budget-{name}", {"TREG_MODE": "live", "TREG_DAILY_BUDGET_USD": value}, drop=PUBLIC_DROP)
+    try:
+        proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        pass
+    check(f"live, TREG_DAILY_BUDGET_USD={value!r}: refused with a reason",
+          proc.returncode not in (None, 0) and "TREG_DAILY_BUDGET_USD must be a number" in log_of(data), f"exit {proc.returncode}")
+    stop(proc, data)
+
+# In mock mode nothing is paid, so the same value does not stop the start.
+proc, data = boot("budget-mock", {"TREG_DAILY_BUDGET_USD": "5 USD"}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("mock, TREG_DAILY_BUDGET_USD='5 USD': starts", up, "" if up else log_of(data)[-400:])
+finally:
+    stop(proc, data)
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed")
 sys.exit(0 if passed == len(results) else 1)

@@ -4,6 +4,7 @@ import { MAX_BATCH, formatCredits, planOf } from "@/config/economy";
 import { assetRef, catalogEndpoint, getModel, quoteJob, resolveValues, visibleSlots, type Filled, type Kind, type MediaRef, type MediaType, type ModelDef, type Values } from "@/registry";
 import { assetsOfJobs, ownedAsset, removeAsset, toAsset, type Asset, type AssetRow } from "./assets";
 import type { User } from "./auth";
+import { dailyBudgetUsd } from "./config";
 import { balance, hold, release } from "./credits";
 import { all, get, newId, parseJson, run, tx, type Param } from "./db";
 import { ApiError, badRequest, notFound } from "./errors";
@@ -220,8 +221,7 @@ export function submitJobs(user: User, input: SubmitInput): Job[] {
   }
 
   if (tregMode() === "live") {
-    const cap = Number(process.env.TREG_DAILY_BUDGET_USD ?? 10);
-    if (Number.isFinite(cap) && spentToday() + quote.usdPerJob * quote.jobs > cap) {
+    if (spentToday() + quote.usdPerJob * quote.jobs > dailyBudgetUsd()) {
       throw new ApiError(503, "model_unavailable", "Generation is paused for today. Try again tomorrow.");
     }
   }
