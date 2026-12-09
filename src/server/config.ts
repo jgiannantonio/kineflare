@@ -41,6 +41,29 @@ export function demoBillingOn(): boolean {
   return !isPublicDeployment();
 }
 
+/** What `TREG_DAILY_BUDGET_USD` falls back to when it is not set. */
+const DEFAULT_DAILY_BUDGET_USD = 10;
+
+/**
+ * The most the server may spend on the paid gateway in 24 hours, in US dollars. Unset or blank
+ * means the default. A value that is not a number of dollars (`5 USD`, `$5`, `-1`) gives 0, so
+ * a typo pauses paid generations instead of removing the cap; the start-up check refuses such a
+ * value in live mode before anyone can generate.
+ */
+export function dailyBudgetUsd(): number {
+  const raw = process.env.TREG_DAILY_BUDGET_USD?.trim();
+  if (!raw) return DEFAULT_DAILY_BUDGET_USD;
+  return budgetUnclear() ? 0 : Number(raw);
+}
+
+/** True when TREG_DAILY_BUDGET_USD is set to something that is not a number of dollars. */
+function budgetUnclear(): boolean {
+  const raw = process.env.TREG_DAILY_BUDGET_USD?.trim();
+  if (!raw) return false;
+  const usd = Number(raw);
+  return !Number.isFinite(usd) || usd < 0;
+}
+
 /** True when generations go to the paid gateway. Mirrors `tregMode()` without importing it. */
 function liveGenerations(): boolean {
   const mode = process.env.TREG_MODE?.trim();
@@ -78,9 +101,15 @@ export function publicConfigProblems(): string[] {
 
 /**
  * Called once at start-up. A public server with unsafe settings stops here with a list of what
- * to fix, instead of serving people with them.
+ * to fix, instead of serving people with them. So does any live server whose daily budget is
+ * not a number.
  */
 export function enforcePublicConfig(): void {
+  // Checked on every live server, public or not: a cap the server cannot read is no cap at all.
+  if (liveGenerations() && budgetUnclear()) {
+    console.error("[boot] TREG_DAILY_BUDGET_USD must be a number of US dollars, such as 5 (no currency sign or unit). Leave it unset for the default of 10.");
+    process.exit(1);
+  }
   const problems = publicConfigProblems();
   if (problems.length > 0) {
     console.error(`[boot] KINEFLARE_PUBLIC is set, but this server is not ready to be public:\n  - ${problems.join("\n  - ")}`);
