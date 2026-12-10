@@ -90,6 +90,25 @@ s, g = call("POST", "/api/auth/guest")
 check("guest account", s == 200 and g["user"]["isGuest"] and g["balance"] == 60000, f"{s} balance={g.get('balance')}")
 start = g["balance"]
 
+# --- JSON body size limit (readJson; /api/search/recent allows 4000 bytes) -------------
+def post_raw(path, data, headers=None):
+    req = urllib.request.Request(BASE + path, data=data, method="POST", headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        with opener.open(req, timeout=60) as res:
+            return res.status, json.loads(res.read() or b"{}")
+    except urllib.error.HTTPError as err:
+        return err.code, json.loads(err.read() or b"{}")
+
+
+s, out = post_raw("/api/search/recent", json.dumps({"query": "phare à l’aube"}, ensure_ascii=False).encode())
+check("body limit: non-ASCII body under the limit is read", s == 200 and out.get("search", {}).get("query") == "phare à l’aube", f"{s} {str(out)[:120]}")
+wide = json.dumps({"query": "lighthouse", "pad": "€" * 1500}, ensure_ascii=False).encode()  # 1.5k characters, 4.5k bytes
+s, out = post_raw("/api/search/recent", wide)
+check("body limit: counts bytes, not characters", s == 413 and out.get("error", {}).get("code") == "invalid_request", f"{s} {len(wide)} bytes")
+# No Content-Length: urllib sends an iterable in chunks, so the server must count as it reads.
+s, out = post_raw("/api/search/recent", iter([b'{"query": "lighthouse", "pad": "', b"x" * 3000, b"x" * 3000, b'"}']), {"Transfer-Encoding": "chunked"})
+check("body limit: a chunked body is cut off at the limit", s == 413 and out.get("error", {}).get("code") == "invalid_request", f"{s}")
+
 # --- image, 2 results -------------------------------------------------------
 s, out = call("POST", "/api/jobs", {"modelId": "flux-schnell", "prompt": "a lighthouse at dusk", "count": 2, "values": {"aspect": "16:9"}})
 jobs = out.get("jobs", [])

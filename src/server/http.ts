@@ -83,10 +83,35 @@ export function publicRoute<P = Record<string, never>>(handler: (ctx: Ctx<P>) =>
   };
 }
 
-/** Parses a JSON body. Anything that is not a JSON object is a 400. */
+/**
+ * Reads a request body as text, but stops as soon as it passes `maxBytes`. `req.text()` would
+ * hold the whole body in memory first, however large, and the limit counts bytes, not
+ * characters, so a body of multi-byte characters cannot slip past it.
+ */
+async function readCappedText(req: NextRequest, maxBytes: number): Promise<string> {
+  const tooLarge = () => new ApiError(413, "invalid_request", "Request body is too large.");
+  const declared = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw tooLarge();
+  if (!req.body) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = req.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+/** Parses a JSON body of at most `maxBytes` bytes. Anything that is not a JSON object is a 400. */
 export async function readJson(req: NextRequest, maxBytes = 256_000): Promise<Record<string, unknown>> {
-  const text = await req.text();
-  if (text.length > maxBytes) throw new ApiError(413, "invalid_request", "Request body is too large.");
+  const text = await readCappedText(req, maxBytes);
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
