@@ -233,6 +233,38 @@ for name, value, needle in (("upper", "TRUE", "KINEFLARE_ORIGIN must"), ("typo",
     check(f"KINEFLARE_PUBLIC={value}: refused with a reason", proc.returncode not in (None, 0) and needle in log_of(data), f"exit {proc.returncode}")
     stop(proc, data)
 
+# 6b. COOKIE_SECURE is read the same way. `TRUE` marks the session cookie Secure, on a public
+# server and a private one; a value that is neither yes nor no stops the start instead of
+# quietly sending the cookie over plain http.
+proc, data = boot("cookie-upper", {"KINEFLARE_PUBLIC": "1", "KINEFLARE_ORIGIN": ORIGIN, "COOKIE_SECURE": "TRUE"}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("public, COOKIE_SECURE=TRUE: starts", up, "" if up else log_of(data)[-400:])
+    if up:
+        s, h, _ = request("POST", "/api/auth/guest")
+        check("public, COOKIE_SECURE=TRUE: the session cookie is Secure", "; secure" in session_cookie(h).lower(), session_cookie(h)[:120])
+finally:
+    stop(proc, data)
+
+proc, data = boot("cookie-private", {"COOKIE_SECURE": "yes"}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("private, COOKIE_SECURE=yes: starts", up, "" if up else log_of(data)[-400:])
+    if up:
+        s, h, _ = request("POST", "/api/auth/guest")
+        check("private, COOKIE_SECURE=yes: the session cookie is Secure", "; secure" in session_cookie(h).lower(), session_cookie(h)[:120])
+        check("private, COOKIE_SECURE=yes: the start-up line says so", "secure-cookie=yes" in log_of(data))
+finally:
+    stop(proc, data)
+
+proc, data = boot("cookie-typo", {"COOKIE_SECURE": "ture"}, drop=PUBLIC_DROP)
+try:
+    proc.wait(timeout=60)
+except subprocess.TimeoutExpired:
+    pass
+check("COOKIE_SECURE=ture: refused with a reason", proc.returncode not in (None, 0) and "COOKIE_SECURE must be 1" in log_of(data), f"exit {proc.returncode}")
+stop(proc, data)
+
 # 7. The daily budget is read as a number of dollars. On any live server, public or not, a value
 # such as "5 USD" stops the start: read as a number it is NaN, which once meant "no cap at all".
 # The servers here exit before serving anything, and run.py strips every key, so nothing is sent.

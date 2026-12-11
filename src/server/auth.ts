@@ -3,6 +3,7 @@ import "server-only";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { GUEST_CREDITS, MILLI, SIGNUP_CREDITS } from "@/config/economy";
+import { cookieSecure } from "./config";
 import { grant } from "./credits";
 import { get, newId, run, tx } from "./db";
 
@@ -203,7 +204,7 @@ export async function startSession(userId: string) {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.COOKIE_SECURE === "1",
+    secure: cookieSecure(),
     path: "/",
     maxAge: SESSION_DAYS * 86_400,
   });
