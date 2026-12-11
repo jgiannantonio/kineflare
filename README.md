@@ -159,7 +159,7 @@ Everything is optional for local use. Put settings in `.env.local` (see `.env.ex
 | `KINEFLARE_DATA_DIR` | Where the database and files live. Default `./data` |
 | `KINEFLARE_DEMO_SEED` | `1` adds the demo accounts and posts to a new data folder |
 | `KINEFLARE_ORIGIN` | The public address when the app runs behind a proxy or a public link, e.g. `https://kineflare.example.com`. Links and shared-link previews use it, and writes from pages at that address are accepted |
-| `COOKIE_SECURE` | `1` when serving over https, so the session cookie is `Secure` |
+| `COOKIE_SECURE` | `1` when serving over https, so the session cookie is `Secure` (`true`/`yes` work too). Any value other than yes or no stops the start |
 | `KINEFLARE_PUBLIC` | `1` when the server is open to the internet. It will not start until `KINEFLARE_ORIGIN` is https and `COOKIE_SECURE=1` (and, in live mode, `TREG_DAILY_BUDGET_USD` is set), and it closes the demo billing by default |
 | `KINEFLARE_DEMO_BILLING` | `off` closes the free top-up, the demo plan changes and the sample promo codes; `on` opens them. Unset: open, except when `KINEFLARE_PUBLIC=1` |
 | `KINEFLARE_API_RATE_LIMIT` | Requests per minute per API key (default 120) |
