@@ -30,6 +30,21 @@ function publicFlagUnclear(): boolean {
 }
 
 /**
+ * True when the session cookie must only travel over https. `COOKIE_SECURE` is a yes/no
+ * setting like the others, so `true` or `YES` mark the cookie `Secure` instead of quietly
+ * leaving it readable over plain http.
+ */
+export function cookieSecure(): boolean {
+  return on(process.env.COOKIE_SECURE);
+}
+
+/** True when COOKIE_SECURE holds something that is neither yes nor no (a typo such as `ture`). */
+function cookieFlagUnclear(): boolean {
+  const v = process.env.COOKIE_SECURE;
+  return word(v) !== "" && !on(v) && !off(v);
+}
+
+/**
  * The sample billing: the free top-up button, demo plan changes and the sample promo codes.
  * `KINEFLARE_DEMO_BILLING=off` closes it and `=on` (or `1`) opens it. Left unset, it is open on
  * a private install and closed on a public one.
@@ -89,7 +104,7 @@ export function publicConfigProblems(): string[] {
   }
   if (!origin) problems.push("KINEFLARE_ORIGIN must be the public https address, for example https://kineflare.example.com.");
   else if (origin.protocol !== "https:") problems.push("KINEFLARE_ORIGIN must start with https:// on a public server.");
-  if (process.env.COOKIE_SECURE !== "1") problems.push("COOKIE_SECURE must be 1 on a public server, so the session cookie only travels over https.");
+  if (!cookieSecure()) problems.push("COOKIE_SECURE must be 1 on a public server, so the session cookie only travels over https.");
   if (liveGenerations()) {
     const budget = Number(process.env.TREG_DAILY_BUDGET_USD);
     if (!process.env.TREG_DAILY_BUDGET_USD?.trim() || !Number.isFinite(budget) || budget <= 0) {
@@ -102,12 +117,17 @@ export function publicConfigProblems(): string[] {
 /**
  * Called once at start-up. A public server with unsafe settings stops here with a list of what
  * to fix, instead of serving people with them. So does any live server whose daily budget is
- * not a number.
+ * not a number, and any server whose COOKIE_SECURE is neither yes nor no.
  */
 export function enforcePublicConfig(): void {
   // Checked on every live server, public or not: a cap the server cannot read is no cap at all.
   if (liveGenerations() && budgetUnclear()) {
     console.error("[boot] TREG_DAILY_BUDGET_USD must be a number of US dollars, such as 5 (no currency sign or unit). Leave it unset for the default of 10.");
+    process.exit(1);
+  }
+  // Also checked on every server: read as "no", a typo would send the session cookie over http.
+  if (cookieFlagUnclear()) {
+    console.error("[boot] COOKIE_SECURE must be 1 (the site is served over https) or 0 (plain http, this machine only).");
     process.exit(1);
   }
   const problems = publicConfigProblems();
@@ -124,7 +144,7 @@ export function configSummary(): string {
     `public=${isPublicDeployment() ? "yes" : "no"}`,
     `generations=${liveGenerations() ? "live" : "mock"}`,
     `demo-billing=${demoBillingOn() ? "on" : "off"}`,
-    `secure-cookie=${process.env.COOKIE_SECURE === "1" ? "yes" : "no"}`,
+    `secure-cookie=${cookieSecure() ? "yes" : "no"}`,
     `super=${process.env.SUPER_MODE === "live" ? "live" : "mock"}`,
   ];
   return parts.join(" ");
