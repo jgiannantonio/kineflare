@@ -79,12 +79,25 @@ function budgetUnclear(): boolean {
   return !Number.isFinite(usd) || usd < 0;
 }
 
-/** True when generations go to the paid gateway. Mirrors `tregMode()` without importing it. */
-function liveGenerations(): boolean {
-  const mode = process.env.TREG_MODE?.trim();
+/**
+ * True when generations go to the paid gateway: `TREG_MODE=live`, or no TREG_MODE and a token.
+ * `tregMode()` in treg.ts reads this too, so the start-up checks and the worker can never
+ * disagree about whether money is being spent. Case and spaces do not matter (` Mock` from a
+ * hand-edited .env still means mock). A value that is neither stays mock here, and the
+ * start-up check refuses it, because with a token set it used to mean live.
+ */
+export function liveGenerations(): boolean {
+  const mode = word(process.env.TREG_MODE);
   if (mode === "mock") return false;
   if (mode === "live") return true;
+  if (mode !== "") return false;
   return !!process.env.TREG_TOKEN?.trim();
+}
+
+/** True when TREG_MODE holds something that is neither mock nor live (a typo such as `mokc`). */
+function tregModeUnclear(): boolean {
+  const mode = word(process.env.TREG_MODE);
+  return mode !== "" && mode !== "mock" && mode !== "live";
 }
 
 /**
@@ -117,9 +130,15 @@ export function publicConfigProblems(): string[] {
 /**
  * Called once at start-up. A public server with unsafe settings stops here with a list of what
  * to fix, instead of serving people with them. So does any live server whose daily budget is
- * not a number, and any server whose COOKIE_SECURE is neither yes nor no.
+ * not a number, and any server whose COOKIE_SECURE is neither yes nor no or whose TREG_MODE is
+ * neither mock nor live.
  */
 export function enforcePublicConfig(): void {
+  // Checked on every server: with a token set, a misspelt mode once meant real, paid generations.
+  if (tregModeUnclear()) {
+    console.error("[boot] TREG_MODE must be mock (sample files, nothing is spent) or live (the paid gateway). Leave it unset to decide by whether TREG_TOKEN is set.");
+    process.exit(1);
+  }
   // Checked on every live server, public or not: a cap the server cannot read is no cap at all.
   if (liveGenerations() && budgetUnclear()) {
     console.error("[boot] TREG_DAILY_BUDGET_USD must be a number of US dollars, such as 5 (no currency sign or unit). Leave it unset for the default of 10.");

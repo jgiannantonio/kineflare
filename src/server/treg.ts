@@ -3,6 +3,7 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 import net from "node:net";
 import { catalogEndpoint } from "@/registry/quote";
+import { liveGenerations } from "./config";
 
 /**
  * The only file that talks to Treg (https://treg.to), the gateway in front of every
@@ -21,12 +22,12 @@ import { catalogEndpoint } from "@/registry/quote";
 const base = () => (process.env.TREG_BASE_URL ?? "https://treg.to").replace(/\/+$/, "");
 const token = () => (process.env.TREG_TOKEN ?? "").trim();
 
-/** `mock` makes every generation locally, with no provider call and no cost. */
+/**
+ * `mock` makes every generation locally, with no provider call and no cost. Decided in
+ * `liveGenerations()` (config.ts), the same reading the start-up checks use.
+ */
 export function tregMode(): "live" | "mock" {
-  const mode = process.env.TREG_MODE;
-  if (mode === "mock") return "mock";
-  if (mode === "live") return "live";
-  return token() ? "live" : "mock";
+  return liveGenerations() ? "live" : "mock";
 }
 
 /** Strips anything that could carry a credential before text reaches a log. */

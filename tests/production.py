@@ -286,6 +286,41 @@ try:
 finally:
     stop(proc, data)
 
+# 8. TREG_MODE is read one way everywhere. `mock ` (a trailing space from a hand-edited .env)
+# used to pass the start-up checks as mock while the worker, which compared the raw text, saw a
+# token and sent the generation to the paid gateway. The token here is a made-up placeholder
+# and the gateway address is a closed local port, so even a wrong reading reaches nothing.
+GATEWAY_STUB = {"TREG_TOKEN": "placeholder-not-a-key", "TREG_BASE_URL": "http://127.0.0.1:9"}
+proc, data = boot("mode-space", {"TREG_MODE": "mock ", **GATEWAY_STUB}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("TREG_MODE='mock ' with a token: starts", up, "" if up else log_of(data)[-400:])
+    if up:
+        check("TREG_MODE='mock ': the start-up line says mock", "generations=mock" in log_of(data))
+        s, h, _ = request("POST", "/api/auth/guest")
+        cookie = session_cookie(h).split(";", 1)[0]
+        s, _, out = request("POST", "/api/jobs", {"modelId": "flux-schnell", "prompt": "a lighthouse at dusk"}, cookie=cookie)
+        ids = [j["id"] for j in out.get("jobs", [])]
+        job = {}
+        for _ in range(120):
+            job = request("GET", f"/api/jobs/{ids[0]}", cookie=cookie)[2].get("job", {}) if ids else {}
+            if job.get("status") in ("succeeded", "failed", "canceled"):
+                break
+            time.sleep(0.5)
+        check("TREG_MODE='mock ': the generation is made by the mock, not sent out",
+              s == 200 and job.get("status") == "succeeded", f"{s} {job.get('status')} {job.get('error')}")
+finally:
+    stop(proc, data)
+
+# A mode that is neither mock nor live stops the start: with a token set it once meant live.
+proc, data = boot("mode-typo", {"TREG_MODE": "mokc", **GATEWAY_STUB}, drop=PUBLIC_DROP)
+try:
+    proc.wait(timeout=60)
+except subprocess.TimeoutExpired:
+    pass
+check("TREG_MODE=mokc: refused with a reason", proc.returncode not in (None, 0) and "TREG_MODE must be mock" in log_of(data), f"exit {proc.returncode}")
+stop(proc, data)
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed")
 sys.exit(0 if passed == len(results) else 1)
