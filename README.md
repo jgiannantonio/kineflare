@@ -154,7 +154,7 @@ Everything is optional for local use. Put settings in `.env.local` (see `.env.ex
 | Variable | What it does |
 |---|---|
 | `TREG_TOKEN` | The gateway key. Without it the app runs in mock mode |
-| `TREG_MODE` | Force `mock` or `live` |
+| `TREG_MODE` | Force `mock` or `live` (any case). Any other value stops the start |
 | `TREG_DAILY_BUDGET_USD` | Stop paid requests after this many dollars in 24 hours (falls back to 10 when unset). Write a plain number such as `5`: in live mode the server will not start with anything else |
 | `KINEFLARE_DATA_DIR` | Where the database and files live. Default `./data` |
 | `KINEFLARE_DEMO_SEED` | `1` adds the demo accounts and posts to a new data folder |
