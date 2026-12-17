@@ -576,7 +576,7 @@ Client setup to show on the connect screen:
 
 | Variable | Effect |
 |---|---|
-| `KINEFLARE_API_RATE_LIMIT` | Requests per minute per key (default 120). |
+| `KINEFLARE_API_RATE_LIMIT` | Requests per minute per key, a whole number of 1 or more (default 120). Anything else, such as `60/min` or `0`, stops the server at start with a reason. |
 | `KINEFLARE_ALLOW_LOCAL_WEBHOOKS=1` | Allows `http://127.0.0.1:<port>` webhook URLs. For tests only. |
 
 ## Open improvements
