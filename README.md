@@ -20,18 +20,6 @@ product locally without an account anywhere and without spending anything.
 |---|---|
 | ![The image studio](docs/screenshots/image.png) | ![The community feed](docs/screenshots/community.png) |
 
-## Status and credit
-
-Kineflare is a fork of **[Parallax](https://github.com/nickvasilescu/parallax) by Nick
-Vasilescu**, used under the MIT licence; his copyright notice is kept in [`LICENSE`](LICENSE).
-Parallax was built in a day by a swarm of coding agents working from a written product spec
-and a design system, each on its own cloud computer, with one orchestrator merging the work.
-This fork renames and rebrands it and adds the production hardening described in
-[`docs/production.md`](docs/production.md).
-
-It is young software. The studios, library, community, API and MCP server are covered by the
-test suite in mock mode. Read [What is not real yet](#what-is-not-real-yet) before you rely on it.
-
 ## Quick start
 
 You need Node.js 22.13 or newer (the app uses Node's built-in SQLite) and git.
