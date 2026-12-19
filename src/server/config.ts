@@ -47,13 +47,24 @@ function cookieFlagUnclear(): boolean {
 /**
  * The sample billing: the free top-up button, demo plan changes and the sample promo codes.
  * `KINEFLARE_DEMO_BILLING=off` closes it and `=on` (or `1`) opens it. Left unset, it is open on
- * a private install and closed on a public one.
+ * a private install and closed on a public one. The start-up check refuses any other value, so
+ * the fallback to the default here only covers a value changed after start-up.
  */
 export function demoBillingOn(): boolean {
   const v = process.env.KINEFLARE_DEMO_BILLING;
   if (off(v)) return false;
   if (on(v)) return true;
   return !isPublicDeployment();
+}
+
+/**
+ * True when KINEFLARE_DEMO_BILLING holds something that is neither on nor off (a typo such as
+ * `of`). Read as unset, that kept the free top-up and sample codes open on a private server
+ * whose operator asked to close them.
+ */
+function demoBillingUnclear(): boolean {
+  const v = process.env.KINEFLARE_DEMO_BILLING;
+  return word(v) !== "" && !on(v) && !off(v);
 }
 
 /** What `TREG_DAILY_BUDGET_USD` falls back to when it is not set. */
@@ -152,8 +163,8 @@ export function publicConfigProblems(): string[] {
 /**
  * Called once at start-up. A public server with unsafe settings stops here with a list of what
  * to fix, instead of serving people with them. So does any live server whose daily budget is
- * not a number, and any server whose COOKIE_SECURE is neither yes nor no or whose TREG_MODE is
- * neither mock nor live.
+ * not a number, and any server whose COOKIE_SECURE is neither yes nor no, whose TREG_MODE is
+ * neither mock nor live, or whose KINEFLARE_DEMO_BILLING is neither on nor off.
  */
 export function enforcePublicConfig(): void {
   // Checked on every server: with a token set, a misspelt mode once meant real, paid generations.
@@ -174,6 +185,11 @@ export function enforcePublicConfig(): void {
   // Also checked on every server: read as the default, a typo would loosen the API limit.
   if (rateLimitUnclear()) {
     console.error(`[boot] KINEFLARE_API_RATE_LIMIT must be a whole number of requests per minute for each API key, such as 60. Leave it unset for the default of ${DEFAULT_API_RATE_LIMIT}.`);
+    process.exit(1);
+  }
+  // Also checked on every server: read as unset, a typo could leave the free credits open.
+  if (demoBillingUnclear()) {
+    console.error("[boot] KINEFLARE_DEMO_BILLING must be off (no free top-up, demo plan changes or sample codes) or on (open them). Leave it unset to open them only when KINEFLARE_PUBLIC is not set.");
     process.exit(1);
   }
   const problems = publicConfigProblems();

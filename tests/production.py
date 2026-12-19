@@ -342,6 +342,31 @@ for bad in ("60/min", "0", "1.5"):
           proc.returncode not in (None, 0) and "KINEFLARE_API_RATE_LIMIT must be a whole number" in log_of(data), f"exit {proc.returncode}")
     stop(proc, data)
 
+# 10. KINEFLARE_DEMO_BILLING is read like the other yes/no settings. ` OFF ` closes the free
+# credits on a private server; a value that is neither on nor off stops the start. `of` used to
+# be read as unset, which left the free credits open on a private server.
+proc, data = boot("billing-upper", {"KINEFLARE_DEMO_BILLING": " OFF "}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("KINEFLARE_DEMO_BILLING=' OFF ': starts", up, "" if up else log_of(data)[-400:])
+    check("KINEFLARE_DEMO_BILLING=' OFF ': the start-up line says off", "demo-billing=off" in log_of(data))
+    s, h, _ = request("POST", "/api/auth/guest")
+    cookie = session_cookie(h).split(";", 1)[0]
+    s, _, wallet = request("GET", "/api/wallet", cookie=cookie)
+    check("KINEFLARE_DEMO_BILLING=' OFF ': closed on a private server", wallet.get("demoBilling") is False, wallet.get("demoBilling"))
+finally:
+    stop(proc, data)
+
+for bad in ("of", "closed"):
+    proc, data = boot("billing-typo", {"KINEFLARE_DEMO_BILLING": bad}, drop=PUBLIC_DROP)
+    try:
+        proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        pass
+    check(f"KINEFLARE_DEMO_BILLING={bad}: refused with a reason",
+          proc.returncode not in (None, 0) and "KINEFLARE_DEMO_BILLING must be off" in log_of(data), f"exit {proc.returncode}")
+    stop(proc, data)
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed")
 sys.exit(0 if passed == len(results) else 1)
