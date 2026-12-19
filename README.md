@@ -150,7 +150,7 @@ Everything is optional for local use. Put settings in `.env.local` (see `.env.ex
 | `COOKIE_SECURE` | `1` when serving over https, so the session cookie is `Secure` (`true`/`yes` work too). Any value other than yes or no stops the start |
 | `KINEFLARE_PUBLIC` | `1` when the server is open to the internet. It will not start until `KINEFLARE_ORIGIN` is https and `COOKIE_SECURE=1` (and, in live mode, `TREG_DAILY_BUDGET_USD` is set), and it closes the demo billing by default |
 | `KINEFLARE_DEMO_BILLING` | `off` closes the free top-up, the demo plan changes and the sample promo codes; `on` opens them. Unset: open, except when `KINEFLARE_PUBLIC=1` |
-| `KINEFLARE_API_RATE_LIMIT` | Requests per minute per API key (default 120) |
+| `KINEFLARE_API_RATE_LIMIT` | Requests per minute per API key, a whole number such as 60 (default 120). Any other value stops the server at start |
 | `SUPER_MODE` | `live` lets Supercomputer use the three keys below; they can cost money |
 | `ANTHROPIC_API_KEY`, `ORGO_API_KEY`, `COMPOSIO_API_KEY` | The agent's model, its cloud computer, and its app connections |
 | `SUPER_ENGINE` | `hermes` runs the Supercomputer chat on a Hermes agent |

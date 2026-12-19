@@ -79,6 +79,28 @@ function budgetUnclear(): boolean {
   return !Number.isFinite(usd) || usd < 0;
 }
 
+/** What `KINEFLARE_API_RATE_LIMIT` falls back to when it is not set. */
+const DEFAULT_API_RATE_LIMIT = 120;
+
+/**
+ * Requests per minute each developer API key may make. Unset or blank means the default. Only a
+ * whole number of 1 or more counts: `60/min`, `1.5` or `0` once fell back to 120 without a word,
+ * so an operator who asked for a tighter limit got a looser one. The start-up check refuses such
+ * a value, so the fallback here only covers a value changed after start-up.
+ */
+export function apiRateLimit(): number {
+  const raw = process.env.KINEFLARE_API_RATE_LIMIT?.trim();
+  if (!raw || rateLimitUnclear()) return DEFAULT_API_RATE_LIMIT;
+  return Number(raw);
+}
+
+/** True when KINEFLARE_API_RATE_LIMIT is set to something that is not a whole number, 1 or more. */
+function rateLimitUnclear(): boolean {
+  const raw = process.env.KINEFLARE_API_RATE_LIMIT?.trim();
+  if (!raw) return false;
+  return !/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 1;
+}
+
 /**
  * True when generations go to the paid gateway: `TREG_MODE=live`, or no TREG_MODE and a token.
  * `tregMode()` in treg.ts reads this too, so the start-up checks and the worker can never
@@ -149,6 +171,11 @@ export function enforcePublicConfig(): void {
     console.error("[boot] COOKIE_SECURE must be 1 (the site is served over https) or 0 (plain http, this machine only).");
     process.exit(1);
   }
+  // Also checked on every server: read as the default, a typo would loosen the API limit.
+  if (rateLimitUnclear()) {
+    console.error(`[boot] KINEFLARE_API_RATE_LIMIT must be a whole number of requests per minute for each API key, such as 60. Leave it unset for the default of ${DEFAULT_API_RATE_LIMIT}.`);
+    process.exit(1);
+  }
   const problems = publicConfigProblems();
   if (problems.length > 0) {
     console.error(`[boot] KINEFLARE_PUBLIC is set, but this server is not ready to be public:\n  - ${problems.join("\n  - ")}`);
@@ -165,6 +192,7 @@ export function configSummary(): string {
     `demo-billing=${demoBillingOn() ? "on" : "off"}`,
     `secure-cookie=${cookieSecure() ? "yes" : "no"}`,
     `super=${process.env.SUPER_MODE === "live" ? "live" : "mock"}`,
+    `api-rate-limit=${apiRateLimit()}`,
   ];
   return parts.join(" ");
 }

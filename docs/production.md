@@ -49,7 +49,7 @@ Never commit them.
 | `SUPER_ENGINE` | leave unset | read `docs/hermes-on-orgo.md` first |
 
 At start the log prints one line such as
-`[boot] public=yes generations=mock demo-billing=off secure-cookie=yes super=mock`. Check it
+`[boot] public=yes generations=mock demo-billing=off secure-cookie=yes super=mock api-rate-limit=120`. Check it
 after every deploy.
 
 ## How to run it

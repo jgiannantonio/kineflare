@@ -321,6 +321,27 @@ except subprocess.TimeoutExpired:
 check("TREG_MODE=mokc: refused with a reason", proc.returncode not in (None, 0) and "TREG_MODE must be mock" in log_of(data), f"exit {proc.returncode}")
 stop(proc, data)
 
+# 9. KINEFLARE_API_RATE_LIMIT: a whole number is used (spaces do not matter), and anything else
+# stops the start. `60/min` or `0` used to fall back to 120 without a word, a looser limit than
+# the operator asked for.
+proc, data = boot("rate-ok", {"KINEFLARE_API_RATE_LIMIT": " 30 "}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("KINEFLARE_API_RATE_LIMIT=' 30 ': starts", up, "" if up else log_of(data)[-400:])
+    check("KINEFLARE_API_RATE_LIMIT=' 30 ': the start-up line says 30", "api-rate-limit=30" in log_of(data))
+finally:
+    stop(proc, data)
+
+for bad in ("60/min", "0", "1.5"):
+    proc, data = boot("rate-typo", {"KINEFLARE_API_RATE_LIMIT": bad}, drop=PUBLIC_DROP)
+    try:
+        proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        pass
+    check(f"KINEFLARE_API_RATE_LIMIT={bad}: refused with a reason",
+          proc.returncode not in (None, 0) and "KINEFLARE_API_RATE_LIMIT must be a whole number" in log_of(data), f"exit {proc.returncode}")
+    stop(proc, data)
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed")
 sys.exit(0 if passed == len(results) else 1)

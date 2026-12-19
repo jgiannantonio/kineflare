@@ -2,6 +2,7 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
+import { apiRateLimit } from "../config";
 import { run } from "../db";
 import { ApiError } from "../errors";
 import { ensureWorker } from "../worker";
@@ -31,9 +32,9 @@ type Result = Response | Record<string, unknown>;
 /* ------------------------------- rate limit ------------------------------- */
 
 export const RATE_WINDOW_MS = 60_000;
+/** KINEFLARE_API_RATE_LIMIT, read in one place with the start-up check (see config.ts). */
 export function rateLimitMax(): number {
-  const n = Number(process.env.KINEFLARE_API_RATE_LIMIT);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 120;
+  return apiRateLimit();
 }
 
 interface Bucket {
