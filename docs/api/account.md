@@ -200,7 +200,8 @@ Errors: `400` (no `DELETE`), `400`/`403 wrong_password`, `500 delete_failed` (no
 There is **no real payment**. Billing goes through a `BillingProvider`; the only one is `demo`,
 which approves at once and writes a receipt. `KINEFLARE_DEMO_BILLING=off` closes it and `=on`
 opens it; left unset it is open, except on a server marked public (`KINEFLARE_PUBLIC=1`), where
-it is closed. When it is off, every plan change answers
+it is closed. Any other value (a typo such as `of`) stops the server at start with a reason.
+When it is off, every plan change answers
 `503 billing_closed` "Plan changes are not open yet…"; reading plans, cancel and resume still work.
 There is no card form and none should be built.
 
