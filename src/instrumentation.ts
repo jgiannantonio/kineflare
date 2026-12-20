@@ -25,7 +25,7 @@ export async function register() {
     }
   }
 
-  // Demo accounts and posts for a fresh install. Does nothing unless KINEFLARE_DEMO_SEED=1.
+  // Demo accounts and posts for a fresh install. Does nothing unless KINEFLARE_DEMO_SEED is 1 (or yes/true).
   try {
     (await import("./server/demo-seed")).ensureDemoSeed();
   } catch (err) {

@@ -3,6 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { normalizeTag } from "./community/shared";
+import { demoSeedOn } from "./config";
 import { dataDir, get, newId, run, tx } from "./db";
 import { imageSize, sniff } from "./media";
 
@@ -76,7 +77,7 @@ function store(userId: string, file: string): Stored {
 }
 
 export function ensureDemoSeed(): void {
-  if (process.env.KINEFLARE_DEMO_SEED !== "1") return;
+  if (!demoSeedOn()) return;
   const list = path.join(seedDir(), "posts.json");
   if (!fs.existsSync(list)) {
     console.warn("[demo seed] seed/demo/posts.json is missing, so nothing was added.");
