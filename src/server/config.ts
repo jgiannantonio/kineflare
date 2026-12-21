@@ -67,6 +67,21 @@ function demoBillingUnclear(): boolean {
   return word(v) !== "" && !on(v) && !off(v);
 }
 
+/**
+ * True when a new data folder should get the demo accounts and posts. `KINEFLARE_DEMO_SEED` is a
+ * yes/no setting like the others, so `true` or `Yes` add the demo content instead of quietly
+ * leaving a first-time visitor with an empty community feed.
+ */
+export function demoSeedOn(): boolean {
+  return on(process.env.KINEFLARE_DEMO_SEED);
+}
+
+/** True when KINEFLARE_DEMO_SEED holds something that is neither yes nor no (a typo such as `ys`). */
+function demoSeedUnclear(): boolean {
+  const v = process.env.KINEFLARE_DEMO_SEED;
+  return word(v) !== "" && !on(v) && !off(v);
+}
+
 /** What `TREG_DAILY_BUDGET_USD` falls back to when it is not set. */
 const DEFAULT_DAILY_BUDGET_USD = 10;
 
@@ -164,7 +179,8 @@ export function publicConfigProblems(): string[] {
  * Called once at start-up. A public server with unsafe settings stops here with a list of what
  * to fix, instead of serving people with them. So does any live server whose daily budget is
  * not a number, and any server whose COOKIE_SECURE is neither yes nor no, whose TREG_MODE is
- * neither mock nor live, or whose KINEFLARE_DEMO_BILLING is neither on nor off.
+ * neither mock nor live, whose KINEFLARE_DEMO_BILLING is neither on nor off, or whose
+ * KINEFLARE_DEMO_SEED is neither yes nor no.
  */
 export function enforcePublicConfig(): void {
   // Checked on every server: with a token set, a misspelt mode once meant real, paid generations.
@@ -190,6 +206,11 @@ export function enforcePublicConfig(): void {
   // Also checked on every server: read as unset, a typo could leave the free credits open.
   if (demoBillingUnclear()) {
     console.error("[boot] KINEFLARE_DEMO_BILLING must be off (no free top-up, demo plan changes or sample codes) or on (open them). Leave it unset to open them only when KINEFLARE_PUBLIC is not set.");
+    process.exit(1);
+  }
+  // Also checked on every server: read as "no", a typo would leave a new install without its demo content.
+  if (demoSeedUnclear()) {
+    console.error("[boot] KINEFLARE_DEMO_SEED must be 1 (add the demo accounts and posts to a new data folder) or 0 (leave it empty).");
     process.exit(1);
   }
   const problems = publicConfigProblems();

@@ -367,6 +367,31 @@ for bad in ("of", "closed"):
           proc.returncode not in (None, 0) and "KINEFLARE_DEMO_BILLING must be off" in log_of(data), f"exit {proc.returncode}")
     stop(proc, data)
 
+# 11. KINEFLARE_DEMO_SEED is read like the other yes/no settings. ` Yes ` fills a new data folder
+# with the demo content; a value that is neither yes nor no stops the start. `true` used to be
+# read as no, which left a first-time visitor with an empty community feed and no message.
+proc, data = boot("seed-yes", {"KINEFLARE_DEMO_SEED": " Yes "}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("KINEFLARE_DEMO_SEED=' Yes ': starts", up, "" if up else log_of(data)[-400:])
+    for _ in range(40):
+        if "[demo seed] added" in log_of(data):
+            break
+        time.sleep(0.25)
+    check("KINEFLARE_DEMO_SEED=' Yes ': adds the demo content", "[demo seed] added" in log_of(data), log_of(data)[-400:])
+finally:
+    stop(proc, data)
+
+for bad in ("ys", "demo"):
+    proc, data = boot("seed-typo", {"KINEFLARE_DEMO_SEED": bad}, drop=PUBLIC_DROP)
+    try:
+        proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        pass
+    check(f"KINEFLARE_DEMO_SEED={bad}: refused with a reason",
+          proc.returncode not in (None, 0) and "KINEFLARE_DEMO_SEED must be 1" in log_of(data), f"exit {proc.returncode}")
+    stop(proc, data)
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed")
 sys.exit(0 if passed == len(results) else 1)
