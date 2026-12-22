@@ -4,6 +4,7 @@ import { ownedAsset, toAsset } from "@/server/assets";
 import { userById, type User } from "@/server/auth";
 import { all, get, newId, parseJson, run } from "@/server/db";
 import { ApiError, badRequest } from "@/server/errors";
+import { configuredOrigin } from "@/server/origin";
 import { hermesEngine, limits, resolveLlmModel, type Mode } from "./config";
 import { suspendIdle } from "./computer";
 import { runHermesTurn } from "./hermes";
@@ -107,6 +108,14 @@ async function sweep() {
   }
 }
 
+/**
+ * The app's address for a turn no browser request is behind: a scheduled run, or a turn picked up
+ * again after a restart. It is KINEFLARE_ORIGIN read the same way as everywhere else (trimmed, path
+ * and trailing slash dropped), so a value like `https://kineflare.example.com/` does not put a
+ * double slash into the sign-in links the agent hands out.
+ */
+const fallbackOrigin = () => configuredOrigin() ?? "http://localhost:3000";
+
 /** Posts each due schedule's prompt into its own chat, in "ask" mode so no credits move unasked. */
 export function runDueSchedules(now: number) {
   for (const s of dueSchedules(now)) {
@@ -117,7 +126,7 @@ export function runDueSchedules(now: number) {
     markRan(s.id, chatId, now, s.interval_minutes);
     addRow(chatId, "event", { event: "schedule-run", scheduleId: s.id, text: `Scheduled run of "${s.title}".` });
     try {
-      postMessage(user, chatId, { text: s.prompt, fileIds: [], mode: "ask", model: "auto" }, process.env.KINEFLARE_ORIGIN ?? "http://localhost:3000");
+      postMessage(user, chatId, { text: s.prompt, fileIds: [], mode: "ask", model: "auto" }, fallbackOrigin());
     } catch (err) {
       addRow(chatId, "notice", { level: "error", code: "schedule_failed", text: err instanceof ApiError ? err.message : "The scheduled run could not start." });
     }
@@ -253,7 +262,7 @@ async function runTurn(turn: TurnRow, abort: AbortController) {
     turnId: turn.id,
     mode: turn.mode,
     incognito: chat0.incognito === 1,
-    origin: state.origins.get(turn.id) ?? process.env.KINEFLARE_ORIGIN ?? "http://localhost:3000",
+    origin: state.origins.get(turn.id) ?? fallbackOrigin(),
     signal: abort.signal,
     hasPolicy: (tool) => !!get("SELECT 1 FROM super_policies WHERE user_id = ? AND tool = ?", user.id, tool),
     ask: async (kind, tool, card) => {

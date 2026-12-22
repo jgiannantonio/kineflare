@@ -392,6 +392,35 @@ for bad in ("ys", "demo"):
           proc.returncode not in (None, 0) and "KINEFLARE_DEMO_SEED must be 1" in log_of(data), f"exit {proc.returncode}")
     stop(proc, data)
 
+# 12. A scheduled run has no browser request behind it, so the links its agent hands out are built
+# from KINEFLARE_ORIGIN. That is read like everywhere else: spaces and a trailing slash are dropped.
+# It used the raw value, so ` https://kineflare.example/ ` gave a sign-in link of
+# ` https://kineflare.example/ /supercomputer/connect/mail`, which no browser can open.
+proc, data = boot("origin-slash", {"KINEFLARE_ORIGIN": f" {ORIGIN}/ "}, drop=PUBLIC_DROP)
+try:
+    up = wait_up(proc)
+    check("KINEFLARE_ORIGIN with a trailing slash: starts", up, "" if up else log_of(data)[-400:])
+    s, h, _ = request("POST", "/api/auth/guest")
+    cookie = session_cookie(h).split(";", 1)[0]
+    s, _, out = request("POST", "/api/super/schedules", {"title": "Mail", "prompt": "email sam@example.com see you at noon",
+                                                         "intervalMinutes": 1440, "runNow": True}, cookie=cookie)
+    check("scheduled run: created", s == 200 and out.get("schedule", {}).get("id"), f"{s} {str(out)[:120]}")
+    url = None
+    for _ in range(240):
+        _, _, sch = request("GET", "/api/super/schedules", cookie=cookie)
+        chat = (sch.get("schedules") or [{}])[0].get("chatId")
+        if chat:
+            _, _, rows = request("GET", f"/api/super/chats/{chat}/rows?after=0", cookie=cookie)
+            urls = [r["body"].get("url") for r in rows.get("rows", []) if r["kind"] == "card" and r["body"].get("card") == "connect"]
+            if urls and urls[-1]:
+                url = urls[-1]
+                break
+        time.sleep(0.25)
+    check("scheduled run: the sign-in link uses the clean public address",
+          url and url.startswith(f"{ORIGIN}/supercomputer/connect/mail?"), url)
+finally:
+    stop(proc, data)
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed")
 sys.exit(0 if passed == len(results) else 1)
