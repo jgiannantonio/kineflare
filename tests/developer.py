@@ -104,6 +104,15 @@ class Receiver(http.server.BaseHTTPRequestHandler):
         received.append({"path": self.path, "headers": {k.lower(): v for k, v in self.headers.items()}, "body": body})
         self.send_response(500 if self.path.startswith("/fail") else 200)
         self.end_headers()
+        if self.path.startswith("/trickle"):
+            # Answers 200, then keeps the response open with a byte every half second.
+            try:
+                for _ in range(50):
+                    self.wfile.write(b".")
+                    self.wfile.flush()
+                    time.sleep(0.5)
+            except OSError:
+                pass  # the server hung up, as it should
 
     def log_message(self, *args):
         pass
@@ -452,6 +461,12 @@ else:
     check("webhooks: failing endpoint is retried later", d.get("status") == "pending" and d.get("attempts") == 1 and d.get("responseStatus") == 500 and d.get("nextAttemptAt", 0) > time.time() * 1000, str(d)[:200])
     s, out = a.call("POST", f"/api/developer/webhooks/{HOOK_ID}/deliveries/{d.get('id')}/retry")
     check("webhooks: retry of a pending delivery is 409", s == 409, f"{s}")
+    a.call("PATCH", f"/api/developer/webhooks/{HOOK_ID}", {"url": HOOK + "/trickle"})
+    t0 = time.time()
+    s, out = a.call("POST", f"/api/developer/webhooks/{HOOK_ID}/test")
+    took = time.time() - t0
+    d = out.get("delivery", {})
+    check("webhooks: an endpoint that never finishes answering is cut off at 10 s", 9 < took < 15 and d.get("status") == "pending" and "within 10 seconds" in (d.get("error") or ""), f"{took:.1f}s {str(d)[:200]}")
     s, out = a.call("DELETE", f"/api/developer/webhooks/{HOOK_ID}")
     s2, out2 = a.call("GET", f"/api/developer/webhooks/{HOOK_ID}")
     check("webhooks: deleted", s == 200 and s2 == 404, f"{s} {s2}")

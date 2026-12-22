@@ -243,8 +243,8 @@ The delivery log, newest first. `limit` is 1 to 100 (default 30). `before` is th
 |---|---|
 | `status` | `pending` (waiting to be sent or retried), `delivered` or `failed` (gave up after 6 attempts). |
 | `nextAttemptAt` | When the next retry is due. Only set while `pending`. |
-| `responseStatus` | The HTTP status of the last attempt. `null` if it never connected. |
-| `error` | The reason the last attempt failed, in plain words, e.g. "The endpoint answered 500." or "Could not connect to the endpoint." |
+| `responseStatus` | The HTTP status of the last attempt. `null` if it never connected or did not finish answering in time. |
+| `error` | The reason the last attempt failed, in plain words, e.g. "The endpoint answered 500.", "The endpoint did not finish answering within 10 seconds." or "Could not connect to the endpoint." |
 
 ### POST /api/developer/webhooks/:id/deliveries/:deliveryId/retry
 
@@ -260,7 +260,7 @@ Puts a `delivered` or `failed` delivery back in the queue, with a fresh set of a
   - `Kineflare-Webhook-Timestamp`: Unix **seconds**.
   - `Kineflare-Webhook-Signature`: `v1=` followed by the hex HMAC-SHA256 of `"<timestamp>.<raw body>"`, keyed with the endpoint's secret.
 - To verify a delivery, compute the same HMAC, compare it in constant time, and reject timestamps older than 5 minutes.
-- Any 2xx answer counts as delivered. Anything else, a timeout (10 s) or a connection error is retried after 30 s, 2 min, 10 min, 1 h and 6 h. After 6 attempts the delivery is `failed`.
+- Any 2xx answer counts as delivered. Anything else, a timeout (10 s for the whole answer, body included) or a connection error is retried after 30 s, 2 min, 10 min, 1 h and 6 h. After 6 attempts the delivery is `failed`.
 - Redirects are not followed.
 - Every attempt resolves the host again and refuses private addresses at connect time, so a DNS change cannot point an endpoint at an internal address.
 
