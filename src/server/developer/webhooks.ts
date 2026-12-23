@@ -236,29 +236,45 @@ export function sign(secret: string, timestamp: number, body: string): string {
 
 /* --------------------------------- sending --------------------------------- */
 
+class DeliveryTimeout extends Error {}
+
+function failureText(err: unknown): string {
+  if (err instanceof UrlRefused) return "Refused: the endpoint is not on the public internet.";
+  if (err instanceof DeliveryTimeout) return `The endpoint did not finish answering within ${TIMEOUT_MS / 1000} seconds.`;
+  return "Could not connect to the endpoint.";
+}
+
 function post(urlText: string, body: string, headers: Record<string, string>): Promise<number> {
   const url = new URL(urlText);
   const local = isAllowedLocal(url);
   const lib = url.protocol === "https:" ? https : http;
   if (url.protocol !== "https:" && !local) return Promise.reject(new UrlRefused("The endpoint must use https."));
-  return new Promise((resolve, reject) => {
+  return new Promise<number>((resolve, reject) => {
+    const settle = (done: () => void) => {
+      clearTimeout(deadline);
+      done();
+    };
     const req = lib.request(
       url,
       {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(body)), "User-Agent": "Kineflare-Webhooks/1" },
         lookup: guardedLookup(local),
-        timeout: TIMEOUT_MS,
       },
       (res) => {
         // Redirects are not followed: a redirect could point somewhere private.
         res.resume();
-        res.on("end", () => resolve(res.statusCode ?? 0));
-        res.on("error", reject);
+        res.on("end", () => settle(() => resolve(res.statusCode ?? 0)));
+        res.on("error", (err) => settle(() => reject(err)));
       },
     );
-    req.on("timeout", () => req.destroy(new Error("Timed out after 10 seconds.")));
-    req.on("error", reject);
+    req.on("error", (err) => settle(() => reject(err)));
+    // One deadline for the whole exchange. A socket `timeout` only counts idle time, so an endpoint
+    // that keeps trickling bytes would never hit it and would hold a delivery slot for as long as it liked.
+    const deadline = setTimeout(() => {
+      reject(new DeliveryTimeout());
+      req.destroy();
+    }, TIMEOUT_MS);
     req.end(body);
   });
 }
@@ -278,7 +294,7 @@ async function attempt(d: DeliveryRow) {
     });
     if (status < 200 || status >= 300) error = `The endpoint answered ${status}.`;
   } catch (err) {
-    error = err instanceof UrlRefused ? "Refused: the endpoint is not on the public internet." : "Could not connect to the endpoint.";
+    error = failureText(err);
   }
   const attempts = d.attempts + 1;
   const now = Date.now();
