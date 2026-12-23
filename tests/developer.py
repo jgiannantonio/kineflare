@@ -449,6 +449,25 @@ else:
     s, out = a.call("GET", f"/api/developer/webhooks/{HOOK_ID}/deliveries")
     check("webhooks: delivery log", s == 200 and any(x["generationId"] == hg and x["status"] == "delivered" for x in out.get("deliveries", [])), f"{s}")
 
+    # Switched off: nothing is sent, neither a retry that is due nor what finishes meanwhile.
+    done = next((x["id"] for x in out.get("deliveries", []) if x["generationId"] == hg), "x")
+    sent = lambda: len([i for i in received if i["headers"].get("kineflare-webhook-id") == done])
+    about = lambda gid: [i for i in received if json.loads(i["body"]).get("data", {}).get("generation", {}).get("id") == gid]
+    s, out = a.call("PATCH", f"/api/developer/webhooks/{HOOK_ID}", {"enabled": False})
+    check("webhooks: switched off", s == 200 and out["webhook"]["enabled"] is False, f"{s}")
+    s, out = a.call("POST", f"/api/developer/webhooks/{HOOK_ID}/deliveries/{done}/retry")
+    s2, out = api(KEY_A, "POST", "/v1/generations", {"modelId": "flux-schnell", "prompt": "while the hook is off"})
+    off = out["generations"][0]["id"] if s2 == 201 else "x"
+    state = wait_generation(KEY_A, off).get("status")
+    time.sleep(2.5)
+    check("webhooks: a due retry waits while the endpoint is off", s == 200 and sent() == 1, f"{s} sent {sent()} times")
+    a.call("PATCH", f"/api/developer/webhooks/{HOOK_ID}", {"enabled": True})
+    s, out = api(KEY_A, "POST", "/v1/generations", {"modelId": "flux-schnell", "prompt": "the hook is on again"})
+    on = out["generations"][0]["id"] if s == 201 else "x"
+    check("webhooks: switched on again, new events arrive", wait_received(lambda i: i in about(on), 30), on)
+    check("webhooks: the waiting retry is sent once it is on", sent() == 2, f"sent {sent()} times")
+    check("webhooks: what finished while it was off is not replayed", state == "succeeded" and not about(off), f"{state} {len(about(off))}")
+
     s, out = a.call("POST", f"/api/developer/webhooks/{HOOK_ID}/rotate")
     NEW = out.get("secret", "")
     check("webhooks: secret rotated", s == 200 and NEW.startswith("whsec_") and NEW != SECRET, f"{s}")

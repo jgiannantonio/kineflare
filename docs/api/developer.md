@@ -149,7 +149,7 @@ Events a member can subscribe to:
 | `generation.failed` | A generation failed. Its credits were returned. |
 | `generation.canceled` | A queued generation was canceled. |
 
-Events fire for **all** of the member's generations, whether they were started from the website, the API or MCP. Only generations that finish after the endpoint was created are sent.
+Events fire for **all** of the member's generations, whether they were started from the website, the API or MCP. Only generations that finish after the endpoint was created, or last switched back on, are sent.
 
 The test event `webhook.test` is sent only by the "send test event" route.
 
@@ -196,7 +196,9 @@ Errors:
 
 ### PATCH /api/developer/webhooks/:id
 
-Body: `{ "url"?, "events"?, "description"?, "enabled"? }`. The fields follow the same rules as create, and `enabled` is a boolean. A disabled endpoint gets no new deliveries.
+Body: `{ "url"?, "events"?, "description"?, "enabled"? }`. The fields follow the same rules as create, and `enabled` is a boolean.
+
+A disabled endpoint is sent nothing except a test event you ask for. Generations that finish while it is off are not sent later. Deliveries that were already waiting for a retry stay `pending` and go out once it is enabled again.
 
 **200** `{ "webhook": Webhook }`.
 
@@ -568,7 +570,7 @@ Client setup to show on the connect screen:
 | `dev_api_keys` | Keys: name, prefix, SHA-256 hash, scopes, created / last used / revoked. |
 | `dev_request_log` | One row per request with a valid key: key, method, route pattern, status, credits held. Trimmed to 30 days. |
 | `dev_idempotency` | `(key_id, Idempotency-Key)` → request hash and generation ids, for 24 h. |
-| `dev_webhooks` | Endpoints: URL, description, secret (in the clear, because it is needed to sign), events, enabled. |
+| `dev_webhooks` | Endpoints: URL, description, secret (in the clear, because it is needed to sign), events, enabled, and when it was last enabled (`migrations/130_webhook_enabled_at.sql`). |
 | `dev_webhook_deliveries` | One row per event per endpoint: payload, status, attempts, next attempt, last status / error. Unique per (endpoint, event, generation). |
 | `dev_state` | The dispatcher's watermark (last `finished_at` it scanned). |
 
