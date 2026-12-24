@@ -185,13 +185,28 @@ export function rotateSecret(userId: string, id: string): { webhook: Webhook; se
   return { webhook: getWebhook(userId, id), secret };
 }
 
-export function listDeliveries(userId: string, webhookId: string, limit: number, before?: number) {
+/**
+ * The delivery log, newest first. `before` is the id of the last row already shown. Times alone
+ * cannot page it: generations that finish together are logged in the same millisecond, and a page
+ * that ended between two of them would skip the rest. A plain `createdAt` is still accepted.
+ */
+export function listDeliveries(userId: string, webhookId: string, limit: number, before: string | null) {
   ownedWebhook(userId, webhookId);
+  let at = Number.MAX_SAFE_INTEGER;
+  let id = "";
+  if (before && /^\d+$/.test(before)) at = Number(before) || at;
+  else if (before) {
+    const last = get<{ created_at: number }>("SELECT created_at FROM dev_webhook_deliveries WHERE id = ? AND webhook_id = ? AND user_id = ?", before, webhookId, userId);
+    if (!last) throw notFound("That delivery does not exist.");
+    at = last.created_at;
+    id = before;
+  }
   return all<DeliveryRow>(
-    "SELECT * FROM dev_webhook_deliveries WHERE webhook_id = ? AND user_id = ? AND created_at < ? ORDER BY created_at DESC, id DESC LIMIT ?",
+    "SELECT * FROM dev_webhook_deliveries WHERE webhook_id = ? AND user_id = ? AND (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?",
     webhookId,
     userId,
-    before ?? Number.MAX_SAFE_INTEGER,
+    at,
+    id,
     limit,
   ).map(toDelivery);
 }

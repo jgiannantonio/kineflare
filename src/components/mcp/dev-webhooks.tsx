@@ -205,7 +205,7 @@ function Deliveries({ hookId }: { hookId: string }) {
     (index, prev: { deliveries: Delivery[] } | null) => {
       if (prev && prev.deliveries.length < LOG) return null;
       const last = prev?.deliveries.at(-1);
-      return `${URL_}/${hookId}/deliveries?limit=${LOG}${index > 0 && last ? `&before=${last.createdAt}` : ""}`;
+      return `${URL_}/${hookId}/deliveries?limit=${LOG}${index > 0 && last ? `&before=${last.id}` : ""}`;
     },
     fetcher,
   );
