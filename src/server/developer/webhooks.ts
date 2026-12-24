@@ -36,6 +36,8 @@ interface WebhookRow {
   secret: string;
   events: string;
   enabled: number;
+  /** When it was last switched on. Only generations that finish after this are sent. */
+  enabled_at: number;
   created_at: number;
 }
 
@@ -139,15 +141,17 @@ export async function createWebhook(user: User, body: Record<string, unknown>): 
   tx(() => {
     const n = get<{ n: number }>("SELECT COUNT(*) AS n FROM dev_webhooks WHERE user_id = ?", user.id)!.n;
     if (n >= MAX_WEBHOOKS) throw new ApiError(409, "limit_reached", `You can have ${MAX_WEBHOOKS} endpoints. Delete one first.`);
+    const now = Date.now();
     run(
-      "INSERT INTO dev_webhooks (id, user_id, url, description, secret, events, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+      "INSERT INTO dev_webhooks (id, user_id, url, description, secret, events, enabled, enabled_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
       id,
       user.id,
       url,
       description,
       secret,
       JSON.stringify(events),
-      Date.now(),
+      now,
+      now,
     );
   });
   ensureDispatcher();
@@ -163,7 +167,9 @@ export async function updateWebhook(userId: string, id: string, body: Record<str
   if (url !== undefined) run("UPDATE dev_webhooks SET url = ? WHERE id = ?", url, id);
   if (events !== undefined) run("UPDATE dev_webhooks SET events = ? WHERE id = ?", JSON.stringify(events), id);
   if (description !== undefined) run("UPDATE dev_webhooks SET description = ? WHERE id = ?", description, id);
-  if (typeof body.enabled === "boolean") run("UPDATE dev_webhooks SET enabled = ? WHERE id = ?", body.enabled ? 1 : 0, id);
+  // `enabled = 0` in the WHERE: switching on an endpoint that is already on must not move its start.
+  if (body.enabled === true) run("UPDATE dev_webhooks SET enabled = 1, enabled_at = ? WHERE id = ? AND enabled = 0", Date.now(), id);
+  if (body.enabled === false) run("UPDATE dev_webhooks SET enabled = 0 WHERE id = ?", id);
   return getWebhook(userId, id);
 }
 
@@ -322,10 +328,10 @@ const STATUS_EVENT: Record<string, EventName> = { succeeded: "generation.succeed
 function scan() {
   if (!get("SELECT 1 FROM dev_webhooks WHERE enabled = 1 LIMIT 1")) return;
   const mark = Number(get<{ value: string }>("SELECT value FROM dev_state WHERE name = 'watermark'")?.value ?? 0) || Date.now() - 60_000;
-  const rows = all<JobRow & { wid: string; wevents: string; wcreated: number }>(
-    `SELECT j.*, w.id AS wid, w.events AS wevents, w.created_at AS wcreated
+  const rows = all<JobRow & { wid: string; wevents: string }>(
+    `SELECT j.*, w.id AS wid, w.events AS wevents
        FROM jobs j JOIN dev_webhooks w ON w.user_id = j.user_id AND w.enabled = 1
-      WHERE j.finished_at >= ? AND j.finished_at >= w.created_at AND j.status IN ('succeeded', 'failed', 'canceled')
+      WHERE j.finished_at >= ? AND j.finished_at >= w.enabled_at AND j.status IN ('succeeded', 'failed', 'canceled')
       ORDER BY j.finished_at LIMIT 500`,
     mark,
   );
@@ -389,7 +395,12 @@ function tick() {
   if (state.owner !== me) return;
   try {
     scan();
-    const due = all<DeliveryRow>("SELECT * FROM dev_webhook_deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT 20", Date.now());
+    // Deliveries of a switched-off endpoint stay pending and go out when it is switched on again.
+    const due = all<DeliveryRow>(
+      `SELECT d.* FROM dev_webhook_deliveries d JOIN dev_webhooks w ON w.id = d.webhook_id AND w.enabled = 1
+        WHERE d.status = 'pending' AND d.next_attempt_at <= ? ORDER BY d.next_attempt_at LIMIT 20`,
+      Date.now(),
+    );
     for (const d of due) {
       if (state.inflight.has(d.id) || state.inflight.size >= 8) continue;
       state.inflight.add(d.id);
