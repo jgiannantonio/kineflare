@@ -4,6 +4,7 @@ import { Menu, PanelLeft } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { LogoMark } from "@/components/brand/logo";
+import { ConfirmBar } from "@/components/shell/confirm-bar";
 import { routes } from "@/content/site";
 import { copy } from "@/content/super";
 import { cn, Tag } from "@/ui";
@@ -53,6 +54,7 @@ export function SuperShell({
       ) : null}
 
       <main className="flex min-w-0 flex-1 flex-col py-1 pr-1 pl-1 lg:pl-0">
+        <ConfirmBar />
         <div className="relative flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl">
           <div className="pointer-events-none absolute top-0 right-0 left-0 z-20 flex h-[60px] items-start justify-between px-5 pt-5"
             style={{ backgroundImage: "linear-gradient(180deg, #131416 55%, #13141600 100%)" }}>

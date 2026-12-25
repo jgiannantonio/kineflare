@@ -211,12 +211,14 @@ POST /api/apps/outfit-try-on/run
   "fields": { "fit": "Sleeves rolled up" },
   "values": {},
   "inputs": { "person": ["ast_a..."], "outfit": ["ast_b...", "ast_c..."] },
-  "count": 1
+  "count": 1,
+  "consent": true
 }
 
 200 { "run": AppRun, "jobs": [Job, ...], "balance": 57900 }
 ```
 
+`consent: true` is needed when `inputs` holds a file (`400 consent_required`, see core.md).
 `jobs` is the same list as `run.jobs`, all `queued`. `balance` is after the hold. Credits are held at
 once, charged when a job succeeds and given back when it fails.
 

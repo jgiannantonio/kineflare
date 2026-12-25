@@ -71,7 +71,7 @@ export function termsPage(f: LegalFacts): LegalPage {
         body: [
           [
             "Sexual content of any kind, and nothing sexual that involves a child, ever.",
-            "The face, body or voice of a real person who has not given you permission. We ask you to confirm it each time you add something that may show or sound like a person.",
+            "The face, body or voice of a real person who has not given you permission. We ask you to confirm it each time you use a file to make something.",
             "Anything meant to deceive people about what a real person said or did.",
             "Threats, harassment, or content that calls for violence or hatred.",
             "Work that belongs to somebody else, unless you may use it.",
@@ -143,7 +143,7 @@ export function privacyPage(f: LegalFacts): LegalPage {
             "Your account: email address, name, handle, and a bio and picture if you add them. Your password is stored only as a hash, which cannot be turned back into the password.",
             "What you type and add: prompts, settings, uploaded files, and your chats and notes in Supercomputer. Files are stored exactly as you add them. A photo can hold hidden details, such as where it was taken.",
             "What you make, with the model, the time and the credits it used.",
-            "Your confirmation that you have permission, when you add something that may show or sound like a person.",
+            "When you use a file to make something: that you confirmed the permission of everybody in it, and when.",
             "What you do here: likes, saves, follows, votes, comments, reports, notifications, and your last 20 searches.",
             "Where you are logged in: the kind of browser and when it was last used. Your network address is not stored with it.",
             "Wrong passwords and codes: a hash of the email address or network address they came from, for a day.",

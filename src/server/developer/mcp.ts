@@ -43,6 +43,10 @@ const draftSchema: Json = {
     values: { type: "object", description: "Control values by control id, from get_model. Missing values use the defaults.", additionalProperties: true },
     inputs: { type: "object", description: "Media slots: { slotId: [fileId] }. File ids come from list_files.", additionalProperties: { type: "array", items: { type: "string" } } },
     count: { type: "integer", minimum: 1, description: "How many results." },
+    consent: {
+      type: "boolean",
+      description: "Needed to generate with files. Ask the user whether every person the files show or sound like has given permission, and send true only after they said yes. Never decide this yourself.",
+    },
   },
   required: ["modelId"],
 };

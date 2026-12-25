@@ -86,7 +86,7 @@ try {
     ["an app", async () => {
       await b.goto(`${base}/image`);
       const { assets } = await call("GET", "/api/assets?kind=image");
-      await call("POST", "/api/apps/restyle/run", { fields: {}, inputs: { photo: [assets[0].id] } });
+      await call("POST", "/api/apps/restyle/run", { fields: {}, inputs: { photo: [assets[0].id] }, consent: true });
       await look("an app", "/apps/restyle", "08-app");
     }],
     ["the canvas", async () => {

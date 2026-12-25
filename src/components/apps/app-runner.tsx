@@ -229,7 +229,7 @@ export function AppRunner({ id }: { id: string }) {
       void setBalance(r.balance);
       await reloadRuns((d) => ({ runs: [r.run, ...(d?.runs ?? [])] }), { revalidate: true });
     } catch (e) {
-      const member = e instanceof ApiError && (e.status === 401 || e.status === 403) && e.code !== "forbidden";
+      const member = e instanceof ApiError && (e.status === 401 || e.status === 403) && !["forbidden", "email_unconfirmed", "suspended"].includes(e.code);
       setProblem({ message: errorMessage(e), member });
     } finally {
       setBusy(false);

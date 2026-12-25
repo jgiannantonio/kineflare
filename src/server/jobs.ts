@@ -2,6 +2,7 @@ import "server-only";
 
 import { MAX_BATCH, formatCredits, planOf } from "@/config/economy";
 import { assetRef, catalogEndpoint, getModel, quoteJob, resolveValues, visibleSlots, type Filled, type Kind, type MediaRef, type MediaType, type ModelDef, type Values } from "@/registry";
+import { needsConsent } from "@/registry/consent";
 import { assetsOfJobs, ownedAsset, removeAsset, toAsset, type Asset, type AssetRow } from "./assets";
 import { requireConfirmed, type User } from "./auth";
 import { accountDailyUsd, dailyBudgetUsd } from "./config";
@@ -51,6 +52,7 @@ export interface JobRow {
   created_at: number;
   started_at: number | null;
   finished_at: number | null;
+  consent_at: number | null;
   deleted_at: number | null;
 }
 
@@ -80,6 +82,8 @@ export interface Job {
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+  /** When the person confirmed that everybody in the files agreed. Null when no files were used. */
+  consentAt: number | null;
   /** Made, or about to be made, by demo (mock) mode: its files are ready-made samples. */
   isSample: boolean;
   assets: Asset[];
@@ -109,6 +113,7 @@ export function toJob(row: JobRow, assets: AssetRow[] = []): Job {
     createdAt: row.created_at,
     startedAt: row.started_at,
     finishedAt: row.finished_at,
+    consentAt: row.consent_at,
     isSample: row.treg_call_id ? row.treg_call_id === "mock" : tregMode() === "mock",
     assets: assets.map(toAsset),
     cursor: row.seq,
@@ -172,6 +177,8 @@ export interface SubmitInput {
   /** `{ slotId: [assetId] }`. */
   inputs?: unknown;
   count?: unknown;
+  /** Must be `true` when files are used: everybody they show or sound like has agreed. */
+  consent?: unknown;
   /** Which studio or tool is asking. Defaults to the model's first surface. */
   surface?: unknown;
   /** Free-form data the surface wants back with the job (a preset id, a project id...). */
@@ -231,6 +238,12 @@ export function submitJobs(user: User, input: SubmitInput): Job[] {
     throw new ApiError(429, "too_many_jobs", `You can run ${plan.concurrency} at once on the ${plan.name} plan. Wait for one to finish.`);
   }
 
+  // Last of the checks, so that nobody is asked about something that could not start anyway.
+  const usesFiles = needsConsent(model, values, filled);
+  if (usesFiles && input.consent !== true) {
+    throw new ApiError(400, "consent_required", 'Confirm that every person your files show or sound like has given permission. Send "consent": true once they have.');
+  }
+
   const surface = typeof input.surface === "string" && /^[a-z0-9-]{1,40}$/.test(input.surface) ? input.surface : (model.surfaces[0] ?? model.kind);
   const metaText = isRecord(input.meta) ? JSON.stringify(input.meta) : "{}";
   const inputIds = JSON.stringify(Object.fromEntries(Object.entries(files).map(([slot, list]) => [slot, list.map((a) => a.id)])));
@@ -256,8 +269,8 @@ export function submitJobs(user: User, input: SubmitInput): Job[] {
       ids.push(id);
       run(
         `INSERT INTO jobs (id, user_id, kind, surface, model_id, status, prompt, params, inputs, endpoint, request,
-                           expect_count, cost, est_usd, batch_id, meta, created_at)
-         VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           expect_count, cost, est_usd, batch_id, meta, consent_at, created_at)
+         VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         user.id,
         model.kind,
@@ -273,6 +286,7 @@ export function submitJobs(user: User, input: SubmitInput): Job[] {
         quote.usdPerJob,
         batchId,
         metaText.length <= 4000 ? metaText : "{}",
+        usesFiles ? now : null,
         now + i, // keeps a batch in a stable order
       );
       hold(user.id, id, quote.perJob, model.name);

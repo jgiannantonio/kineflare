@@ -168,6 +168,7 @@ export function generationOut(j: Job) {
     createdAt: j.createdAt,
     startedAt: j.startedAt,
     finishedAt: j.finishedAt,
+    consentAt: j.consentAt,
     files: j.assets.map((a) => ({
       id: a.id,
       kind: a.kind,
@@ -202,7 +203,7 @@ export function createGeneration(
   body: Record<string, unknown>,
   opts: { surface: "api" | "mcp"; idempotencyKey?: string | null },
 ): { generations: Generation[]; replayed: boolean; held: number } {
-  const input = { modelId: body.modelId, prompt: body.prompt, values: body.values, inputs: body.inputs, count: body.count };
+  const input = { modelId: body.modelId, prompt: body.prompt, values: body.values, inputs: body.inputs, count: body.count, consent: body.consent };
   const idem = opts.idempotencyKey?.trim();
   if (idem !== undefined && idem !== null && (idem.length === 0 || idem.length > 200)) throw badRequest("Idempotency-Key must be 1 to 200 characters.");
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");

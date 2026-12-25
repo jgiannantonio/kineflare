@@ -438,6 +438,7 @@ Body (JSON):
 | `values` | object | Control values by control id, e.g. `{ "aspect": "16:9" }`. **Never an error:** a missing or illegal value becomes the control's default, a value for a control that does not apply is dropped, sliders are clamped and snapped to their step, text is cut to its `maxLength`. Anything that is not an object means "all defaults". |
 | `inputs` | object | Reference files: `{ "<slotId>": ["<assetId>", …] }`. See below. Anything that is not an object means "no files". |
 | `count` | number | Results wanted. Default 1. Floored, then clamped to 1…`model.batch.max` (never above 4 for models that queue one job per result). Never an error. |
+| `consent` | boolean | Must be `true` when a file is used: the person confirms that everybody it shows or sounds like has agreed. Otherwise `400 consent_required`, and nothing is queued. `api()` in the browser asks for it by itself. The time is kept as `consentAt` on the job. |
 | `surface` | string | Which studio or tool is asking. Must match `^[a-z0-9-]{1,40}$`. Otherwise (or when absent) the model's first surface is used. It is only a label for filtering `GET /api/jobs`. |
 | `meta` | object | Free-form data returned on the job as `meta` (a preset id, a project id…). An object whose JSON is over 4,000 characters, or a value that is not an object, is stored as `{}` without an error. |
 

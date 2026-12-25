@@ -106,6 +106,7 @@ const SCHEMAS: Record<string, Schema> = {
       createdAt: t("integer"),
       startedAt: nullable("integer"),
       finishedAt: nullable("integer"),
+      consentAt: nullable("integer"),
       files: t("array", undefined, { items: { $ref: "#/components/schemas/File" } }),
       cursor: t("integer"),
     },
@@ -114,7 +115,7 @@ const SCHEMAS: Record<string, Schema> = {
 };
 
 const ERRORS: Record<string, string> = {
-  "400": "Bad input (invalid_request).",
+  "400": "Bad input (invalid_request), or files without permission (consent_required).",
   "401": "Missing, unknown or revoked key (unauthorized).",
   "402": "Not enough credits (insufficient_credits).",
   "403": "The key lacks the scope (forbidden).",

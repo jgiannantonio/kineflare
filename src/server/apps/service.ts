@@ -360,6 +360,7 @@ export function runApp(user: User, id: string, body: Record<string, unknown>) {
     values: { ...app.values, ...member },
     inputs: bySlot,
     count,
+    consent: body.consent,
     surface: surfaceOf(app.id),
     meta: { appId: app.id, appRunId: runId },
   });

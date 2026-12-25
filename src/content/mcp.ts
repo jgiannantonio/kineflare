@@ -77,9 +77,9 @@ export const tools: ToolInfo[] = [
     title: "Start a generation",
     scope: "generate",
     group: "generations",
-    args: "modelId, prompt?, values?, inputs?, count?",
+    args: "modelId, prompt?, values?, inputs?, count?, consent?",
     returns: "{ generations }",
-    description: "Queues the work through the same path as the studio. Same prices, same limits, same results.",
+    description: "Queues the work through the same path as the studio. Same prices, same limits, same results. With files, consent: true says that everybody in them agreed.",
     example: { modelId: "flux-schnell", prompt: "a lighthouse in fog" },
   },
   {

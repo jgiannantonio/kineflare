@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { NavId } from "@/content/site";
 import { cn } from "@/ui";
-import { AskSignIn } from "./ask-sign-in";
 import { CompactNav } from "./compact-nav";
 import { ConfirmBar } from "./confirm-bar";
 import { FullNav } from "./full-nav";
@@ -42,7 +41,6 @@ export function AppShell({
       <ConfirmBar />
       <main className="relative flex min-h-0 flex-1 flex-col">{children}</main>
       {footer && !fixed ? <SiteFooter /> : null}
-      <AskSignIn />
     </div>
   );
 }

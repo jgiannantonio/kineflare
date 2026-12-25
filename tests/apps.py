@@ -132,21 +132,21 @@ check("setup: a picture to use", picture is not None, f"{s} {str(out)[:120]}")
 # --- validation -----------------------------------------------------------------------------
 s, out = call("POST", "/api/apps/restyle/run", {"fields": {}, "inputs": {}})
 check("run: missing photo is 400", s == 400 and "photo" in err(out).lower(), f"{s} {err(out)}")
-s, out = call("POST", "/api/apps/restyle/run", {"fields": {"style": "crayon"}, "inputs": {"photo": [picture]}})
+s, out = call("POST", "/api/apps/restyle/run", {"fields": {"style": "crayon"}, "inputs": {"photo": [picture]}, "consent": True})
 check("run: unknown choice is 400", s == 400, f"{s} {err(out)}")
-s, out = call("POST", "/api/apps/restyle/run", {"fields": {"strength": 9}, "inputs": {"photo": [picture]}})
+s, out = call("POST", "/api/apps/restyle/run", {"fields": {"strength": 9}, "inputs": {"photo": [picture]}, "consent": True})
 check("run: number out of range is 400", s == 400, f"{s} {err(out)}")
-s, out = call("POST", "/api/apps/relight/run", {"fields": {"tint": "red; drop"}, "inputs": {"photo": [picture]}})
+s, out = call("POST", "/api/apps/relight/run", {"fields": {"tint": "red; drop"}, "inputs": {"photo": [picture]}, "consent": True})
 check("run: bad colour is 400", s == 400, f"{s} {err(out)}")
-s, out = call("POST", "/api/apps/new-background/run", {"fields": {}, "inputs": {"photo": [picture]}})
+s, out = call("POST", "/api/apps/new-background/run", {"fields": {}, "inputs": {"photo": [picture]}, "consent": True})
 check("run: required text is 400", s == 400, f"{s} {err(out)}")
-s, out = call("POST", "/api/apps/new-background/run", {"fields": {"background": "x" * 500}, "inputs": {"photo": [picture]}})
+s, out = call("POST", "/api/apps/new-background/run", {"fields": {"background": "x" * 500}, "inputs": {"photo": [picture]}, "consent": True})
 check("run: text too long is 400", s == 400, f"{s} {err(out)}")
 s, out = call("POST", "/api/apps/restyle/run", {"inputs": {"photo": [picture, picture]}})
 check("run: too many files is 400", s == 400, f"{s} {err(out)}")
 s, out = call("POST", "/api/apps/restyle/run", {"inputs": {"photo": "abc"}})
 check("run: inputs must be lists", s == 400, f"{s} {err(out)}")
-s, out = call("POST", "/api/apps/restyle/run", {"inputs": {"photo": [picture]}, "count": 9})
+s, out = call("POST", "/api/apps/restyle/run", {"inputs": {"photo": [picture]}, "consent": True, "count": 9})
 check("run: count too high is 400", s == 400, f"{s} {err(out)}")
 s, out = call("POST", "/api/apps/restyle/run", {"inputs": {"photo": ["ast_doesnotexist000"]}})
 check("run: unknown file is 404", s == 404, f"{s} {err(out)}")
@@ -156,7 +156,7 @@ s, out = call("POST", "/api/apps/restyle/run", "not json")
 check("run: body must be an object", s == 400, f"{s}")
 
 # The template only substitutes: braces typed by the member never become placeholders.
-s, out = call("POST", "/api/apps/new-background/run", {"fields": {"background": "a beach {{background}} {{style}}"}, "inputs": {"photo": [picture]}})
+s, out = call("POST", "/api/apps/new-background/run", {"fields": {"background": "a beach {{background}} {{style}}"}, "inputs": {"photo": [picture]}, "consent": True})
 jobs = out.get("jobs", [])
 check("template: member text cannot inject placeholders", s == 200 and jobs and "{" not in jobs[0]["prompt"] and "a beach" in jobs[0]["prompt"], f"{s} {jobs[0]['prompt'][:120] if jobs else err(out)}")
 inject_ids = [j["id"] for j in jobs]
@@ -167,7 +167,7 @@ before_fail = me["balance"]
 wait_jobs(inject_ids)
 s, me = call("GET", "/api/auth/me")
 before_fail = me["balance"]
-s, out = call("POST", "/api/apps/remove-object/run", {"fields": {"thing": "the lamp [fail]"}, "inputs": {"photo": [picture]}})
+s, out = call("POST", "/api/apps/remove-object/run", {"fields": {"thing": "the lamp [fail]"}, "inputs": {"photo": [picture]}, "consent": True})
 done = wait_jobs([j["id"] for j in out.get("jobs", [])])
 s2, me = call("GET", "/api/auth/me")
 check("failure: job failed and credits returned", s == 200 and done and done[0]["status"] == "failed" and me["balance"] == before_fail, f"{s} {[d.get('status') for d in done]} {before_fail} -> {me.get('balance')}")
@@ -176,7 +176,7 @@ check("failure: job failed and credits returned", s == 200 and done and done[0][
 def fill(app):
     fields = {f["id"]: "sample text" for f in app["form"]["fields"] if f["type"] == "text" and f["required"] and not f["default"]}
     inputs = {i["id"]: [picture] * i["min"] for i in app["form"]["inputs"] if i["min"] > 0 and "image" in i["accept"]}
-    return {"fields": fields, "inputs": inputs}
+    return {"fields": fields, "inputs": inputs, "consent": True}
 
 
 pending = {}  # job id -> app
@@ -224,7 +224,7 @@ for app_id, r in ran.items():
 check(f"all apps: {len(ran)} of {len(available)} ran, succeeded, made the right kind, charged the shown price", len(ran) == len(available) and not wrong, str(wrong[:3]))
 
 # --- past runs, recent, popular -------------------------------------------------------------
-s, out = call("POST", "/api/apps/restyle/run", {"fields": {"style": "pixel"}, "inputs": {"photo": [picture]}, "values": {"aspect": "16:9"}})
+s, out = call("POST", "/api/apps/restyle/run", {"fields": {"style": "pixel"}, "inputs": {"photo": [picture]}, "consent": True, "values": {"aspect": "16:9"}})
 second = out.get("run", {})
 check("run: open value used", s == 200 and out["jobs"][0]["params"].get("aspect") == "16:9" and second.get("values") == {"aspect": "16:9"}, f"{s} {str(out)[:160]}")
 wait_jobs([j["id"] for j in out.get("jobs", [])])
@@ -264,7 +264,7 @@ s, out = call("GET", "/api/apps/recent")
 check("privacy: other member has no recent apps", s == 200 and out["apps"] == [], f"{s}")
 s, out = call("GET", "/api/apps/pinned")
 check("privacy: other member has no pins", s == 200 and out["apps"] == [], f"{s}")
-s, out = call("POST", "/api/apps/restyle/run", {"inputs": {"photo": [picture]}})
+s, out = call("POST", "/api/apps/restyle/run", {"inputs": {"photo": [picture]}, "consent": True})
 check("privacy: other member cannot use my picture", s == 404, f"{s} {err(out)}")
 s, out = call("GET", f"/api/jobs/{second['jobs'][0]['id']}") if second.get("jobs") else (0, {})
 check("privacy: other member cannot read my app job", s == 404, f"{s}")

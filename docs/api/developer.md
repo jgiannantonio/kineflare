@@ -312,6 +312,7 @@ ok = hmac.compare_digest(expected, request.headers["Kineflare-Webhook-Signature"
   "createdAt": 0,
   "startedAt": null,
   "finishedAt": null,
+  "consentAt": 0,
   "files": [File],
   "cursor": 42
 }
@@ -323,6 +324,7 @@ ok = hmac.compare_digest(expected, request.headers["Kineflare-Webhook-Signature"
 | `surface` | `api` for REST, `mcp` for MCP, or the studio that made it. |
 | `cost` | Millicredits held when the generation starts, charged on success, returned on failure or cancel. |
 | `error` | `{ code, message }` when the generation failed, otherwise `null`. |
+| `consentAt` | When permission was confirmed for the files in `inputs`, otherwise `null`. |
 | `files` | Filled only once the generation has succeeded. |
 
 **File**
@@ -548,7 +550,7 @@ Tools (`tools/list`):
 | `list_models` | read | `kind?` | `{ models }` (available models only) |
 | `get_model` | read | `modelId` | `{ model }` |
 | `quote` | read | `modelId, prompt?, values?, inputs?, count?` | the quote object |
-| `generate` | generate | same as quote | `{ generations }` (queued; poll `get_generation`) |
+| `generate` | generate | same as quote, and `consent: true` when `inputs` holds files | `{ generations }` (queued; poll `get_generation`) |
 | `get_generation` | read | `id` | `{ generation }` |
 | `list_generations` | read | `status?, kind?, limit? (≤50), before?` | `{ generations }` |
 | `list_files` | read | `kind?, source?, limit? (≤50), before?` | `{ files }` |

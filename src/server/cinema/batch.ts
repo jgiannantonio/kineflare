@@ -3,10 +3,10 @@ import "server-only";
 import { formatCredits, planOf } from "@/config/economy";
 import { userById, type User } from "@/server/auth";
 import { balance } from "@/server/credits";
-import { all, get, newId, run, tx } from "@/server/db";
+import { all, get, newId, parseJson, run, tx } from "@/server/db";
 import { ApiError, notFound } from "@/server/errors";
 import { ownedProject, scenesOf, shotsOfProject, type ShotRow } from "./store";
-import { generateTakes, planTake, quotePlan, takesOfShot, toTake } from "./takes";
+import { filesOf, generateTakes, planTake, quotePlan, takesOfShot, toTake } from "./takes";
 import { stillModel } from "./validate";
 
 /**
@@ -23,6 +23,7 @@ interface BatchRow {
   model_id: string;
   status: "running" | "done" | "canceled";
   quoted: number;
+  consent_files: string;
   created_at: number;
   updated_at: number;
 }
@@ -87,12 +88,16 @@ export function startBatch(user: User, projectId: string, body: Record<string, u
   if (!quote.affordable) {
     throw new ApiError(402, "insufficient_credits", `This needs ${formatCredits(quote.total)} credits and you have ${formatCredits(Math.max(0, quote.balance))}.`);
   }
+  const files = [...new Set(quote.shots.flatMap((s) => filesOf(planTake(user.id, s.shotId, { mode: "still", modelId: quote.modelId }))))];
+  if (files.length > 0 && body.consent !== true) {
+    throw new ApiError(400, "consent_required", 'Confirm that every person your files show or sound like has given permission. Send "consent": true once they have.');
+  }
   const id = newId("cbt");
   const now = Date.now();
   tx(() => {
     run(
-      "INSERT INTO cinema_batches (id, user_id, project_id, model_id, status, quoted, created_at, updated_at) VALUES (?, ?, ?, ?, 'running', ?, ?, ?)",
-      id, user.id, projectId, quote.modelId, quote.total, now, now,
+      "INSERT INTO cinema_batches (id, user_id, project_id, model_id, status, quoted, consent_files, created_at, updated_at) VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?)",
+      id, user.id, projectId, quote.modelId, quote.total, JSON.stringify(files), now, now,
     );
     quote.shots.forEach((s, i) => {
       run(
@@ -183,7 +188,7 @@ function pumpBatch(b: BatchRow) {
         continue;
       }
       try {
-        const [take] = generateTakes(user, shot.id, { mode: "still", modelId: b.model_id }, b.id);
+        const [take] = generateTakes(user, shot.id, { mode: "still", modelId: b.model_id }, { id: b.id, consentFiles: parseJson<string[]>(b.consent_files, []) });
         setItem(it.id, "submitted", null, take.id);
         free -= 1;
       } catch (err) {

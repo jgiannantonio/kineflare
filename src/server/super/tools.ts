@@ -5,6 +5,7 @@ import { listAssets, ownedAsset, toAsset } from "@/server/assets";
 import type { User } from "@/server/auth";
 import { ApiError } from "@/server/errors";
 import { getJob, submitJobs, type Job } from "@/server/jobs";
+import { needsConsent } from "@/registry/consent";
 import { defaultModel, getModel, models, quoteJob, resolveValues, type MediaType } from "@/registry";
 import { limits, serviceMode, type Mode } from "./config";
 import { computerClient, ensureComputer, saveScreenshot } from "./computer";
@@ -91,7 +92,7 @@ async function waitJobs(ctx: ToolCtx, ids: string[]): Promise<Job[]> {
 const generateMedia: ToolDef = {
   name: "generate_media",
   description:
-    "Generate images, video, speech or music with a model from the registry. Costs credits. Depending on the member's setting this first shows them the model, prompt and price and waits for approval. Use list_models/get_model to pick a model and valid values.",
+    "Generate images, video, speech or music with a model from the registry. Costs credits. Depending on the member's setting, and always when files are used, this first shows them the model, prompt and price and waits for approval. Use list_models/get_model to pick a model and valid values.",
   input_schema: {
     type: "object",
     properties: {
@@ -117,13 +118,17 @@ const generateMedia: ToolDef = {
 
     // Price shown on the card. submitJobs prices again and is the one that charges.
     let price: number;
+    let consent: boolean;
     try {
-      price = quoteJob(model, { prompt, values: resolveValues(model, values, filled), filled, count }).millicredits;
+      const settled = resolveValues(model, values, filled);
+      consent = needsConsent(model, settled, filled);
+      price = quoteJob(model, { prompt, values: settled, filled, count }).millicredits;
     } catch {
       return fail("Could not price that request. Check the values with get_model.", "Could not price");
     }
 
-    if (ctx.mode === "ask") {
+    // Only the member can say that everybody in the files agreed, so files always bring up the card.
+    if (ctx.mode === "ask" || consent) {
       const answer = await ctx.ask("approval", "generate_media", {
         title: `Generate with ${model.name}`,
         modelId: model.id,
@@ -133,6 +138,7 @@ const generateMedia: ToolDef = {
         count,
         price,
         priceLabel: `${formatCredits(price)} credits`,
+        consent,
         choices: ["allow", "deny"],
       });
       if (answer.status !== "allowed" && answer.status !== "always") {
@@ -142,7 +148,7 @@ const generateMedia: ToolDef = {
 
     let jobs: Job[];
     try {
-      jobs = submitJobs(ctx.user, { modelId: model.id, prompt, values, inputs, count, surface: "super", meta: { superChatId: ctx.chatId, superTurnId: ctx.turnId } });
+      jobs = submitJobs(ctx.user, { modelId: model.id, prompt, values, inputs, count, consent, surface: "super", meta: { superChatId: ctx.chatId, superTurnId: ctx.turnId } });
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "The generation could not start.";
       addRow(ctx.chatId, "card", { card: "result", status: "failed", modelId: model.id, modelName: model.name, prompt, jobIds: [], assetIds: [], files: [], message: msg });

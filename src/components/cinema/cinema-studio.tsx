@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { LogoMark } from "@/components/brand/logo";
+import { ConfirmBar } from "@/components/shell/confirm-bar";
 import { cinema } from "@/content/cinema";
 import { routes } from "@/content/site";
 import { cn } from "@/ui";
@@ -105,6 +106,7 @@ function Workspace() {
       ) : null}
 
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-primary">
+        <ConfirmBar />
         <div className="flex h-12 shrink-0 items-center gap-2 px-2 lg:hidden">
           <button
             type="button"

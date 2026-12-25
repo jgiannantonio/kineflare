@@ -196,8 +196,14 @@ function readCount(v: unknown): number {
   return n;
 }
 
-/** Starts one or more takes for a shot. Each job becomes one take. */
-export function generateTakes(user: User, shotId: string, body: Record<string, unknown>, batchId: string | null = null): Take[] {
+/** The files a plan would send to the model. */
+export const filesOf = (plan: Plan): string[] => Object.values(plan.composed.inputs).flat();
+
+/**
+ * Starts one or more takes for a shot. Each job becomes one take. A batch was confirmed once,
+ * for the files it had then: a take of it that would use another file is refused.
+ */
+export function generateTakes(user: User, shotId: string, body: Record<string, unknown>, batch: { id: string; consentFiles: string[] } | null = null): Take[] {
   const plan = planTake(user.id, shotId, body);
   const count = readCount(body.count);
   const jobs = submitJobs(user, {
@@ -206,8 +212,9 @@ export function generateTakes(user: User, shotId: string, body: Record<string, u
     values: plan.composed.values,
     inputs: plan.composed.inputs,
     count,
+    consent: batch ? filesOf(plan).every((id) => batch.consentFiles.includes(id)) : body.consent,
     surface: SURFACE,
-    meta: { projectId: plan.shot.project_id, shotId: plan.shot.id, mode: plan.composed.mode, ...(batchId ? { batchId } : {}) },
+    meta: { projectId: plan.shot.project_id, shotId: plan.shot.id, mode: plan.composed.mode, ...(batch ? { batchId: batch.id } : {}) },
   });
   const rows: TakeRow[] = [];
   tx(() => {

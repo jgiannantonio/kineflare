@@ -1,5 +1,6 @@
 "use client";
 
+import { consentWords } from "@/registry/consent";
 import {
   AlertTriangle,
   Ban,
@@ -224,7 +225,7 @@ function ApprovalCard({ body }: { body: B }) {
   const tool = str(body.tool);
   const args = body.args && typeof body.args === "object" ? Object.entries(body.args as B) : [];
   const interval = num(body.intervalMinutes);
-  const labels: Record<string, string> = { allow: copy.rows.allow, always: copy.rows.always, deny: copy.rows.deny };
+  const labels: Record<string, string> = { allow: body.consent === true ? consentWords.confirm : copy.rows.allow, always: copy.rows.always, deny: copy.rows.deny };
   return (
     <CardFrame icon={<ShieldCheck className="size-4 text-brand" strokeWidth={1.5} aria-hidden />} title={str(body.title) || tool} tone={status === "pending" ? "ask" : "default"}>
       <dl className="grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -235,6 +236,7 @@ function ApprovalCard({ body }: { body: B }) {
             <div className="sm:col-span-2">
               <Field label={copy.schedules.prompt}>{str(body.prompt)}</Field>
             </div>
+            {body.consent === true ? <p className="text-sm leading-5 text-text-primary sm:col-span-2">{consentWords.body}</p> : null}
           </>
         ) : (
           <div className="flex flex-col gap-2 sm:col-span-2">

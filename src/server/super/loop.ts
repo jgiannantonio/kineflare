@@ -208,7 +208,7 @@ function systemPrompt(user: User, chat: ChatRow, mode: Mode): string {
     "- Refer to files by their file ids. Keep replies short and plain.",
     mode === "ask"
       ? "- The member chose 'Ask before generating': each generate_media call shows them the price and waits for approval."
-      : "- The member chose 'Generate without asking': generate_media starts at once and spends credits, so only generate what they asked for.",
+      : "- The member chose 'Generate without asking': generate_media starts at once and spends credits, so only generate what they asked for. With files it still asks them first.",
     `Member's display name: ${clip(user.name, 60)}. Today is ${new Date().toISOString().slice(0, 10)}.`,
   ];
   if (chat.project_id) {
