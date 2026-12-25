@@ -55,9 +55,15 @@ function table(head, rows) {
 }
 
 function member(email) {
-  const u = get("SELECT id, email, suspended_at FROM users WHERE email = ?", email.trim().toLowerCase());
-  if (!u) throw new Stop(`No account has the email ${plain(email)}.`);
-  return u;
+  const key = email.trim().toLowerCase();
+  const cols = "id, COALESCE(email, pending_email) AS email, suspended_at";
+  const u = get(`SELECT ${cols} FROM users WHERE email = ?`, key);
+  if (u) return u;
+  // Nobody has proven this address. Several accounts may be waiting for it, so a handle settles it.
+  const waiting = all(`SELECT ${cols}, handle FROM users WHERE is_guest = 0 AND pending_email IS NOT NULL AND email IS NULL AND (pending_email = ? OR '@' || handle = ?)`, key, key);
+  if (waiting.length > 1) throw new Stop(`${waiting.length} accounts wait to confirm ${plain(email)}. Name one by its handle: ${waiting.map((w) => `@${w.handle}`).join(", ")}`);
+  if (waiting.length === 0) throw new Stop(`No account has the email ${plain(email)}.`);
+  return waiting[0];
 }
 
 function link(rest) {
@@ -80,10 +86,10 @@ const commands = {
   accounts: {
     does() {
       const rows = all(
-        `SELECT u.email, u.handle, u.created_at, u.suspended_at,
+        `SELECT COALESCE(u.email, u.pending_email) AS email, u.email IS NULL AS waiting, u.handle, u.created_at, u.suspended_at,
                 (SELECT MAX(last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS seen,
                 (SELECT COUNT(*) FROM jobs j WHERE j.user_id = u.id AND j.created_at > ?) AS jobs
-           FROM users u WHERE u.email IS NOT NULL ORDER BY u.created_at`,
+           FROM users u WHERE COALESCE(u.email, u.pending_email) IS NOT NULL ORDER BY u.created_at`,
         now - DAY,
       );
       const guests = get("SELECT COUNT(*) AS n FROM users WHERE is_guest = 1").n;
@@ -91,7 +97,7 @@ const commands = {
       return [
         ...table(
           ["EMAIL", "HANDLE", "JOINED", "LAST SEEN", "MADE IN 24 H", "STATE"],
-          rows.map((r) => [plain(r.email), plain(r.handle), when(r.created_at), r.seen ? when(r.seen) : "-", r.jobs, r.suspended_at ? "suspended" : "active"]),
+          rows.map((r) => [plain(r.email), plain(r.handle), when(r.created_at), r.seen ? when(r.seen) : "-", r.jobs, r.suspended_at ? "suspended" : r.waiting ? "not confirmed" : "active"]),
         ),
         `${rows.length} ${rows.length === 1 ? "account" : "accounts"}, ${guests} ${guests === 1 ? "guest" : "guests"}`,
       ];
@@ -167,7 +173,7 @@ const commands = {
   reports: {
     does() {
       const rows = all(
-        `SELECT r.id, r.reason, r.note, r.created_at, p.id AS post_id, p.title, u.handle, u.email
+        `SELECT r.id, r.reason, r.note, r.created_at, p.id AS post_id, p.title, u.handle, COALESCE(u.email, u.pending_email) AS email
            FROM community_reports r JOIN community_posts p ON p.id = r.post_id JOIN users u ON u.id = p.user_id
           WHERE r.status = 'open' ORDER BY r.created_at`,
       );

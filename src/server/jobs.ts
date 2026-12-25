@@ -3,7 +3,7 @@ import "server-only";
 import { MAX_BATCH, formatCredits, planOf } from "@/config/economy";
 import { assetRef, catalogEndpoint, getModel, quoteJob, resolveValues, visibleSlots, type Filled, type Kind, type MediaRef, type MediaType, type ModelDef, type Values } from "@/registry";
 import { assetsOfJobs, ownedAsset, removeAsset, toAsset, type Asset, type AssetRow } from "./assets";
-import type { User } from "./auth";
+import { requireConfirmed, type User } from "./auth";
 import { accountDailyUsd, dailyBudgetUsd } from "./config";
 import { balance, hold, release } from "./credits";
 import { all, get, newId, parseJson, run, tx, type Param } from "./db";
@@ -183,6 +183,7 @@ export interface SubmitInput {
  * one per result, or a single job when the model returns several results per call.
  */
 export function submitJobs(user: User, input: SubmitInput): Job[] {
+  if (tregMode() === "live") requireConfirmed(user);
   const model = getModel(typeof input.modelId === "string" ? input.modelId : null);
   if (!model) throw badRequest("Pick a model first.");
   if (model.status !== "available") throw new ApiError(409, "model_unavailable", model.statusNote ?? `${model.name} is not available right now.`);

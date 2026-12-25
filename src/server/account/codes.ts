@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import { MILLI } from "@/config/economy";
-import type { User } from "@/server/auth";
+import { requireConfirmed, unconfirmed, type User } from "@/server/auth";
 import { grant } from "@/server/credits";
 import { get, run, tx } from "@/server/db";
 import { ApiError, badRequest } from "@/server/errors";
@@ -54,6 +54,7 @@ export function referralSummary(userId: string) {
 
 export function claimReferral(user: User, raw: unknown): { credits: number } {
   if (user.isGuest) throw new ApiError(409, "guest_account", "Create an account first, then claim the invite.");
+  requireConfirmed(user);
   const code = cleanCode(raw, "an invite code");
   return tx(() => {
     const owner = get<{ user_id: string }>("SELECT user_id FROM account_referral_codes WHERE code = ?", code);
@@ -70,4 +71,17 @@ export function claimReferral(user: User, raw: unknown): { credits: number } {
     if (paid <= REFERRAL_LIMIT) grant(owner.user_id, "grant", credits, "Invite bonus: a friend joined");
     return { credits };
   });
+}
+
+/** Pays out the friend's link somebody signed up with (`/join?ref=CODE`), once their address counts. A code that does not work is dropped. */
+export function settleReferral(user: User) {
+  if (user.isGuest || unconfirmed(user)) return;
+  const code = get<{ pending_ref: string | null }>("SELECT pending_ref FROM users WHERE id = ?", user.id)?.pending_ref;
+  if (!code) return;
+  run("UPDATE users SET pending_ref = NULL WHERE id = ?", user.id);
+  try {
+    claimReferral(user, code);
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+  }
 }

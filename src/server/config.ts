@@ -59,7 +59,7 @@ export function demoBillingOn(): boolean {
 
 /**
  * True when KINEFLARE_DEMO_BILLING holds something that is neither on nor off (a typo such as
- * `of`). Read as unset, that kept the free top-up and sample codes open on a private server
+ * `of`). Read as unset, that kept the free top-up open on a private server
  * whose operator asked to close them.
  */
 function demoBillingUnclear(): boolean {
@@ -104,6 +104,47 @@ function publishingUnclear(): boolean {
 /** Where people can write to whoever runs this server, or null when it is not set. */
 export function contactEmail(): string | null {
   return process.env.KINEFLARE_CONTACT_EMAIL?.trim() || null;
+}
+
+const RESEND = "https://api.resend.com/emails";
+
+export interface MailSettings {
+  key: string;
+  from: string;
+  url: string;
+}
+
+/**
+ * How this server sends mail about accounts, or null when it sends none. It takes both
+ * `KINEFLARE_MAIL_KEY` (a Resend API key) and `KINEFLARE_MAIL_FROM` (the sender). The start-up
+ * check refuses one without the other. `KINEFLARE_MAIL_URL` points the tests at a stand-in.
+ */
+export function mailSettings(): MailSettings | null {
+  const key = process.env.KINEFLARE_MAIL_KEY?.trim();
+  const from = process.env.KINEFLARE_MAIL_FROM?.trim();
+  return key && from ? { key, from, url: process.env.KINEFLARE_MAIL_URL?.trim() || RESEND } : null;
+}
+
+/** True when this server sends mail, and so asks people to confirm their address. */
+export const mailOn = () => mailSettings() !== null;
+
+/** What is wrong with the mail settings, or null. Never repeats the key. */
+function mailProblem(): string | null {
+  const key = process.env.KINEFLARE_MAIL_KEY?.trim();
+  const from = process.env.KINEFLARE_MAIL_FROM?.trim();
+  if (!key && !from) return null;
+  if (!key || !from) return "KINEFLARE_MAIL_KEY and KINEFLARE_MAIL_FROM belong together: set both to send mail, or neither.";
+  if (!/^(?:[^<>\r\n]+<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(from)) {
+    return "KINEFLARE_MAIL_FROM must be an address, such as hello@example.com or Kineflare <hello@example.com>.";
+  }
+  try {
+    new URL(process.env.KINEFLARE_ORIGIN?.trim() ?? "");
+  } catch {
+    return "KINEFLARE_ORIGIN must be set to this server's address when it sends mail, because the links in the mail start with it.";
+  }
+  const url = process.env.KINEFLARE_MAIL_URL?.trim();
+  if (url && !/^(?:https:\/\/|http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/)/.test(url)) return "KINEFLARE_MAIL_URL must start with https://, or name this machine.";
+  return null;
 }
 
 /**
@@ -274,7 +315,7 @@ export function enforcePublicConfig(): void {
   }
   // Also checked on every server: read as unset, a typo could leave the free credits open.
   if (demoBillingUnclear()) {
-    console.error("[boot] KINEFLARE_DEMO_BILLING must be off (no free top-up, demo plan changes or sample codes) or on (open them). Leave it unset to open them only when KINEFLARE_PUBLIC is not set.");
+    console.error("[boot] KINEFLARE_DEMO_BILLING must be off (no free top-up or demo plan changes) or on (open them). Leave it unset to open them only when KINEFLARE_PUBLIC is not set.");
     process.exit(1);
   }
   // Also checked on every server: read as "no", a typo would leave a new install without its demo content.
@@ -290,6 +331,12 @@ export function enforcePublicConfig(): void {
   // Also checked on every server: read as unset, a typo could leave publishing open to everyone.
   if (publishingUnclear()) {
     console.error("[boot] KINEFLARE_PUBLISHING must be off (what members make stays private to them) or on (they may publish it). Leave it unset to open it only when KINEFLARE_PUBLIC is not set.");
+    process.exit(1);
+  }
+  // Also checked on every server: half a mail setting would leave people waiting for a link.
+  const mail = mailProblem();
+  if (mail) {
+    console.error(`[boot] ${mail}`);
     process.exit(1);
   }
   const problems = publicConfigProblems();
@@ -311,6 +358,7 @@ export function configSummary(): string {
     `api-rate-limit=${apiRateLimit()}`,
     `publishing=${publishingOn() ? "on" : "off"}`,
     `signup=${signupMode()}`,
+    `mail=${mailOn() ? "on" : "off"}`,
   ];
   return parts.join(" ");
 }

@@ -229,6 +229,7 @@ export function ProfileView({ handle }: { handle: string }) {
           {error && (error as { status?: number }).status === 404 ? (
             <EmptyState
               text={w.profile.notFound}
+              page
               action={
                 <ButtonLink href={routes.community} variant="white" size="pill">
                   {w.post.toCommunity}

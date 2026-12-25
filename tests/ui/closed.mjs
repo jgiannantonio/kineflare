@@ -28,7 +28,7 @@ try {
   ok = await scenario(b, [
     ["a member signs up and makes a picture and a video", async () => {
       await b.goto(`${base}/community`);
-      const r = await b.evaluate(send("POST", "/api/auth/signup", { email: "ada@example.com", password: "password123", name: "Ada" }));
+      const r = await b.evaluate(send("POST", "/api/auth/signup", { email: "ada@example.com", password: "long-password-123", name: "Ada" }));
       if (r.status !== 200) throw new Error(JSON.stringify(r));
       handle = r.body.user.handle;
       for (const modelId of ["flux-schnell", "veo-3.1-fast"]) {

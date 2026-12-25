@@ -3,7 +3,7 @@ import "server-only";
 import { createHmac, randomBytes } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
-import type { User } from "../auth";
+import { requireConfirmed, type User } from "../auth";
 import { assetsOfJobs } from "../assets";
 import { all, get, newId, parseJson, run, tx } from "../db";
 import { ApiError, badRequest, notFound } from "../errors";
@@ -133,6 +133,7 @@ export const getWebhook = (userId: string, id: string) => toWebhook(ownedWebhook
 
 export async function createWebhook(user: User, body: Record<string, unknown>): Promise<{ webhook: Webhook; secret: string }> {
   if (user.isGuest) throw new ApiError(403, "account_required", "Create a free account to use webhooks.");
+  requireConfirmed(user);
   const events = cleanEvents(body.events);
   const description = cleanDescription(body.description);
   const url = await checkedUrl(body.url);

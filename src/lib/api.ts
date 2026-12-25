@@ -17,6 +17,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Heard by the shell: the server no longer knows this browser's session. */
+export const SIGNED_OUT = "kineflare:signed-out";
+
 interface Options {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   /** A plain object is sent as JSON. A `FormData` is sent as a file upload. */
@@ -46,6 +49,7 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const e = (data as { error?: { code?: string; message?: string } } | null)?.error;
+    if (res.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event(SIGNED_OUT));
     throw new ApiError(res.status, e?.code ?? "error", e?.message ?? "Something went wrong. Try again.");
   }
   return data as T;

@@ -30,10 +30,11 @@ building the screens. You should not need the code.
 
 ```json
 { "id": "usr_…", "email": "ada@example.com", "handle": "ada", "name": "Ada Maker", "isGuest": false,
-  "plan": "plus", "avatarUrl": "/api/assets/ast_…/file", "bio": "I make short films.", "createdAt": 1794562307000 }
+  "pendingEmail": null, "plan": "plus", "avatarUrl": "/api/assets/ast_…/file", "bio": "I make short films.", "createdAt": 1794562307000 }
 ```
 
-`email` is `null` for guests. `avatarUrl` is `null` when there is no picture.
+`email` is `null` for guests, and for a member who has not confirmed an address yet.
+`pendingEmail` is an address waiting for the link sent to it. `avatarUrl` is `null` when there is no picture.
 
 **PlanCard**:
 
@@ -137,17 +138,27 @@ The member's own current handle counts as available.
 
 Errors: `400` invalid email or missing password, `403 wrong_password`, `409 email_taken`,
 `409 already_current`, `409 guest_account` (guests must create an account first),
-`429 rate_limited` (10 an hour). There is no email verification step (there is no mail sender).
+`429 too_many_attempts` (10 wrong passwords in 15 minutes, shared by every password check here).
+
+Where the server sends mail, the new address waits in `user.pendingEmail` and counts once the
+link sent to it is used; the address in use is told. `409 email_taken` is then never answered:
+the owner of a taken address gets a mail instead.
+
+### `POST /api/account/email/resend` and `DELETE /api/account/email`
+
+Send the link again (`{ "sent": true }`, 5 an hour), or forget the waiting address
+(`{ "user": User }`).
 
 ### `POST /api/account/password`
 
 `{ "currentPassword": "…", "newPassword": "…" }` → `200 { "changed": true, "signedOut": 1 }`
 
-The new password needs 8 to 200 characters and must differ from the current one. Changing the
-password signs out every **other** session; `signedOut` says how many. This device stays signed in.
+The new password needs 10 to 200 characters, must not be a common one and must differ from the
+current one. Changing the password signs out every **other** session; `signedOut` says how many.
+This device stays signed in, with a new token. The owner is told by mail where mail is on.
 
 Errors: `400` (too short / same as before / missing), `403 wrong_password`,
-`409 guest_account`, `429 rate_limited`.
+`409 guest_account`, `429 too_many_attempts`.
 
 ## Sessions
 
@@ -175,7 +186,19 @@ use `POST /api/auth/logout` instead).
 
 ### `DELETE /api/account/sessions`
 
-Signs out every session except this one. → `200 { "signedOut": 2 }`.
+Signs out every session except this one. With `?all=1` this one too. → `200 { "signedOut": 2 }`.
+
+A session ends 30 days after it began, or after 14 days without use.
+
+## Download everything
+
+### `POST /api/account/export`
+
+`{ "password": "…" }` (guests send nothing) → `200 { "url": "/api/account/export?code=…" }`. Open
+the `url` in the same browser within five minutes; it works once. It answers a zip with
+`data.json` (the member's rows from every table, without hashes or keys) and their files.
+
+Errors: `403 wrong_password`, `429 too_many_attempts`, and `410 link_expired` from the `url`.
 
 ## Delete the account
 
@@ -189,7 +212,7 @@ Guests send only `confirm`. Have the member type `DELETE` into a box and send wh
 → `200 { "deleted": true }` and the session cookie is cleared. Then send them to the home page.
 
 Removes the member and all their data: sessions, credits and history, jobs, folders, library
-files (rows and files on disk), subscription, receipts, codes, invites and preferences.
+files (rows, and files on disk; one that will not go is logged and tried again), subscription, receipts, codes, invites and preferences.
 Credits are not refunded. This cannot be undone; say so on the screen.
 
 Errors: `400` (no `DELETE`), `400`/`403 wrong_password`, `500 delete_failed` (nothing was removed),
@@ -343,8 +366,8 @@ Renewals have descriptions starting with "Renewal:". There are no downloadable i
 ```
 
 - `code` is made on first request and never changes. `path` is a suggestion for the share link:
-  build the full link with the site origin. The screen that reads `?ref=` must call claim after
-  the invited person has created an account.
+  build the full link with the site origin. `/join` sends `ref` along with the sign-up, which
+  pays both sides by itself. Claiming by hand is for people who were told a code.
 - `creditsEach`: what both sides get (millicredits). `invited`: members who claimed this code.
   The inviter is paid for at most `limit` invites.
 - `claimedInvite`: `{ "claimedAt": … }` if this member already used someone's invite, else `null`.
@@ -401,7 +424,7 @@ Other features may read these server-side with `getPreferences(userId)` from
 | `account_prefs` | per-member key/value settings, value as JSON |
 
 All rows are removed with the member (`ON DELETE CASCADE`), except `account_referrals.inviter_id`,
-which has no foreign key so an invitee cannot be invited twice after their inviter leaves.
+which is emptied instead, so an invitee cannot be invited twice after their inviter leaves.
 
 The module also updates these core `users` columns: `name`, `handle`, `bio`,
 `avatar_asset_id`, `email`, `password_hash`, `plan`.

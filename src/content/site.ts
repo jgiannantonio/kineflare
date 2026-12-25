@@ -33,6 +33,7 @@ export const routes = {
   guide: "/guide",
   login: "/login",
   join: "/join",
+  forgot: "/forgot",
   wallet: "/wallet",
   settings: "/settings",
   notifications: "/notifications",

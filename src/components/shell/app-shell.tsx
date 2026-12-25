@@ -3,6 +3,7 @@ import type { NavId } from "@/content/site";
 import { cn } from "@/ui";
 import { AskSignIn } from "./ask-sign-in";
 import { CompactNav } from "./compact-nav";
+import { ConfirmBar } from "./confirm-bar";
 import { FullNav } from "./full-nav";
 import { SiteFooter } from "./site-footer";
 
@@ -38,6 +39,7 @@ export function AppShell({
   return (
     <div className={cn("flex flex-col", fixed ? "h-dvh overflow-hidden" : "min-h-dvh")}>
       {nav === "full" ? <FullNav active={active} /> : <CompactNav active={active} />}
+      <ConfirmBar />
       <main className="relative flex min-h-0 flex-1 flex-col">{children}</main>
       {footer && !fixed ? <SiteFooter /> : null}
       <AskSignIn />

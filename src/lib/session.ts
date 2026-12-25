@@ -48,6 +48,18 @@ export function setBalance(balance: number): Promise<unknown> {
 }
 
 /**
+ * Puts a new session on screen. What was cached for another account goes. The same person coming
+ * back after their session ended keeps their page as it was, with whatever they had typed.
+ */
+async function enter(next: Session) {
+  let before: string | undefined;
+  await mutate(KEY, (prev: Session | undefined) => ((before = prev?.user?.id), next), { revalidate: false });
+  const others = (key: unknown) => typeof key === "string" && key !== KEY;
+  if (before === next.user?.id) await mutate(others);
+  else await mutate(others, undefined, { revalidate: true });
+}
+
+/**
  * Makes sure there is an account to work as: the signed-in one, or a new guest.
  * Call it before the first write a signed-out visitor makes (Generate, upload, like).
  * On a server by invitation there are no guests: this opens the sign-in window and fails
@@ -66,15 +78,15 @@ export async function ensureSession(): Promise<Session> {
   }
 }
 
-export async function signUp(input: { email: string; password: string; name?: string; invite?: string }): Promise<Session> {
+export async function signUp(input: { email: string; password: string; name?: string; invite?: string; ref?: string }): Promise<Session> {
   const s = await api<Session>("/api/auth/signup", { method: "POST", body: input });
-  await setSession(s);
+  await enter(s);
   return s;
 }
 
 export async function logIn(input: { email: string; password: string }): Promise<Session> {
   const s = await api<Session>("/api/auth/login", { method: "POST", body: input });
-  await setSession(s);
+  await enter(s);
   return s;
 }
 

@@ -160,6 +160,12 @@ function ftsReady(): boolean {
   }
 }
 
+/** Takes deleted files out of the index at once, instead of at the next search. */
+export function rebuildSearch() {
+  if (holder.__kineflareNotifyFts) holder.__kineflareNotifyFts.rebuiltAt = 0;
+  ftsReady();
+}
+
 export function searchEngine(): "fts5" | "like" {
   return ftsReady() ? "fts5" : "like";
 }

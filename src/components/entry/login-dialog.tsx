@@ -13,6 +13,8 @@ export interface LoginDialogProps {
   mode?: "login" | "join";
   /** Where to go after signing in. Defaults to staying on the current page. */
   next?: string;
+  /** One line above the form: why the window opened. */
+  notice?: string;
 }
 
 /**
@@ -24,19 +26,19 @@ export interface LoginDialogProps {
  * Email and password, with a switch between "create account" and "log in". After the server
  * accepts, the window closes, or the page goes to `next` (a path on this site only).
  */
-export function LoginDialog({ open, onOpenChange, mode = "login", next }: LoginDialogProps) {
+export function LoginDialog({ open, onOpenChange, mode = "login", next, notice }: LoginDialogProps) {
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim" />
         {/* Remounted on each open, so it starts on the side the caller asked for. */}
-        {open ? <LoginWindow initial={mode} next={next} onClose={() => onOpenChange(false)} /> : null}
+        {open ? <LoginWindow initial={mode} next={next} notice={notice} onClose={() => onOpenChange(false)} /> : null}
       </D.Portal>
     </D.Root>
   );
 }
 
-function LoginWindow({ initial, next, onClose }: { initial: LoginMode; next?: string; onClose: () => void }) {
+function LoginWindow({ initial, next, notice, onClose }: { initial: LoginMode; next?: string; notice?: string; onClose: () => void }) {
   const [mode, setMode] = useState<LoginMode>(initial);
   return (
     <D.Content
@@ -46,6 +48,7 @@ function LoginWindow({ initial, next, onClose }: { initial: LoginMode; next?: st
       <D.Title className="sr-only">{loginCopy[mode].title}</D.Title>
       <div className="mx-auto flex w-full max-w-[336px] flex-1 flex-col px-0 pt-[72px] max-sm:px-5 max-sm:pt-16">
         <LoginHeading mode={mode} />
+        {notice ? <p role="status" className="mt-4 text-center text-sm leading-5 text-text-secondary">{notice}</p> : null}
         <div className="mt-8">
           <LoginForm mode={mode} onModeChange={setMode} next={next} onDone={onClose} autoFocus />
         </div>

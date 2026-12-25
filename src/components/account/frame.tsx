@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronRight, CircleHelp, Coins, Gift, KeyRound, LogOut, MonitorSmartphone, SlidersHorizontal, Trash2, UserRound, Wallet, type LucideIcon } from "lucide-react";
+import { Bell, ChevronRight, CircleHelp, Download, Gift, KeyRound, LogOut, MonitorSmartphone, SlidersHorizontal, Trash2, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -28,6 +28,7 @@ const sectionIcons: Record<string, LucideIcon> = {
   "sign-in": KeyRound,
   sessions: MonitorSmartphone,
   preferences: SlidersHorizontal,
+  data: Download,
   delete: Trash2,
 };
 
@@ -93,13 +94,6 @@ function CreditsCard() {
         <div className="h-[5px] rounded-full" style={{ width: `${pct}%`, background: dots("#D1FE17") }} />
         <div className="h-[5px] grow rounded-full" style={{ background: dots("#FFFFFF1A") }} />
       </div>
-      <Link href={routes.wallet} className={cn("group flex h-[41px] shrink-0 items-center gap-[10px] text-sm leading-5 font-medium text-text-primary", ROW_LINE)}>
-        <Coins className="size-4 shrink-0 text-brand" strokeWidth={1.5} aria-hidden />
-        <span className="min-w-0 grow truncate">{walletCopy.packs}</span>
-        <span className="flex h-[23px] w-[41px] shrink-0 items-center justify-center rounded-full bg-brand text-xs leading-4 font-semibold text-text-inverse transition-colors duration-150 group-hover:bg-brand-glow">
-          Get
-        </span>
-      </Link>
       {member ? (
         <Link href={routes.invite} className={cn("group flex h-[41px] shrink-0 items-center gap-[10px] text-sm leading-5 font-medium text-text-primary", ROW_LINE)}>
           <Gift className="size-4 shrink-0 text-brand" strokeWidth={1.5} aria-hidden />

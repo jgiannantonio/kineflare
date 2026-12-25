@@ -44,7 +44,7 @@ try {
       await b.click('input[name="email"]');
       await b.type("ada@example.com");
       await b.click('input[name="password"]');
-      await b.type("password123");
+      await b.type("long-password-123");
       await b.click('form button[type="submit"]');
       await b.until(`fetch("/api/auth/me").then((r) => r.json()).then((d) => d.user?.isGuest === false)`, 15000, "the account");
     }],

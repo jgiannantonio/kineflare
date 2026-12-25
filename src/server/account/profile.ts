@@ -1,13 +1,18 @@
 import "server-only";
 
-import fs from "node:fs";
-import path from "node:path";
 import { createHash } from "node:crypto";
 import { ownedAsset, requireNotTakenDown } from "@/server/assets";
-import { hashPassword, hashToken, userById, verifyPassword, type User } from "@/server/auth";
-import { all, dataDir, get, run, tx } from "@/server/db";
+import { attempt } from "@/server/attempts";
+import { hashToken, tellPasswordChanged, userById, type User } from "@/server/auth";
+import { mailOn } from "@/server/config";
+import { all, get, run, tx } from "@/server/db";
 import { ApiError, badRequest, notFound } from "@/server/errors";
 import { spentToday } from "@/server/jobs";
+import { afterAnswer, mails, sendMail } from "@/server/mail";
+import { hashPassword, passwordProblem, verifyPassword } from "@/server/passwords";
+import { removeFilesLater } from "@/server/removals";
+import { rebuildSearch } from "@/server/notify/search";
+import { sendConfirmation } from "./email";
 
 /** Profile, sign-in details, sessions and account deletion. */
 
@@ -105,41 +110,79 @@ function passwordHash(userId: string): string | null {
   return get<{ password_hash: string | null }>("SELECT password_hash FROM users WHERE id = ?", userId)?.password_hash ?? null;
 }
 
-function requirePassword(user: User, password: unknown) {
+/** Asks for the password again before something that matters. Wrong ones are counted per account. */
+export async function requirePassword(user: User, password: unknown) {
   if (typeof password !== "string" || !password) throw badRequest("Enter your current password.");
-  if (password.length > 200 || !verifyPassword(password, passwordHash(user.id))) {
-    throw new ApiError(403, "wrong_password", "That password is not right.");
-  }
+  const tried = attempt([`password:${user.id}`]);
+  if (!(await verifyPassword(password, passwordHash(user.id)))) throw new ApiError(403, "wrong_password", "That password is not right.");
+  tried.right();
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function changeEmail(user: User, input: { email: unknown; password: unknown }): User {
+/**
+ * Changes the address. On a server that sends mail the new one only waits: it counts once the
+ * link sent to it was used, and the address in use now is told. Whether another account already
+ * has the new address is never said here; its owner gets a mail.
+ */
+export async function changeEmail(user: User, input: { email: unknown; password: unknown }): Promise<User> {
   if (user.isGuest) throw new ApiError(409, "guest_account", "Create an account first, then you can set an email.");
   if (typeof input.email !== "string") throw badRequest("Enter a valid email address.");
   const email = input.email.trim().toLowerCase();
   if (email.length > 254 || !EMAIL.test(email)) throw badRequest("Enter a valid email address.");
-  requirePassword(user, input.password);
+  await requirePassword(user, input.password);
   if (email === user.email) throw new ApiError(409, "already_current", "That is already your email.");
+  if (mailOn()) {
+    run("UPDATE users SET pending_email = ? WHERE id = ?", email, user.id);
+    sendConfirmation(user.id);
+    const now = user.email;
+    if (now) afterAnswer(() => sendMail(mails.emailChanging(now, email)));
+    return userById(user.id)!;
+  }
   return tx(() => {
     if (get("SELECT 1 FROM users WHERE email = ? AND id != ?", email, user.id)) throw new ApiError(409, "email_taken", "Another account already uses that email.");
-    run("UPDATE users SET email = ? WHERE id = ?", email, user.id);
+    run("UPDATE users SET email = ?, pending_email = NULL WHERE id = ?", email, user.id);
     return userById(user.id)!;
   });
 }
 
-/** Changes the password and signs out every other session. Returns how many were signed out. */
-export function changePassword(user: User, input: { currentPassword: unknown; newPassword: unknown }, currentToken: string | undefined): number {
+/** Sends the link for the pending address again. */
+export function resendConfirmation(user: User) {
+  if (!mailOn() || !user.pendingEmail) throw new ApiError(409, "nothing_pending", "There is no address waiting to be confirmed.");
+  attempt([`resend:${user.id}`], { max: 5, windowMs: 3_600_000 });
+  sendConfirmation(user.id);
+}
+
+/** Forgets a change of address that was not confirmed. An account that has no other address keeps it. */
+export function cancelEmailChange(user: User): User {
+  if (user.email) {
+    tx(() => {
+      run("UPDATE users SET pending_email = NULL WHERE id = ?", user.id);
+      run("DELETE FROM account_links WHERE user_id = ? AND kind = 'confirm'", user.id);
+    });
+  }
+  return userById(user.id)!;
+}
+
+/**
+ * Changes the password and signs out every other session. Returns how many were signed out.
+ * The caller then starts a new session for this browser.
+ */
+export async function changePassword(user: User, input: { currentPassword: unknown; newPassword: unknown }, currentToken: string | undefined): Promise<number> {
   if (user.isGuest) throw new ApiError(409, "guest_account", "Create an account first, then you can set a password.");
-  requirePassword(user, input.currentPassword);
-  if (typeof input.newPassword !== "string" || input.newPassword.length < 8) throw badRequest("Use at least 8 characters for the new password.");
-  if (input.newPassword.length > 200) throw badRequest("That password is too long.");
-  if (input.newPassword === input.currentPassword) throw badRequest("Choose a password you are not using now.");
-  const hash = hashPassword(input.newPassword);
-  return tx(() => {
+  await requirePassword(user, input.currentPassword);
+  const next = typeof input.newPassword === "string" ? input.newPassword : "";
+  const problem = passwordProblem(next, user.email ?? user.pendingEmail);
+  if (problem) throw badRequest(problem);
+  if (next === input.currentPassword) throw badRequest("Choose a password you are not using now.");
+  const hash = await hashPassword(next);
+  const signedOut = tx(() => {
     run("UPDATE users SET password_hash = ? WHERE id = ?", hash, user.id);
+    run("DELETE FROM password_resets WHERE user_id = ?", user.id);
     return signOutOthers(user.id, currentToken);
   });
+  if (user.email) tellPasswordChanged(user.email);
+  return signedOut;
 }
 
 /* -------------------------------- sessions -------------------------------- */
@@ -218,28 +261,34 @@ export function signOutOthers(userId: string, currentToken: string | undefined):
   return run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", userId, keep).changes;
 }
 
+/** Ends every session, this one too. */
+export function signOutEverywhere(userId: string): number {
+  return run("DELETE FROM sessions WHERE user_id = ?", userId).changes;
+}
+
 /* --------------------------------- delete --------------------------------- */
 
 /**
  * Removes the member and everything that points at them. Core tables and ours cascade
- * from users; files on disk live under data/assets/<userId>/.
+ * from users; files on disk live under data/assets/<userId>/ and go right after.
  */
-export function deleteAccount(user: User, input: { password: unknown; confirm: unknown }) {
+export async function deleteAccount(user: User, input: { password: unknown; confirm: unknown }) {
   if (input.confirm !== "DELETE") throw badRequest('Type DELETE to confirm.');
-  if (!user.isGuest) requirePassword(user, input.password);
+  if (!user.isGuest) await requirePassword(user, input.password);
   try {
     tx(() => {
       const usd = spentToday(user.id);
       if (usd > 0) run("INSERT INTO spend_kept (at, usd) VALUES (?, ?)", Date.now(), usd);
       run("DELETE FROM sessions WHERE user_id = ?", user.id);
+      run("DELETE FROM community_views WHERE viewer = ?", user.id); // no foreign key: a viewer may also be a hash
+      // The people they invited keep a row, so that nobody is invited twice, but it no longer says by whom.
+      run("UPDATE account_referrals SET inviter_id = '' WHERE inviter_id = ?", user.id);
       run("DELETE FROM users WHERE id = ?", user.id);
+      removeFilesLater([`assets/${user.id}`]);
     });
   } catch (err) {
     console.error("[account] delete failed:", err instanceof Error ? err.message : err);
     throw new ApiError(500, "delete_failed", "We could not delete your account right now. Nothing was removed. Try again later.");
   }
-  // userId comes from the database, never from input; still make sure it stays inside the data dir.
-  const root = path.join(dataDir(), "assets");
-  const dir = path.join(root, user.id);
-  if (path.dirname(dir) === root) fs.rm(dir, { recursive: true, force: true }, () => {});
+  rebuildSearch();
 }

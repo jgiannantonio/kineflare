@@ -406,6 +406,7 @@ export function ContestView({ slug }: { slug: string }) {
             {error && (error as { status?: number }).status === 404 ? (
               <EmptyState
                 text={w.contests.notFound}
+                page
                 action={
                   <ButtonLink href={routes.contests} variant="white" size="pill">
                     {w.contests.title}

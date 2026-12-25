@@ -3,6 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, userFromToken, type User } from "./auth";
+import { isPublicDeployment } from "./config";
 import { ApiError, badRequest } from "./errors";
 import { sameOrigin } from "./origin";
 import { ensureWorker } from "./worker";
@@ -34,7 +35,11 @@ function respond(result: Result): Response {
 
 function fail(err: unknown): Response {
   if (err instanceof ApiError) {
-    return NextResponse.json({ error: { code: err.code, message: err.message } }, { status: err.status });
+    const wait = err.retryAfter;
+    return NextResponse.json(
+      { error: { code: err.code, message: err.message, ...(wait ? { retryAfter: wait } : {}) } },
+      { status: err.status, headers: wait ? { "Retry-After": String(wait) } : undefined },
+    );
   }
   console.error("[api] unexpected error:", err instanceof Error ? err.stack ?? err.message : err);
   return NextResponse.json({ error: { code: "server_error", message: "Something went wrong on our side." } }, { status: 500 });
@@ -127,7 +132,7 @@ export function intParam(req: NextRequest, name: string, fallback: number, min: 
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 }
 
-/* A small in-memory limiter. Enough to blunt password guessing on one node. */
+/* A small in-memory limiter against floods. Wrong passwords and codes are counted in `attempts.ts`. */
 const buckets = ((globalThis as unknown as { __kineflareLimits?: Map<string, { n: number; reset: number }> }).__kineflareLimits ??= new Map());
 
 export function rateLimit(key: string, max: number, windowMs: number) {
@@ -145,10 +150,11 @@ export function rateLimit(key: string, max: number, windowMs: number) {
  * Who is asking, for rate limits. Behind a proxy the address comes from X-Forwarded-For. The
  * last entry is the one our own proxy wrote; earlier ones came from the client and could be
  * anything, so a client cannot dodge a limit by sending a new made-up address each time.
- * Without a proxy there is no header and everyone shares one bucket, so run a public server
- * behind a proxy that sets it (docs/production.md).
+ * A public server runs behind a proxy that sets it (docs/production.md). On any other server
+ * nobody vouches for the header, so it is not read and everyone shares one bucket.
  */
 export function clientKey(req: NextRequest): string {
+  if (!isPublicDeployment()) return "local";
   const hops = (req.headers.get("x-forwarded-for") ?? "").split(",").map((h) => h.trim()).filter(Boolean);
   return hops.at(-1) ?? "local";
 }

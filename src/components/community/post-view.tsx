@@ -474,6 +474,7 @@ export function PostView({ id }: { id: string }) {
           {error && (error as { status?: number }).status === 404 ? (
             <EmptyState
               text={w.post.notFound}
+              page
               action={
                 <ButtonLink href={routes.community} variant="white" size="pill">
                   {w.post.toCommunity}

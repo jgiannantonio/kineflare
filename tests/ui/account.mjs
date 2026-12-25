@@ -84,9 +84,9 @@ try {
       return links;
     }],
     ["the handle check answers while typing", async () => {
-      await fill('input[autocomplete="username"]', "admin");
+      await fill('section#profile input[autocapitalize="none"]', "admin");
       await b.until(`[...document.querySelectorAll("[aria-live]")].some((e) => /taken|reserved|not/i.test(e.textContent))`, 6000, "taken message");
-      await fill('input[autocomplete="username"]', handle);
+      await fill('section#profile input[autocapitalize="none"]', handle);
       await b.until(has("That handle is free."), 6000, "free message");
       await b.shot("06-handle-free");
     }],

@@ -110,7 +110,7 @@ def link_code(text):
 
 
 def person(name, **extra):
-    return {"email": f"{name.lower()}@example.com", "password": "password123", "name": name, **extra}
+    return {"email": f"{name.lower()}@example.com", "password": "long-password-123", "name": name, **extra}
 
 
 def signup(name, **extra):

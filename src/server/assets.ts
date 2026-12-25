@@ -4,9 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import type { MediaType } from "@/registry/types";
-import { all, dataDir, get, newId, parseJson, run, type Param } from "./db";
+import { all, dataDir, get, newId, parseJson, run, tx, type Param } from "./db";
 import { ApiError, badRequest, notFound } from "./errors";
 import { ffprobe, imageSize, mp4Probe, sniff, wavDuration, writePoster } from "./media";
+import { removeFilesLater } from "./removals";
 import { isShown, requirePublishing } from "./visibility";
 
 /**
@@ -161,28 +162,34 @@ export async function saveAsset(input: NewAsset): Promise<AssetRow> {
     }
   }
 
-  run(
-    `INSERT INTO assets (id, user_id, job_id, kind, source, mime, bytes, width, height, duration, path, poster_path, title, prompt, model_id, params, created_at, is_sample)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id,
-    input.userId,
-    input.jobId ?? null,
-    found.kind,
-    input.source,
-    found.mime,
-    input.bytes.length,
-    width,
-    height,
-    duration,
-    rel,
-    poster,
-    (input.title ?? "").slice(0, 200),
-    (input.prompt ?? "").slice(0, 20_000),
-    input.modelId ?? null,
-    JSON.stringify(input.params ?? {}),
-    Date.now(),
-    input.sample ? 1 : 0,
-  );
+  try {
+    run(
+      `INSERT INTO assets (id, user_id, job_id, kind, source, mime, bytes, width, height, duration, path, poster_path, title, prompt, model_id, params, created_at, is_sample)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      input.userId,
+      input.jobId ?? null,
+      found.kind,
+      input.source,
+      found.mime,
+      input.bytes.length,
+      width,
+      height,
+      duration,
+      rel,
+      poster,
+      (input.title ?? "").slice(0, 200),
+      (input.prompt ?? "").slice(0, 20_000),
+      input.modelId ?? null,
+      JSON.stringify(input.params ?? {}),
+      Date.now(),
+      input.sample ? 1 : 0,
+    );
+  } catch (err) {
+    // Its owner deleted their account while the file was being written.
+    removeFilesLater([rel, poster]);
+    throw err;
+  }
   return assetById(id)!;
 }
 
@@ -281,10 +288,10 @@ export function patchAsset(userId: string, id: string, patch: AssetPatch): Asset
 /** Removes the asset and its files. The row stays, marked deleted, so job history still reads right. */
 export function removeAsset(userId: string, id: string) {
   const row = ownedAsset(userId, id);
-  run("UPDATE assets SET deleted_at = ?, is_public = 0, remote_url = NULL WHERE id = ?", Date.now(), id);
-  for (const rel of [row.path, row.poster_path]) {
-    if (rel) fs.rm(resolveInData(rel), { force: true }, () => {});
-  }
+  tx(() => {
+    run("UPDATE assets SET deleted_at = ?, is_public = 0, remote_url = NULL WHERE id = ?", Date.now(), id);
+    removeFilesLater([row.path, row.poster_path]);
+  });
 }
 
 /* ---------------------------------- files --------------------------------- */

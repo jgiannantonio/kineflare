@@ -315,25 +315,34 @@ Auth: public. Body (JSON):
 | Field | Type | Rules |
 |---|---|---|
 | `email` | string, required | Trimmed and lower-cased. Must look like an address. At most 254 characters. |
-| `password` | string, required | 8 to 200 characters. |
+| `password` | string, required | 10 to 200 characters, and not one of the most common ones. |
+| `invite` | string | Needed on a server by invitation (`signup: "invite"` in `GET /api/site`). |
+| `ref` | string, optional | A friend's invite code, from `/join?ref=CODE`. Both get their credits once the address counts. A code that does not work is ignored. |
 | `name` | string, optional | Runs of spaces become one, trimmed, cut to 60 characters. Default: the part of the email before `@`. |
 
 - Called **with a guest session**: that guest account is upgraded in place. The `id` stays the
   same, so its jobs, files and balance are kept. `isGuest` becomes `false`, the `handle`
   changes (made from the name), and 90 credits are added (150 in total with the guest's 60).
-  The cookie stays the same.
+  A new session starts and the guest's old ones end.
 - Called **signed out**: creates a new account with 150 credits and sets the cookie.
 - Called with a member session: creates a new, separate account and switches the cookie to it.
+- **Where the server sends mail** (`mail: true` in `GET /api/site`) the answer has `email: null`
+  and the address in `pendingEmail` until the link sent to it is used. An address that already
+  has an account gives the same answer, and its owner gets a mail. Until then the member can
+  look around, but API keys, webhooks, invite credits and, on a live server, generating answer
+  `403 email_unconfirmed`, and logging in with the password does not work yet.
 
 Response `200`: the session answer for the new member.
 
 | Status | `code` | When (message) |
 |---|---|---|
-| 429 | `rate_limited` | More than 10 signup calls in one hour from one client address. Counted before validation. |
+| 429 | `rate_limited` | More than 10 signup calls in one hour from one client address, where sign-up is open. Counted before validation. |
+| 429 | `too_many_attempts` | 10 wrong invitation codes in 15 minutes from one client address. |
 | 400 | `invalid_request` | "Enter a valid email address." |
-| 400 | `invalid_request` | "Use at least 8 characters for the password." |
+| 400 | `invalid_request` | "Use at least 10 characters for the password." |
 | 400 | `invalid_request` | "That password is too long." (over 200) |
-| 400 | `invalid_request` | "An account with that email already exists." (400, not 409) |
+| 400 | `invalid_request` | "That password is one of the first that people guess. Choose another." |
+| 400 | `invalid_request` | "An account with that email already exists." (400, not 409). Only where no mail is sent. |
 
 ### `POST /api/auth/login`
 
@@ -347,8 +356,29 @@ moved to the member account and can no longer be reached.
 
 | Status | `code` | When (message) |
 |---|---|---|
-| 429 | `rate_limited` | More than 20 login calls in 15 minutes from one client address. |
+| 429 | `too_many_attempts` | 10 wrong passwords in 15 minutes for one account, or from one client address. The answer has a `Retry-After` header and `retryAfter` (seconds) in `error`. A browser that has logged in to the account before has its own count, so a stranger cannot lock its owner out. |
+| 429 | `rate_limited` | More than 60 login calls in a minute from one client address. |
+| 403 | `suspended` | The right password of a suspended account. |
 | 400 | `invalid_request` | "That email and password do not match." Wrong password and unknown email look the same. Note the status is 400, not 401. |
+
+### `POST /api/auth/forgot`
+
+Auth: public. Body: `{ "email": string }`. Response `200`: `{ "ok": true }`, always, whether or
+not the address has an account. Where the server sends mail, the owner gets a link to `/reset`
+that works once, for one hour. Otherwise the operator makes one with `scripts/admin.mjs`.
+
+### `POST /api/auth/reset`
+
+Auth: public. Body: `{ "code": string, "password": string }`. Sets the password and ends every
+session of the account. `400` when the code is used, old or unknown.
+
+### `POST /api/auth/confirm`
+
+Auth: public. Body: `{ "code": string }`, from a mail; it works once, for 24 hours. Proves the
+address. Response `200`: the session answer of this browser. It logs nobody in.
+
+These three answer `429 too_many_attempts` after 10 tries: wrong codes in 15 minutes, or
+`forgot` calls in an hour, from one client address.
 
 ### `POST /api/auth/logout`
 

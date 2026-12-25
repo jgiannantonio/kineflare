@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { attempt } from "./attempts";
 import { signupMode } from "./config";
 import { get, run } from "./db";
 import { ApiError } from "./errors";
@@ -13,13 +14,15 @@ import { ApiError } from "./errors";
 const refuse = (message: string) => new ApiError(403, "invite_required", message);
 
 /** The hash of a code that would work now, or null when this server is open to everyone. */
-export function checkInvite(code: unknown): string | null {
+export function checkInvite(code: unknown, client: string): string | null {
   if (signupMode() === "open") return null;
   if (typeof code !== "string" || !code.trim()) throw refuse("This site is by invitation. Use the link you were sent, or log in.");
+  const tried = attempt([`invite-from:${client}`]);
   const hash = createHash("sha256").update(code.trim().slice(0, 200)).digest("hex");
   if (!get("SELECT 1 FROM invites WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?", hash, Date.now())) {
     throw refuse("That invitation does not work. It may have been used already, or be older than 14 days.");
   }
+  tried.right();
   return hash;
 }
 

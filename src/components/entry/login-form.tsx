@@ -27,7 +27,7 @@ const row = "flex h-12 w-full items-center rounded-xl text-base leading-5 font-s
 const field = cn(row, "gap-[6px] bg-border-subtle px-3 font-medium focus-within:bg-border-default hover:bg-border-default");
 
 /** The two-line heading: "Start making / with ▣ Kineflare". */
-export function LoginHeading({ mode, as: Tag = "h2", id }: { mode: LoginMode | "reset"; as?: "h1" | "h2"; id?: string }) {
+export function LoginHeading({ mode, as: Tag = "h2", id }: { mode: LoginMode | "reset" | "forgot" | "confirm"; as?: "h1" | "h2"; id?: string }) {
   return (
     <Tag id={id} className="flex flex-col items-center text-center font-sans text-[32px] leading-9 font-semibold tracking-[-0.0375em] text-text-primary">
       <span>{c[mode].headline}</span>
@@ -54,7 +54,8 @@ function PasswordField({ value, onChange, label, hint, fresh }: { value: string;
         name="password"
         autoComplete={fresh ? "new-password" : "current-password"}
         required
-        minLength={fresh ? 8 : undefined}
+        minLength={fresh ? 10 : undefined}
+        maxLength={fresh ? 200 : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={hint}
@@ -73,7 +74,7 @@ function PasswordField({ value, onChange, label, hint, fresh }: { value: string;
   );
 }
 
-/** Sets a new password with the link an operator sent: /reset?code=… */
+/** Sets a new password with a link from a mail or the operator: /reset?code=… */
 export function ResetForm({ code }: { code: string | null }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -111,7 +112,10 @@ export function ResetForm({ code }: { code: string | null }) {
       <PasswordField value={password} onChange={setPassword} label={words.password} hint={words.password} fresh />
       {problem ? (
         <p role="alert" className="-mt-1 px-1 text-sm leading-4 font-medium text-danger">
-          {problem}
+          {problem}{" "}
+          <Link href={routes.forgot} className="underline underline-offset-2">
+            {words.again}
+          </Link>
         </p>
       ) : null}
       <button type="submit" disabled={busy} className={cn(row, "justify-center gap-2 bg-text-primary text-text-inverse hover:bg-text-soft disabled:opacity-60")}>
@@ -119,6 +123,134 @@ export function ResetForm({ code }: { code: string | null }) {
         {busy ? words.busy : words.submit}
       </button>
     </form>
+  );
+}
+
+const button = cn(row, "justify-center gap-2 bg-text-primary text-text-inverse hover:bg-text-soft disabled:opacity-60");
+
+/** Asks for a link to set a new password. The answer never says whether the address has an account. */
+export function ForgotForm() {
+  const site = useSite();
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const words = c.forgot;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api("/api/auth/forgot", { method: "POST", body: { email: email.trim() } });
+      setDone(true);
+    } catch (err) {
+      setProblem(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const back = (
+    <Link href={routes.login} className={cn(row, "justify-center bg-border-subtle text-text-primary hover:bg-border-default")}>
+      {words.back}
+    </Link>
+  );
+  if (!site.ready) return <Spinner className="self-center" />;
+  if (!site.mail || done) {
+    return (
+      <div className="flex flex-col gap-4 text-center">
+        <p role="status" className="text-sm leading-5 text-text-secondary">
+          {site.mail ? words.done : site.contact ? words.noMail : words.noContact}
+          {!site.mail && site.contact ? (
+            <>
+              {" "}
+              <a href={`mailto:${site.contact}`} className="text-text-primary underline underline-offset-2">
+                {site.contact}
+              </a>
+            </>
+          ) : null}
+        </p>
+        {back}
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={submit} noValidate className="flex w-full flex-col gap-3">
+      <label className={field}>
+        <AtSign className="size-5 shrink-0 text-text-tab" strokeWidth={1.5} aria-hidden />
+        <span className="sr-only">{c.email}</span>
+        <input
+          type="email"
+          name="email"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder={c.email}
+          className="h-6 min-w-0 flex-1 bg-transparent text-text-primary outline-none placeholder:text-text-tab"
+        />
+      </label>
+      {problem ? (
+        <p role="alert" className="-mt-1 px-1 text-sm leading-4 font-medium text-danger">
+          {problem}
+        </p>
+      ) : null}
+      <button type="submit" disabled={busy} className={button}>
+        {busy ? <Spinner label={words.busy} /> : null}
+        {busy ? words.busy : words.submit}
+      </button>
+      {back}
+    </form>
+  );
+}
+
+/** Behind the link in a mail. A press, not the visit, uses the link: mail programs open links to look at them. */
+export function ConfirmForm({ code }: { code: string | null }) {
+  const { member } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const words = c.confirm;
+
+  async function press() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await setSession(await api<Session>("/api/auth/confirm", { method: "POST", body: { code } }));
+      setDone(true);
+    } catch (err) {
+      setProblem(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done || !code) {
+    return (
+      <div className="flex flex-col gap-4 text-center">
+        <p role="status" className="text-sm leading-5 text-text-secondary">{done ? words.done : words.noCode}</p>
+        <Link href={member ? routes.home : routes.login} className={button}>
+          {member ? words.go : c.login.submit}
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <button type="button" onClick={press} disabled={busy} className={button}>
+        {busy ? <Spinner label={words.busy} /> : null}
+        {busy ? words.busy : words.submit}
+      </button>
+      {problem ? (
+        <p role="alert" className="px-1 text-center text-sm leading-5 font-medium text-danger">
+          {problem}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -146,6 +278,7 @@ export function LoginForm({
   const byInvite = site.signup === "invite" && mode === "join";
   // The link `/join?invite=CODE` fills the code in; typing replaces it.
   const linked = useQueryParam("invite");
+  const ref = useQueryParam("ref"); // a friend's link
   const [typed, setInvite] = useState<string | null>(null);
   const invite = typed ?? linked ?? "";
   const [email, setEmail] = useState("");
@@ -161,7 +294,7 @@ export function LoginForm({
     setBusy(true);
     setProblem(null);
     try {
-      if (mode === "join") await signUp({ email: email.trim(), password, invite: byInvite ? invite.trim() : undefined });
+      if (mode === "join") await signUp({ email: email.trim(), password, invite: byInvite ? invite.trim() : undefined, ref: ref ?? undefined });
       else await logIn({ email: email.trim(), password });
       const to = safeNext(next);
       onDone?.();
@@ -203,7 +336,9 @@ export function LoginForm({
           <input
             type="email"
             name="email"
-            autoComplete="email"
+            autoComplete={mode === "login" ? "username" : "email"}
+            autoCapitalize="none"
+            spellCheck={false}
             required
             autoFocus={autoFocus}
             value={email}
@@ -261,7 +396,11 @@ export function LoginForm({
         </p>
       ) : null}
 
-      {mode === "login" && site.contact ? (
+      {mode === "login" && site.mail ? (
+        <Link href={routes.forgot} className="mt-4 self-center text-sm leading-5 text-text-primary underline underline-offset-2">
+          {c.lostLink}
+        </Link>
+      ) : mode === "login" && site.contact ? (
         <p className="mt-4 text-center text-sm leading-5 text-text-secondary">
           {c.lost}{" "}
           <a href={`mailto:${site.contact}`} className="text-text-primary underline underline-offset-2">

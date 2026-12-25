@@ -10,6 +10,8 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** Seconds until it is worth trying again. Sent as `Retry-After` and in the body. */
+    public retryAfter?: number,
   ) {
     super(message);
   }

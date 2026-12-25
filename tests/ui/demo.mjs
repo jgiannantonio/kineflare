@@ -58,7 +58,7 @@ try {
     }],
     ["the image studio, and its viewer", async () => {
       await b.goto(`${base}/image`);
-      await call("POST", "/api/auth/signup", { email: "ada@example.com", password: "password123", name: "Ada" });
+      await call("POST", "/api/auth/signup", { email: "ada@example.com", password: "long-password-123", name: "Ada" });
       await made({ modelId: "flux-schnell", prompt, surface: "image" });
       await look("the image studio", "/image", "02-image");
       await b.click('button[aria-label*="quiet harbour"]');

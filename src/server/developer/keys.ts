@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
-import type { User } from "../auth";
+import { requireConfirmed, type User } from "../auth";
 import { userById } from "../auth";
 import { all, get, newId, parseJson, run, tx } from "../db";
 import { ApiError, badRequest, notFound } from "../errors";
@@ -77,6 +77,7 @@ export function cleanScopes(raw: unknown): Scope[] {
 
 function requireAccount(user: User) {
   if (user.isGuest) throw new ApiError(403, "account_required", "Create a free account to use API keys.");
+  requireConfirmed(user);
 }
 
 export function listKeys(userId: string): ApiKey[] {
