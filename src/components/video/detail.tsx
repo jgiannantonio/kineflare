@@ -4,6 +4,7 @@ import { Download, Heart, RotateCcw, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { mutate } from "swr";
+import { SampleMark } from "@/components/studio/sample";
 import { routes } from "@/content/site";
 import { videoCopy as t } from "@/content/video";
 import { ApiError, api, errorMessage, type Asset, type Job } from "@/lib/api";
@@ -153,6 +154,7 @@ export function VideoDetail({
           />
         </div>
         <div className="flex w-full shrink-0 flex-col gap-4 p-6 pt-14 lg:w-[320px]">
+          <SampleMark file={asset} />
           <div className="flex flex-col gap-1">
             <p className="text-xs leading-4 font-medium text-[#FFFFFF99]">
               {t.prompt}

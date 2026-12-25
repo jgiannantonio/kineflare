@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { DemoNote } from "@/components/studio/sample";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { formatCredits } from "@/config/economy";
 import { remixCopy, remixModes, type RemixModeId } from "@/content/remix";
@@ -534,6 +535,7 @@ export function RemixForm({
             />
           ) : null}
         </div>
+        <DemoNote className="px-3 pb-2 text-center" />
         <div className="flex h-[60px] shrink-0 justify-center px-2">
           <button
             type="submit"

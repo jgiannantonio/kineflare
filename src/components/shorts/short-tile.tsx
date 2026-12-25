@@ -2,6 +2,7 @@
 
 import { RotateCcw, TriangleAlert, X } from "lucide-react";
 import { useRef } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { shortsCopy } from "@/content/shorts";
 import type { Asset, Job } from "@/lib/api";
 import { useNow } from "@/lib/browser";
@@ -55,6 +56,7 @@ export function DoneTile({ job, asset, onOpen }: { job: Job; asset: Asset; onOpe
         <span className="truncate text-xs leading-4 text-text-tab">{job.modelName}</span>
       </span>
       {asset.favorite ? <span aria-hidden className="absolute top-3 right-3 size-2 rounded-full bg-brand" /> : null}
+      <SampleMark file={asset} over className="top-3 left-3 max-w-[calc(100%-36px)]" />
       <span className={TILE_GLOW} />
     </button>
   );

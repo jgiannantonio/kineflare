@@ -44,6 +44,7 @@ export interface AssetRow {
   deleted_at: number | null;
   /** Set by the operator: this file is never shown to anyone but its owner again. */
   taken_down_at: number | null;
+  is_sample: number;
 }
 
 /** What the browser gets. No disk paths, no provider URLs. */
@@ -65,6 +66,8 @@ export interface Asset {
   favorite: boolean;
   folderId: string | null;
   isPublic: boolean;
+  /** A ready-made sample from demo (mock) mode, not made from the prompt. */
+  isSample: boolean;
   jobId: string | null;
   createdAt: number;
   /** Pass as `before` to page further back. */
@@ -91,6 +94,7 @@ export function toAsset(r: AssetRow): Asset {
     favorite: r.favorite === 1,
     folderId: r.folder_id,
     isPublic: r.is_public === 1,
+    isSample: r.is_sample === 1,
     jobId: r.job_id,
     createdAt: r.created_at,
     cursor: r.seq,
@@ -116,6 +120,7 @@ export interface NewAsset {
   prompt?: string;
   modelId?: string | null;
   params?: Record<string, unknown>;
+  sample?: boolean;
 }
 
 export async function saveAsset(input: NewAsset): Promise<AssetRow> {
@@ -157,8 +162,8 @@ export async function saveAsset(input: NewAsset): Promise<AssetRow> {
   }
 
   run(
-    `INSERT INTO assets (id, user_id, job_id, kind, source, mime, bytes, width, height, duration, path, poster_path, title, prompt, model_id, params, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO assets (id, user_id, job_id, kind, source, mime, bytes, width, height, duration, path, poster_path, title, prompt, model_id, params, created_at, is_sample)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     input.userId,
     input.jobId ?? null,
@@ -176,6 +181,7 @@ export async function saveAsset(input: NewAsset): Promise<AssetRow> {
     input.modelId ?? null,
     JSON.stringify(input.params ?? {}),
     Date.now(),
+    input.sample ? 1 : 0,
   );
   return assetById(id)!;
 }

@@ -2,6 +2,7 @@
 
 import { CircleAlert, Power, Star, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { LogoMark } from "@/components/brand/logo";
 import { ads } from "@/content/ads";
 import { useNow } from "@/lib/browser";
@@ -82,20 +83,24 @@ function Screen({ shown, muted }: { shown: Shown | null; muted: boolean }) {
   }
   const asset = item.assets[0];
   const alt = item.copy?.headline || shown.formatName;
+  const mark = <SampleMark file={asset} over className="top-2 left-2" />;
   if (asset.kind === "video") {
     return (
-      <video
-        key={asset.id}
-        src={asset.url}
-        poster={asset.posterUrl ?? undefined}
-        autoPlay
-        loop
-        playsInline
-        muted={muted}
-        aria-label={alt}
-        className="absolute inset-0 size-full bg-black object-contain"
-        data-testid="ads-video"
-      />
+      <>
+        <video
+          key={asset.id}
+          src={asset.url}
+          poster={asset.posterUrl ?? undefined}
+          autoPlay
+          loop
+          playsInline
+          muted={muted}
+          aria-label={alt}
+          className="absolute inset-0 size-full bg-black object-contain"
+          data-testid="ads-video"
+        />
+        {mark}
+      </>
     );
   }
   if (asset.kind === "audio") {
@@ -106,12 +111,16 @@ function Screen({ shown, muted }: { shown: Shown | null; muted: boolean }) {
           <p className="line-clamp-2 text-center text-sm leading-5 font-medium text-text-primary">{alt}</p>
           <audio key={asset.id} src={asset.url} controls muted={muted} className="w-full max-w-[320px]" data-testid="ads-audio" />
         </div>
+        {mark}
       </>
     );
   }
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img key={asset.id} src={asset.url} alt={alt} className="absolute inset-0 size-full bg-black object-contain" data-testid="ads-image" />
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img key={asset.id} src={asset.url} alt={alt} className="absolute inset-0 size-full bg-black object-contain" data-testid="ads-image" />
+      {mark}
+    </>
   );
 }
 

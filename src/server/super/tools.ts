@@ -165,11 +165,11 @@ const generateMedia: ToolDef = {
     updateRow(ctx.chatId, card.seq, {
       status,
       assetIds: assets.map((a) => a.id),
-      files: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, posterUrl: a.posterUrl, width: a.width, height: a.height })),
+      files: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, posterUrl: a.posterUrl, width: a.width, height: a.height, isSample: a.isSample })),
       errors: done.filter((j) => j.error).map((j) => j.error!.message),
     });
     return ok(
-      json({ status, files: assets.map((a) => ({ fileId: a.id, kind: a.kind })), errors: done.filter((j) => j.error).map((j) => j.error!.message) }),
+      json({ status, files: assets.map((a) => ({ fileId: a.id, kind: a.kind, readyMadeSample: a.isSample })), errors: done.filter((j) => j.error).map((j) => j.error!.message) }),
       status === "succeeded" ? `Made ${assets.length} ${assets.length === 1 ? "file" : "files"}` : `Generation ${status}`,
     );
   },

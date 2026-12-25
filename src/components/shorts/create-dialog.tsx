@@ -3,6 +3,7 @@
 import { Clock, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { DemoNote } from "@/components/studio/sample";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { AspectGlyph, AttachedStrip, ControlField, CountChip, ModelPicker, PromptField, ReferenceChip } from "@/components/studio";
 import { formatCredits } from "@/config/economy";
@@ -155,6 +156,7 @@ export function CreateDialog({
               </p>
             ) : null}
 
+            <DemoNote />
             <div className="flex items-center justify-between gap-4">
               <span className="flex min-w-0 items-center gap-1 text-sm leading-5 text-text-secondary">
                 <Sparkles className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />

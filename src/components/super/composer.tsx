@@ -2,6 +2,7 @@
 
 import { ArrowUp, Check, ChevronDown, Cpu, FileAudio, Film, Hand, Plus, Square, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DemoNote } from "@/components/studio/sample";
 import { copy } from "@/content/super";
 import { api, errorMessage, type Asset } from "@/lib/api";
 import { ensureSession } from "@/lib/session";
@@ -359,6 +360,7 @@ export function SuperComposer({
           </button>
         </p>
       ) : null}
+      <DemoNote className="mt-2 px-3 text-center" />
       {below}
     </div>
   );

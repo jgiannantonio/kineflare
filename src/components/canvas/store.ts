@@ -19,6 +19,7 @@ export interface BoardItem {
   assetId?: string;
   src?: string;
   prompt?: string;
+  isSample?: boolean;
   /** Notes. */
   text?: string;
   /** Pending: the job that will fill it. */

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LogoMark } from "@/components/brand/logo";
+import { DemoNote } from "@/components/studio/sample";
 import { clients, connect, hero, type ClientId } from "@/content/mcp";
 import { Dialog, DialogContent, cn } from "@/ui";
 import { ConnectBody, ConnectSection, clientIcons } from "./connect";
@@ -77,6 +78,7 @@ export function McpPage() {
               <span>{hero.line2c}</span>
             </span>
           </h1>
+          <DemoNote className="-my-4 text-center" />
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"

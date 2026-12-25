@@ -1,4 +1,5 @@
 """Helpers for tests that start their own server: requests, start, stop. Not a test itself."""
+import atexit
 import json
 import os
 import re
@@ -53,8 +54,10 @@ def code(answer):
 
 def boot(**extra):
     with open(LOG, "wb") as log:
-        return subprocess.Popen(["node", "node_modules/next/dist/bin/next", "start", "-p", PORT], cwd=APP, env={**os.environ, "KINEFLARE_DATA_DIR": DATA, **extra},
+        proc = subprocess.Popen(["node", "node_modules/next/dist/bin/next", "start", "-p", PORT], cwd=APP, env={**os.environ, "KINEFLARE_DATA_DIR": DATA, **extra},
                                 stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    atexit.register(stop, proc)  # a test that breaks half way must not leave its server on the port
+    return proc
 
 
 def log_text():

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { mutate } from "swr";
+import { SampleMark } from "@/components/studio/sample";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { REMIX_SURFACE, remixCopy, remixModes } from "@/content/remix";
 import { routes } from "@/content/site";
@@ -73,6 +74,7 @@ function Done({
           />
         )}
       </button>
+      <SampleMark file={asset} over className="top-2 left-2 max-w-[calc(100%-16px)]" />
       <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-[linear-gradient(180deg,#00000000_45%,#131416CC_100%)] p-3 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <div className="flex items-end gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
@@ -282,6 +284,7 @@ function Viewer({
               />
             )}
           </div>
+          <SampleMark file={asset} />
           <div className="flex flex-col gap-1">
             {job.prompt ? (
               <p className="text-sm leading-5 text-text-primary">

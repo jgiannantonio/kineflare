@@ -10,10 +10,12 @@ export interface Site {
   signup: "open" | "invite";
   /** Where to write to whoever runs this server, when they have said. */
   contact: string | null;
+  /** True when nothing real is generated: every result is a ready-made sample. */
+  demo: boolean;
 }
 
 /** Until the answer arrives, nothing that the server might refuse is offered. */
-const UNKNOWN: Site = { publishing: false, signup: "open", contact: null };
+const UNKNOWN: Site = { publishing: false, signup: "open", contact: null, demo: false };
 
 /** How this server is run. It only changes when the server restarts, so one read is enough. */
 export function useSite(): Site & { ready: boolean } {

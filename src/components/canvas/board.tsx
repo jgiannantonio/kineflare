@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { Composer, ComposerDock } from "@/components/studio";
 import { canvasCopy } from "@/content/canvas";
@@ -113,7 +114,7 @@ function Workspace({ board: initial, save, studio }: { board: Board; save: (b: B
       const w = PICTURE_W;
       const h = Math.round(w * ratio);
       const c = at ?? centre();
-      const item: BoardItem = { id: newId("itm"), kind: "image", x: Math.round(c.x - w / 2), y: Math.round(c.y - h / 2), w, h, assetId: a.id, src: a.posterUrl ?? a.url, prompt: a.prompt || a.title };
+      const item: BoardItem = { id: newId("itm"), kind: "image", x: Math.round(c.x - w / 2), y: Math.round(c.y - h / 2), w, h, assetId: a.id, src: a.posterUrl ?? a.url, prompt: a.prompt || a.title, isSample: a.isSample };
       setItems((list) => [...list, item]);
       setSelected(item.id);
     },
@@ -325,7 +326,7 @@ function Workspace({ board: initial, save, studio }: { board: Board; save: (b: B
         continue;
       }
       const ratio = a.width && a.height ? a.height / a.width : 1;
-      outcome.set(it.id, { id: it.id, kind: "image", x: it.x, y: it.y, w: it.w, h: Math.round(it.w * ratio), assetId: a.id, src: a.posterUrl ?? a.url, prompt: job.prompt });
+      outcome.set(it.id, { id: it.id, kind: "image", x: it.x, y: it.y, w: it.w, h: Math.round(it.w * ratio), assetId: a.id, src: a.posterUrl ?? a.url, prompt: job.prompt, isSample: a.isSample });
     }
     if (!outcome.size) return;
     queueMicrotask(() =>
@@ -469,8 +470,11 @@ function Workspace({ board: initial, save, studio }: { board: Board; save: (b: B
                 style={{ left: it.x, top: it.y, width: it.w, height: it.h, outlineWidth: (isSel ? 2 : 1) / view.zoom }}
               >
                 {it.kind === "image" ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={it.src} alt="" draggable={false} className="pointer-events-none size-full rounded-lg bg-surface-secondary object-cover" />
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={it.src} alt="" draggable={false} className="pointer-events-none size-full rounded-lg bg-surface-secondary object-cover" />
+                    <SampleMark file={it} over className="top-2 left-2 max-w-[calc(100%-16px)]" />
+                  </>
                 ) : it.kind === "pending" ? (
                   <div className={cn("flex size-full flex-col items-center justify-center gap-2 rounded-lg bg-surface-secondary p-3 text-center", !it.failed && "shimmer")} aria-busy={!it.failed}>
                     {it.failed ? (

@@ -20,6 +20,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { copy } from "@/content/super";
 import { api, errorMessage } from "@/lib/api";
 import { Button, cn, Spinner } from "@/ui";
@@ -32,11 +33,13 @@ const files = (v: unknown) => (Array.isArray(v) ? (v as FileRef[]) : []);
 
 /** A member's or a generated file, drawn with its own address. */
 function Media({ file, alt, large }: { file: FileRef; alt: string; large?: boolean }) {
-  const box = cn("overflow-clip rounded-xl border border-border-subtle bg-surface-secondary", large ? "w-full" : "size-20");
+  const mark = <SampleMark file={file} short={!large} over={file.kind !== "audio"} className={file.kind === "audio" ? "ml-2 shrink-0" : "top-1 left-1"} />;
+  const box = cn("relative overflow-clip rounded-xl border border-border-subtle bg-surface-secondary", large ? "w-full" : "size-20");
   if (file.kind === "video") {
     return (
       <div className={box}>
         <video src={file.url} poster={file.posterUrl ?? undefined} controls={large} muted playsInline preload="metadata" className="size-full object-cover" aria-label={alt} />
+        {mark}
       </div>
     );
   }
@@ -44,6 +47,7 @@ function Media({ file, alt, large }: { file: FileRef; alt: string; large?: boole
     return (
       <div className={cn("flex items-center rounded-xl border border-border-subtle bg-surface-secondary p-2", large ? "w-full" : "w-60")}>
         <audio src={file.url} controls preload="metadata" className="h-9 w-full" aria-label={alt} />
+        {mark}
       </div>
     );
   }
@@ -51,6 +55,7 @@ function Media({ file, alt, large }: { file: FileRef; alt: string; large?: boole
     <div className={box}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={file.posterUrl ?? file.url} alt={alt} loading="lazy" className={cn("size-full object-cover", large && "h-auto")} />
+      {mark}
     </div>
   );
 }

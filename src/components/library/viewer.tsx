@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight, Copy, Download, FolderInput, Heart, Send, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { library } from "@/content/library";
 import { routes } from "@/content/site";
 import { api, ApiError, errorMessage } from "@/lib/api";
@@ -115,6 +116,7 @@ function ViewerBody({ asset, folders, onClose, onPrev, onNext }: { asset: Asset;
             </div>
           )}
         </div>
+        <SampleMark file={asset} over className="top-3 left-3" />
         {onPrev ? (
           <IconButton size={38} tone="soft" aria-label={words.prev} onClick={onPrev} className="absolute top-1/2 left-3 -translate-y-1/2">
             <ChevronLeft className="size-5" strokeWidth={1.5} aria-hidden />

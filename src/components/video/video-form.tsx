@@ -20,6 +20,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
+import { DemoNote } from "@/components/studio/sample";
 import { VendorGlyph } from "@/components/brand/logo";
 import { AssetThumb, ControlField } from "@/components/studio";
 import { formatCredits } from "@/config/economy";
@@ -832,6 +833,7 @@ export function VideoForm({
           </div>
           <div className="flex w-full shrink-0 flex-col items-center gap-2 rounded-b-2xl px-2 pt-0 pb-3">
             <Problem studio={studio} />
+            <DemoNote className="px-1 text-center" />
             <GenerateBar
               studio={studio}
               signedOut={signedOut}

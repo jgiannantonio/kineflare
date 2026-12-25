@@ -80,6 +80,8 @@ export interface Job {
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+  /** Made, or about to be made, by demo (mock) mode: its files are ready-made samples. */
+  isSample: boolean;
   assets: Asset[];
   /** Pass as `before` to read the next page. */
   cursor: number;
@@ -107,6 +109,7 @@ export function toJob(row: JobRow, assets: AssetRow[] = []): Job {
     createdAt: row.created_at,
     startedAt: row.started_at,
     finishedAt: row.finished_at,
+    isSample: row.treg_call_id ? row.treg_call_id === "mock" : tregMode() === "mock",
     assets: assets.map(toAsset),
     cursor: row.seq,
   };

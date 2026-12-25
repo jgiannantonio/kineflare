@@ -6,6 +6,7 @@ import { sameOrigin } from "../origin";
 import { errorResponse, logRequest, missingScope, openKey, rateHeaders, rateLimited, type RateState } from "./api";
 import type { KeyAuth, Scope } from "./keys";
 import { balanceOut, createGeneration, findModel, getGeneration, listFiles, listGenerations, listModels, modelDetail, quoteDraft } from "./service";
+import { tregMode } from "../treg";
 
 /**
  * The Model Context Protocol over Streamable HTTP, JSON-RPC 2.0, written by hand.
@@ -152,7 +153,7 @@ export const toolList = () =>
   TOOLS.map((t) => ({
     name: t.name,
     title: t.title,
-    description: t.description,
+    description: (t.name === "generate" || t.name === "quote") && tregMode() === "mock" ? `${t.description} This is a demo server: the result is a ready-made sample, not made from the prompt.` : t.description,
     inputSchema: t.inputSchema,
     annotations: { readOnlyHint: t.readOnly, destructiveHint: false, openWorldHint: false },
   }));

@@ -2,6 +2,7 @@
 
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Heart, ImagePlus, Send, SlidersHorizontal, Trash2, Wand2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { VendorGlyph } from "@/components/brand/logo";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { formatCredits } from "@/config/economy";
@@ -289,6 +290,7 @@ function ShotView({
             </IconButton>
           </>
         ) : null}
+        <SampleMark file={asset} over className="top-3 left-3" />
         <span className="absolute bottom-3 left-3 rounded-full bg-[#00000080] px-2 py-1 font-mono text-2xs leading-[14px] text-text-tab">{position}</span>
       </div>
 

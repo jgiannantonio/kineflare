@@ -316,6 +316,7 @@ async function finish(job: JobRow, files: Buffer[], callId: string | null = null
           prompt: job.prompt,
           modelId: job.model_id,
           params: parseJson<Record<string, unknown>>(job.params, {}),
+          sample: job.treg_call_id === "mock",
         }),
       );
     }

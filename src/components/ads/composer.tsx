@@ -2,6 +2,7 @@
 
 import { ArrowUp, Boxes, Layers, Package, Palette, Plus, Shapes, UserRound, WandSparkles } from "lucide-react";
 import { useState, type ComponentProps, type RefObject } from "react";
+import { DemoNote } from "@/components/studio/sample";
 import { formatCredits } from "@/config/economy";
 import { ads } from "@/content/ads";
 import { MenuItem, MenuLabel, Popover, PopoverContent, PopoverTrigger, Spinner, cn } from "@/ui";
@@ -197,79 +198,82 @@ function AddMenu({ s }: { s: ComposerState }) {
  */
 export function AdsComposer({ s, textRef }: { s: ComposerState; textRef: RefObject<HTMLTextAreaElement | null> }) {
   return (
-    <div className="flex w-full max-w-[672px] rounded-3xl bg-border-default p-1 [box-shadow:#00000029_0px_4px_4px,#00000014_0px_4px_12px]">
-      <form
-        className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl bg-[#0000004C] p-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          s.onGenerate();
-        }}
-      >
-        <label className="sr-only" htmlFor="ads-script">
-          Script
-        </label>
-        <textarea
-          id="ads-script"
-          ref={textRef}
-          value={s.script}
-          maxLength={1200}
-          onChange={(e) => s.setScript(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              s.onGenerate();
-            }
+    <div className="flex w-full max-w-[672px] flex-col gap-2">
+      <div className="flex w-full max-w-[672px] rounded-3xl bg-border-default p-1 [box-shadow:#00000029_0px_4px_4px,#00000014_0px_4px_12px]">
+        <form
+          className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl bg-[#0000004C] p-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            s.onGenerate();
           }}
-          placeholder={ads.placeholder}
-          className="scroll-quiet h-14 w-full resize-none bg-transparent p-1 text-sm leading-4 font-medium text-text-primary placeholder:text-text-secondary focus:outline-none"
-        />
-        <div className="flex min-h-8 flex-wrap items-center gap-1">
-          <div className="scroll-none flex min-w-0 flex-1 basis-full items-center gap-1 overflow-x-auto pl-1 sm:basis-0">
-            <AddMenu s={s} />
-            <StylePicker s={s} />
-            <ProductPicker s={s} />
-            <ChipButton
-              icon={
-                s.presenter ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.presenter.url} alt="" className="size-3 shrink-0 rounded-full object-cover" />
-                ) : (
-                  <UserRound className={icon12} strokeWidth={1.5} aria-hidden />
-                )
+        >
+          <label className="sr-only" htmlFor="ads-script">
+            Script
+          </label>
+          <textarea
+            id="ads-script"
+            ref={textRef}
+            value={s.script}
+            maxLength={1200}
+            onChange={(e) => s.setScript(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                s.onGenerate();
               }
-              aria-label={`${ads.chips.avatar}: ${s.presenter ? "chosen" : ads.pickers.none}`}
-              onClick={s.onAvatars}
-            >
-              {ads.chips.avatar}
-            </ChipButton>
+            }}
+            placeholder={ads.placeholder}
+            className="scroll-quiet h-14 w-full resize-none bg-transparent p-1 text-sm leading-4 font-medium text-text-primary placeholder:text-text-secondary focus:outline-none"
+          />
+          <div className="flex min-h-8 flex-wrap items-center gap-1">
+            <div className="scroll-none flex min-w-0 flex-1 basis-full items-center gap-1 overflow-x-auto pl-1 sm:basis-0">
+              <AddMenu s={s} />
+              <StylePicker s={s} />
+              <ProductPicker s={s} />
+              <ChipButton
+                icon={
+                  s.presenter ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.presenter.url} alt="" className="size-3 shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <UserRound className={icon12} strokeWidth={1.5} aria-hidden />
+                  )
+                }
+                aria-label={`${ads.chips.avatar}: ${s.presenter ? "chosen" : ads.pickers.none}`}
+                onClick={s.onAvatars}
+              >
+                {ads.chips.avatar}
+              </ChipButton>
+            </div>
+            <div className="ml-auto flex items-center gap-1">
+              <VariationsPicker s={s} />
+              <span className="flex h-6 items-center px-[6px] text-xs leading-4 font-medium text-text-secondary" aria-live="polite" data-testid="ads-price">
+                {s.price ? `${s.price.approx ? "≈" : ""}${formatCredits(s.price.total)} credits` : "—"}
+              </span>
+              <button
+                type="button"
+                onClick={s.onDraftScript}
+                disabled={s.drafting}
+                aria-label={ads.chips.draftScript}
+                title={ads.chips.draftScript}
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-border-subtle text-text-primary backdrop-blur-[40px] transition-colors duration-150 hover:bg-border-default disabled:opacity-40"
+              >
+                {s.drafting ? <Spinner label={ads.chips.draftScript} /> : <WandSparkles className="size-4" strokeWidth={1.5} aria-hidden />}
+              </button>
+              <button
+                type="submit"
+                aria-label={ads.chips.generate}
+                title={ads.chips.generate}
+                disabled={s.busy}
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-ink transition-colors duration-150 hover:bg-brand-glow active:bg-brand-pressed disabled:opacity-60"
+              >
+                {s.busy ? <Spinner label={ads.chips.generate} /> : <ArrowUp className="size-4" strokeWidth={1.5} aria-hidden />}
+              </button>
+            </div>
           </div>
-          <div className="ml-auto flex items-center gap-1">
-            <VariationsPicker s={s} />
-            <span className="flex h-6 items-center px-[6px] text-xs leading-4 font-medium text-text-secondary" aria-live="polite" data-testid="ads-price">
-              {s.price ? `${s.price.approx ? "≈" : ""}${formatCredits(s.price.total)} credits` : "—"}
-            </span>
-            <button
-              type="button"
-              onClick={s.onDraftScript}
-              disabled={s.drafting}
-              aria-label={ads.chips.draftScript}
-              title={ads.chips.draftScript}
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-border-subtle text-text-primary backdrop-blur-[40px] transition-colors duration-150 hover:bg-border-default disabled:opacity-40"
-            >
-              {s.drafting ? <Spinner label={ads.chips.draftScript} /> : <WandSparkles className="size-4" strokeWidth={1.5} aria-hidden />}
-            </button>
-            <button
-              type="submit"
-              aria-label={ads.chips.generate}
-              title={ads.chips.generate}
-              disabled={s.busy}
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-ink transition-colors duration-150 hover:bg-brand-glow active:bg-brand-pressed disabled:opacity-60"
-            >
-              {s.busy ? <Spinner label={ads.chips.generate} /> : <ArrowUp className="size-4" strokeWidth={1.5} aria-hidden />}
-            </button>
-          </div>
-        </div>
-      </form>
+        </form>
+      </div>
+      <DemoNote className="px-3 text-center" />
     </div>
   );
 }

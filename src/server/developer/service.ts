@@ -9,6 +9,7 @@ import { balance } from "../credits";
 import { get, parseJson, run } from "../db";
 import { ApiError, badRequest, notFound } from "../errors";
 import { getJob, listJobs, removeJob, submitJobs, type Job } from "../jobs";
+import { tregMode } from "../treg";
 
 /**
  * What the public API and the MCP tools do. Both call these, so the two stay the same.
@@ -100,6 +101,8 @@ export function quoteDraft(user: User, body: Record<string, unknown>) {
     promptMissing: Boolean(model.prompt?.required && !prompt),
     balance: have,
     affordable: have >= q.millicredits,
+    /** True on a demo server: the result will be a ready-made sample. */
+    sample: tregMode() === "mock",
   };
 }
 
@@ -117,6 +120,7 @@ export function fileOut(r: AssetRow) {
     duration: r.duration,
     title: r.title,
     generationId: r.job_id,
+    sample: r.is_sample === 1,
     url: `/api/v1/files/${r.id}/content`,
     createdAt: r.created_at,
     cursor: r.seq,
@@ -159,6 +163,7 @@ export function generationOut(j: Job) {
     cost: j.cost,
     error: j.error,
     batchId: j.batchId,
+    sample: j.isSample,
     eta: j.eta,
     createdAt: j.createdAt,
     startedAt: j.startedAt,
@@ -174,6 +179,7 @@ export function generationOut(j: Job) {
       duration: a.duration,
       title: a.title,
       generationId: j.id,
+      sample: a.isSample,
       url: `/api/v1/files/${a.id}/content`,
       createdAt: a.createdAt,
       cursor: a.cursor,

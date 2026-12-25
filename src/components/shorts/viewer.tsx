@@ -2,6 +2,7 @@
 
 import { Download, Heart, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { formatCredits } from "@/config/economy";
 import { shortsCopy } from "@/content/shorts";
 import type { Asset, Job } from "@/lib/api";
@@ -58,6 +59,7 @@ export function Viewer({
               )}
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-4 sm:pt-8">
+              <SampleMark file={asset} />
               <dl className="flex flex-col gap-3 text-sm leading-5">
                 <div className="flex flex-col gap-1">
                   <dt className="text-xs leading-4 text-text-tab">{copy.prompt}</dt>

@@ -8,6 +8,7 @@ import { ButtonLink, cn } from "@/ui";
 import { ControlChip, MoreChip } from "./control-chip";
 import { CountChip } from "./count-chip";
 import { GenerateButton } from "./generate-button";
+import { DemoNote } from "./sample";
 import { ModelPicker } from "./model-picker";
 import { PromptField } from "./prompt-field";
 import { AttachedStrip, ReferenceChip } from "./reference-chip";
@@ -117,6 +118,7 @@ export function Composer({ studio, placeholder, extra }: { studio: Studio; place
           </div>
           <GenerateButton studio={studio} />
         </div>
+        <DemoNote className="px-3 pt-1 pb-[2px] text-center" />
       </div>
     </div>
   );

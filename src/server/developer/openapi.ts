@@ -19,6 +19,7 @@ const FILE: Schema = {
     duration: nullable("number", "Seconds"),
     title: t("string"),
     generationId: nullable("string"),
+    sample: t("boolean", "A ready-made sample from a demo server, not made from the prompt."),
     url: t("string", "Path of the bytes: /api/v1/files/{id}/content. Send the same key."),
     createdAt: t("integer", "Unix milliseconds"),
     cursor: t("integer", "Pass as `before` to get the next page."),
@@ -80,6 +81,7 @@ const SCHEMAS: Record<string, Schema> = {
       promptMissing: t("boolean"),
       balance: t("integer", "Millicredits."),
       affordable: t("boolean"),
+      sample: t("boolean", "True on a demo server: the result will be a ready-made sample, not made from the prompt."),
     },
   },
   Generation: {
@@ -99,6 +101,7 @@ const SCHEMAS: Record<string, Schema> = {
       cost: t("integer", "Millicredits held, then charged on success or returned on failure."),
       error: { type: ["object", "null"], properties: { code: t("string"), message: t("string") } },
       batchId: nullable("string"),
+      sample: t("boolean", "True when a demo server made it: the files are ready-made samples, not made from the prompt."),
       eta: t("integer"),
       createdAt: t("integer"),
       startedAt: nullable("integer"),
