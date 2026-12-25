@@ -7,6 +7,7 @@ import { ownedAsset } from "@/server/assets";
 import { hashPassword, hashToken, userById, verifyPassword, type User } from "@/server/auth";
 import { all, dataDir, get, run, tx } from "@/server/db";
 import { ApiError, badRequest, notFound } from "@/server/errors";
+import { spentToday } from "@/server/jobs";
 
 /** Profile, sign-in details, sessions and account deletion. */
 
@@ -227,6 +228,8 @@ export function deleteAccount(user: User, input: { password: unknown; confirm: u
   if (!user.isGuest) requirePassword(user, input.password);
   try {
     tx(() => {
+      const usd = spentToday(user.id);
+      if (usd > 0) run("INSERT INTO spend_kept (at, usd) VALUES (?, ?)", Date.now(), usd);
       run("DELETE FROM sessions WHERE user_id = ?", user.id);
       run("DELETE FROM users WHERE id = ?", user.id);
     });

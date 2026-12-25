@@ -118,7 +118,7 @@ const ERRORS: Record<string, string> = {
   "404": "Not found, or not yours (not_found).",
   "409": "Conflict: model unavailable, not cancelable, or a limit.",
   "422": "Idempotency-Key reused with a different body (idempotency_mismatch).",
-  "429": "Rate limited (rate_limited) or too many running (too_many_jobs). See Retry-After.",
+  "429": "Rate limited (rate_limited) or too many running (too_many_jobs), see Retry-After; or the account's limit for 24 hours is reached (daily_limit).",
 };
 
 function operation(id: string, r: RouteSpec): Schema {

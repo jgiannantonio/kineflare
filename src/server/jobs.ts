@@ -4,7 +4,7 @@ import { MAX_BATCH, formatCredits, planOf } from "@/config/economy";
 import { assetRef, catalogEndpoint, getModel, quoteJob, resolveValues, visibleSlots, type Filled, type Kind, type MediaRef, type MediaType, type ModelDef, type Values } from "@/registry";
 import { assetsOfJobs, ownedAsset, removeAsset, toAsset, type Asset, type AssetRow } from "./assets";
 import type { User } from "./auth";
-import { dailyBudgetUsd } from "./config";
+import { accountDailyUsd, dailyBudgetUsd } from "./config";
 import { balance, hold, release } from "./credits";
 import { all, get, newId, parseJson, run, tx, type Param } from "./db";
 import { ApiError, badRequest, notFound } from "./errors";
@@ -142,15 +142,22 @@ function activeCount(userId: string): number {
   return get<{ n: number }>("SELECT COUNT(*) AS n FROM jobs WHERE user_id = ? AND status IN ('queued', 'running')", userId)!.n;
 }
 
-/** Provider spend we have committed to in the last 24 hours, in dollars. Mock jobs cost nothing. */
-function spentToday(): number {
-  return get<{ usd: number }>(
+/**
+ * Provider spend we have committed to in the last 24 hours, in dollars: one account's, or the
+ * whole server's (with what accounts deleted since then had spent). Mock jobs cost nothing.
+ */
+export function spentToday(userId: string | null = null): number {
+  const since = Date.now() - 86_400_000;
+  const gone = userId === null ? get<{ usd: number }>("SELECT COALESCE(SUM(usd), 0) AS usd FROM spend_kept WHERE at > ?", since)!.usd : 0;
+  return gone + get<{ usd: number }>(
     // A job that failed after the provider ran still cost what the provider charged.
     `SELECT COALESCE(SUM(CASE WHEN status IN ('failed', 'canceled') THEN COALESCE(provider_cost_micro, 0) / 1e6
                               ELSE MAX(est_usd, COALESCE(provider_cost_micro, 0) / 1e6) END), 0) AS usd
        FROM jobs
-      WHERE created_at > ? AND (treg_call_id IS NULL OR treg_call_id != 'mock')`,
-    Date.now() - 86_400_000,
+      WHERE created_at > ? AND (treg_call_id IS NULL OR treg_call_id != 'mock') AND (? IS NULL OR user_id = ?)`,
+    since,
+    userId,
+    userId,
   )!.usd;
 }
 
@@ -220,12 +227,6 @@ export function submitJobs(user: User, input: SubmitInput): Job[] {
     throw new ApiError(429, "too_many_jobs", `You can run ${plan.concurrency} at once on the ${plan.name} plan. Wait for one to finish.`);
   }
 
-  if (tregMode() === "live") {
-    if (spentToday() + quote.usdPerJob * quote.jobs > dailyBudgetUsd()) {
-      throw new ApiError(503, "model_unavailable", "Generation is paused for today. Try again tomorrow.");
-    }
-  }
-
   const surface = typeof input.surface === "string" && /^[a-z0-9-]{1,40}$/.test(input.surface) ? input.surface : (model.surfaces[0] ?? model.kind);
   const metaText = isRecord(input.meta) ? JSON.stringify(input.meta) : "{}";
   const inputIds = JSON.stringify(Object.fromEntries(Object.entries(files).map(([slot, list]) => [slot, list.map((a) => a.id)])));
@@ -235,6 +236,15 @@ export function submitJobs(user: User, input: SubmitInput): Job[] {
   const ids: string[] = [];
 
   tx(() => {
+    // Read and written under one lock, so requests that arrive together cannot all fit under a cap.
+    if (tregMode() === "live") {
+      const usd = quote.usdPerJob * quote.jobs;
+      if (spentToday() + usd > dailyBudgetUsd()) throw new ApiError(503, "model_unavailable", "Generation is paused for today. Try again tomorrow.");
+      const cap = accountDailyUsd();
+      if (cap !== null && spentToday(user.id) + usd > cap) {
+        throw new ApiError(429, "daily_limit", "This would go over what one account may make in 24 hours. Try something smaller, or come back tomorrow.");
+      }
+    }
     for (let i = 0; i < quote.jobs; i++) {
       const id = newId("job");
       ids.push(id);

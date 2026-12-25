@@ -5,104 +5,21 @@ Runner: own-server. `python3 tests/run.py tests/publishing.py` calls this file a
 publishing on, off, and on again. Mock mode only; nothing is spent.
 """
 import json
-import os
-import signal
-import subprocess
-import sys
-import time
-import urllib.error
-import urllib.request
 
-APP, DATA, PORT = sys.argv[1], sys.argv[2], sys.argv[3]
-BASE = f"http://127.0.0.1:{PORT}"
-results = []
-
-
-def check(name, ok, detail=None):
-    results.append(bool(ok))
-    print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if not ok and detail is not None else ""))
-
-
-def call(method, path, body=None, cookie=None):
-    req = urllib.request.Request(BASE + path, method=method, data=json.dumps(body).encode() if body is not None else None)
-    if body is not None:
-        req.add_header("Content-Type", "application/json")
-    if cookie:
-        req.add_header("Cookie", cookie)
-    try:
-        with urllib.request.urlopen(req, timeout=30) as res:
-            raw, status, hdrs = res.read(), res.status, res.headers
-    except urllib.error.HTTPError as err:
-        raw, status, hdrs = err.read(), err.code, err.headers
-    try:
-        out = json.loads(raw)
-    except ValueError:
-        out = {}
-    out["_cookie"] = "; ".join(c.split(";")[0] for c in hdrs.get_all("Set-Cookie") or [])
-    return status, out
-
-
-def boot(**extra):
-    env = {**os.environ, "KINEFLARE_DATA_DIR": DATA, "KINEFLARE_DEMO_SEED": "1", **extra}
-    with open(f"{DATA}.log", "ab") as log:
-        return subprocess.Popen(["node", "node_modules/next/dist/bin/next", "start", "-p", PORT], cwd=APP, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-
-
-def wait_up(proc):
-    for _ in range(240):
-        if proc.poll() is not None:
-            return False
-        try:
-            urllib.request.urlopen(BASE + "/api/health", timeout=2).read()
-            return True
-        except OSError:
-            time.sleep(0.25)
-    return False
-
-
-def stop(proc):
-    if proc.poll() is None:
-        os.killpg(proc.pid, signal.SIGTERM)
-        try:
-            proc.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            proc.wait()
-
-
-def signup(name):
-    s, out = call("POST", "/api/auth/signup", {"email": f"{name.lower()}@example.com", "password": "password123", "name": name})
-    assert s == 200, (s, out)
-    return out["_cookie"], out["user"]["handle"]
+from lib.own_server import PUBLIC, boot, call, check, finish, job_done, refuses, signup, started, stop
 
 
 def picture(cookie, prompt):
-    s, out = call("POST", "/api/jobs", {"modelId": "flux-schnell", "prompt": prompt, "values": {}}, cookie)
-    assert s == 200, (s, out)
-    for _ in range(120):
-        _, lib = call("GET", "/api/assets?source=generated", cookie=cookie)
-        mine = [a for a in lib["assets"] if a["prompt"] == prompt]
-        if mine:
-            return mine[0]["id"]
-        time.sleep(0.5)
-    raise SystemExit("no picture was made")
+    return job_done(cookie, {"modelId": "flux-schnell", "prompt": prompt})["assets"][0]["id"]
 
 
-# A typo refuses to start, on a private server too.
-proc = boot(KINEFLARE_PUBLISHING="of")
-try:
-    proc.wait(timeout=60)
-except subprocess.TimeoutExpired:
-    pass
-check("a typo in KINEFLARE_PUBLISHING refuses to start", proc.returncode == 1, proc.returncode)
-stop(proc)
+refuses("a typo in KINEFLARE_PUBLISHING", "KINEFLARE_PUBLISHING must be", KINEFLARE_PUBLISHING="of")
 
 # 1. Open, which is what an unset value means on a private server.
-proc = boot()
-assert wait_up(proc), open(f"{DATA}.log").read()[-800:]
+proc = started(boot(KINEFLARE_DEMO_SEED="1"))
 check("private, unset: publishing is open", call("GET", "/api/site")[1].get("publishing") is True)
-ada, ada_handle = signup("Ada")
-ben, ben_handle = signup("Ben")
+ada, ben = signup("Ada"), signup("Ben")
+ada_handle = "ada"
 seeded = call("GET", "/api/explore?tab=new&limit=60")[1]["posts"]
 sample = seeded[0]
 shared, face, loose = (picture(ada, p) for p in ("zanzibar lantern", "zanzibar face", "zanzibar loose file"))
@@ -160,8 +77,7 @@ check("open: Ada is told who commented and followed", "Ben" in json.dumps(notice
 stop(proc)
 
 # 2. Closed, over the same data.
-proc = boot(KINEFLARE_PUBLISHING="off")
-assert wait_up(proc), open(f"{DATA}.log").read()[-800:]
+proc = started(boot(KINEFLARE_DEMO_SEED="1", KINEFLARE_PUBLISHING="off"))
 check("closed: the site says so", call("GET", "/api/site")[1].get("publishing") is False)
 for who, cookie in (("signed out", None), ("another member", ben)):
     visible = [k for k, v in seen(cookie).items() if v]
@@ -196,18 +112,15 @@ check("closed: taking a file back still works", call("PATCH", f"/api/assets/{loo
 stop(proc)
 
 # 3. Open again: everything returns, except the file Ada took back.
-proc = boot(KINEFLARE_PUBLISHING="on")
-assert wait_up(proc), open(f"{DATA}.log").read()[-800:]
+proc = started(boot(KINEFLARE_DEMO_SEED="1", KINEFLARE_PUBLISHING="on"))
 gone = [k for k, v in seen(None).items() if not v]
 check("open again: everything comes back but the file she took back", gone == ["a public file without a post"], gone)
 check("open again: the counts are back", counts() == open_counts, (open_counts, counts()))
 stop(proc)
 
 # 4. A public server that says nothing about publishing keeps it closed.
-proc = boot(KINEFLARE_PUBLIC="1", KINEFLARE_ORIGIN="https://kineflare.example", COOKIE_SECURE="1", KINEFLARE_DEMO_BILLING="0", KINEFLARE_CONTACT_EMAIL="help@example.com", KINEFLARE_OPERATOR="Example Operator")
-check("public, unset: the server starts", wait_up(proc), open(f"{DATA}.log").read()[-400:])
+proc = started(boot(KINEFLARE_DEMO_SEED="1", **PUBLIC))
 check("public, unset: publishing is closed", call("GET", "/api/site")[1].get("publishing") is False)
 stop(proc)
 
-print(f"\n{sum(results)}/{len(results)} passed")
-sys.exit(0 if all(results) else 1)
+finish()
