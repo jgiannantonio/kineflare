@@ -14,7 +14,6 @@ import {
   Plus,
   Search,
   Shapes,
-  Tag as TagIcon,
   Trash2,
   Pencil,
   X,
@@ -27,7 +26,7 @@ import { useMemo, useState, type ComponentType, type ReactNode } from "react";
 import useSWR, { mutate } from "swr";
 import { LogoMark } from "@/components/brand/logo";
 import { LoginDialog } from "@/components/entry/login-dialog";
-import { pricingBadge, routes } from "@/content/site";
+import { routes } from "@/content/site";
 import { copy, superName, superRoutes } from "@/content/super";
 import { api, errorMessage, fetcher } from "@/lib/api";
 import { closeForGood } from "@/lib/closable";
@@ -446,20 +445,8 @@ export function Sidebar({
         <Aside />
       </div>
 
-      {/* Pricing and the account. */}
+      {/* The account. */}
       <div className="flex shrink-0 flex-col items-center gap-2 pt-2 pb-3">
-        <Link
-          href={routes.pricing}
-          className="flex h-8 w-[206px] items-center justify-between rounded-full bg-[#FF005B1A] pr-[7px] pl-3 transition-colors duration-150 hover:bg-[#FF005B33]"
-        >
-          <span className="flex items-center gap-2 text-sm leading-5 font-medium text-promo">
-            <TagIcon className="size-4" strokeWidth={1.5} aria-hidden />
-            {copy.nav.pricing}
-          </span>
-          {pricingBadge ? (
-            <span className="flex h-[18px] items-center rounded-full bg-promo px-[6px] text-2xs leading-[14px] font-medium text-text-primary">{pricingBadge}</span>
-          ) : null}
-        </Link>
         <div className="flex h-9 w-[206px] items-center rounded-md">
           {member ? (
             <Link

@@ -126,11 +126,6 @@ export function CreateDialog({
             {shorts.error ? (
               <div role="alert" className="flex items-start gap-3 rounded-xl bg-[#FF6B6B1A] px-4 py-3 text-sm leading-5 text-danger">
                 <span className="min-w-0 flex-1">{shorts.error}</span>
-                {shorts.errorCode === "insufficient_credits" ? (
-                  <Link href={routes.pricing} className="shrink-0 font-semibold text-brand hover:underline">
-                    {copy.topUp}
-                  </Link>
-                ) : null}
                 {needsAccount ? (
                   <button type="button" onClick={() => setJoin(true)} className="shrink-0 font-semibold text-brand hover:underline">
                     {copy.join}

@@ -7,7 +7,7 @@ import { LoginDialog } from "@/components/entry/login-dialog";
 import { LogoMark } from "@/components/brand/logo";
 import { cinema } from "@/content/cinema";
 import { routes } from "@/content/site";
-import { ButtonLink, cn } from "@/ui";
+import { cn } from "@/ui";
 import { CastDialog } from "./cast";
 import { CinemaComposer } from "./composer";
 import { Sidebar } from "./sidebar";
@@ -24,7 +24,6 @@ function Problem() {
   const [login, setLogin] = useState(false);
   if (!problem) return null;
   const needsAccount = problem.status === 401 || problem.status === 403;
-  const needsCredits = problem.status === 402;
   return (
     <div role="alert" className="flex w-full max-w-[876px] items-center gap-3 rounded-xl border border-[#FF6B6B33] bg-[#FF6B6B14] px-3 py-2 text-sm leading-5 text-text-primary">
       <span className="min-w-0 flex-1">{problem.message}</span>
@@ -32,11 +31,6 @@ function Problem() {
         <button type="button" onClick={() => setLogin(true)} className="shrink-0 rounded-md bg-brand px-3 py-1 text-xs leading-4 font-semibold text-ink">
           {cinema.account.join}
         </button>
-      ) : null}
-      {needsCredits ? (
-        <ButtonLink href={routes.pricing} variant="white" size="pill-xs">
-          {cinema.account.pricing}
-        </ButtonLink>
       ) : null}
       <button
         type="button"

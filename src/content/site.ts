@@ -1,6 +1,6 @@
 /**
  * Everything on screen that is ours rather than the design system's: page addresses, nav
- * labels, promo wording, hero copy and pictures. The layout, type, colour and spacing come
+ * labels, hero copy and pictures. The layout, type, colour and spacing come
  * from the design; the words and images here are original. Change the product's voice
  * in this one file.
  */
@@ -31,7 +31,6 @@ export const routes = {
   apps: "/apps",
   library: "/library",
   pricing: "/pricing",
-  enterprise: "/enterprise",
   guide: "/guide",
   login: "/login",
   join: "/join",
@@ -60,8 +59,7 @@ export type NavId =
   | "canvas"
   | "apps"
   | "library"
-  | "pricing"
-  | "enterprise";
+  | "pricing";
 
 export interface NavLink {
   id: NavId;
@@ -92,34 +90,6 @@ export const navStudios: NavLink[] = [
   { id: "shorts", href: routes.shorts, label: "Shorts", tag: { label: "New", tone: "neutral" } },
   { id: "ads", href: routes.ads, label: "Ads Studio" },
 ];
-
-/**
- * Shown beside "Pricing" and "Upgrade". Empty hides it. Nobody can pay for a plan yet, so
- * there is no saving to advertise.
- */
-export const pricingBadge: string = "";
-
-/**
- * The strip above the nav. It counts down to `endsAt` and removes itself after that.
- * Set `enabled` to false to drop it.
- *
- * Keep it true. The countdown is real: the code below is seeded by
- * migrations/100_launch.sql with the same end time, and the server refuses it afterwards.
- * To run a new offer, add a migration with the new code and change `id`, `code` and `endsAt`.
- */
-export const promo = {
-  enabled: false,
-  /** Change this when the offer changes, so people who closed the last one see the new one. */
-  id: "launch-week-2026-11",
-  endsAt: "2026-11-20T08:00:00Z",
-  code: "LAUNCH-WEEK",
-  countdownLabel: "Offer ends in",
-  /** Reads as: "Launch week: code LAUNCH-WEEK adds 100 free credits on [logo] Kineflare". */
-  text: "Launch week: code LAUNCH-WEEK adds 100 free credits on",
-  cta: { label: "Create your free account", href: routes.join },
-  /** For someone who already has an account: straight to the code field in their wallet. */
-  memberCta: { label: "Enter your code", href: `${routes.wallet}#promo` },
-} as const;
 
 /** The empty state of each create page: four tiles, two lines, one sentence. */
 export const heroes = {

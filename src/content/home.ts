@@ -31,32 +31,6 @@ export const carouselWords = {
   goTo: (n: number, of: number) => `Slide ${n} of ${of}`,
 };
 
-/** The launch offer card. The code, end time and link come from `promo` in site.ts. */
-export const promoCard = {
-  timerLabel: "Offer ends in",
-  lineOne: "Launch week",
-  lineTwo: "100 free credits",
-  body: (code: string) =>
-    `Create your free account and enter the code ${code} to add 100 credits for any studio: images, video, voices and music.`,
-  /** The same offer, said to someone who already has an account. */
-  memberBody: (code: string) =>
-    `Enter the code ${code} in your wallet to add 100 credits for any studio: images, video, voices and music.`,
-  sticker: (code: string) => ["Use code", code],
-  /** Shown instead once the offer is over. */
-  after: {
-    lineOne: "Start free",
-    lineTwo: "No card needed",
-    body: "Make an account and try the studios. See the price of each generation before you press Generate.",
-    cta: "Create your free account",
-    /** On a server by invitation. */
-    inviteBody: "Accounts are by invitation for now. An invitation link makes one, and the price of each generation shows before you press Generate.",
-    inviteCta: "I have an invitation",
-    /** For someone who already has an account. */
-    memberBody: "The studios are open to you. See the price of each generation before you press Generate.",
-    memberCta: "Start creating",
-  },
-};
-
 export interface FeatureTile {
   id: string;
   title: string;
@@ -67,7 +41,7 @@ export interface FeatureTile {
   tag?: { label: string; tone: "brand" | "neutral" };
 }
 
-/** The six tiles beside the offer card. */
+/** The six tiles under the carousel. */
 export const featureTiles: FeatureTile[] = [
   { id: "remix", title: `${brand.name} Remix`, sub: "One clip, many takes", href: routes.remix, icon: "remix" },
   { id: "video", title: `${brand.name} Video`, sub: "Text and stills into motion", href: routes.video, icon: "video" },
@@ -236,7 +210,6 @@ export const moreFeatures = {
     { label: "Guide", href: routes.guide },
     { label: "What's new", href: routes.whatsNew },
     { label: "Pricing", href: routes.pricing },
-    { label: "For teams", href: routes.enterprise },
     { label: "Invite friends", href: routes.invite },
   ],
 };

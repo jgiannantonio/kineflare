@@ -149,7 +149,7 @@ Everything is optional for local use. Put settings in `.env.local` (see `.env.ex
 | `KINEFLARE_ORIGIN` | The public address when the app runs behind a proxy or a public link, e.g. `https://kineflare.example.com`. Links and shared-link previews use it, and writes from pages at that address are accepted |
 | `COOKIE_SECURE` | `1` when serving over https, so the session cookie is `Secure` (`true`/`yes` work too). Any value other than yes or no stops the start |
 | `KINEFLARE_PUBLIC` | `1` when the server is open to the internet. It will not start until `KINEFLARE_ORIGIN` is https and `COOKIE_SECURE=1` (and, in live mode, `TREG_DAILY_BUDGET_USD` is set), and it closes the demo billing by default |
-| `KINEFLARE_DEMO_BILLING` | `off` closes the free top-up, the demo plan changes and the sample promo codes; `on` opens them (`0`/`1` and `no`/`yes` work too). Unset: open, except when `KINEFLARE_PUBLIC=1`. Any other value stops the start |
+| `KINEFLARE_DEMO_BILLING` | `off` closes the free top-up and the demo plan changes; `on` opens them (`0`/`1` and `no`/`yes` work too). Unset: open, except when `KINEFLARE_PUBLIC=1`. Any other value stops the start |
 | `KINEFLARE_API_RATE_LIMIT` | Requests per minute per API key, a whole number such as 60 (default 120). Any other value stops the server at start |
 | `SUPER_MODE` | `live` lets Supercomputer use the three keys below; they can cost money |
 | `ANTHROPIC_API_KEY`, `ORGO_API_KEY`, `COMPOSIO_API_KEY` | The agent's model, its cloud computer, and its app connections |
@@ -182,9 +182,6 @@ put a proxy or tunnel on the same machine in front of it, or start it with `BIND
 - **Supercomputer's live mode** can start cloud computers and connect outside apps, which can
   cost money. It has had far less testing than the studios.
 - **Canvas** boards live in the browser only. **Horizon** is a preview page.
-- **Sample marketing.** The `LAUNCH-WEEK` offer ended on 2026-11-20 and hides itself (`promo`
-  in `src/content/site.ts` explains how to run a new one). The `-17%` badge is the yearly
-  price of the demo plans.
 
 Each page in `docs/api/` ends with an "Open improvements" list. Those are good first changes.
 

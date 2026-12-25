@@ -12,7 +12,7 @@ import { Sidebar, type SideId } from "./sidebar";
 
 /**
  * The Supercomputer's own full-screen frame: the sidebar on the left and one rounded pane
- * on the right, exactly one screen tall. No top nav and no promo strip, as drawn. Below
+ * on the right, exactly one screen tall. No top nav, as drawn. Below
  * 1024 pixels the sidebar becomes a sheet behind a menu button.
  */
 export function SuperShell({

@@ -44,7 +44,6 @@ export const copy = {
     collapse: "Hide sidebar",
     expand: "Show sidebar",
     openMenu: "Open menu",
-    pricing: "Pricing",
     logIn: "Log in",
     guest: "Guest",
     home: "Back to the home page",

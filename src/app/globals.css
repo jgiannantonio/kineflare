@@ -192,10 +192,9 @@
 }
 
 /*
- * Things a visitor closed for good (the promo strip, the guide hint). A script in the page
+ * Things a visitor closed for good (the guide hint, the guide cards). A script in the page
  * head lists them on <html data-closed="..."> before the first paint. See src/lib/closable.ts.
  */
-html[data-closed~="promo"] [data-closable="promo"],
 html[data-closed~="guide"] [data-closable="guide"],
 html[data-closed~="superGuide"] [data-closable="superGuide"],
 html[data-closed~="cinemaGuide"] [data-closable="cinemaGuide"] {

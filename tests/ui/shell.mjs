@@ -145,9 +145,10 @@ try {
       await b.until(`!!document.querySelector('[data-balance]')`, 4000, "account menu");
       const shown = await b.evaluate(`Number(document.querySelector('[data-balance]').dataset.balance)`);
       if (shown !== me.balance) throw new Error(`menu shows ${shown}, API says ${me.balance}`);
-      for (const want of ["/wallet", "/pricing", "/settings", "/library", "/invite", "/whats-new"]) {
+      for (const want of ["/wallet", "/settings", "/library", "/invite", "/whats-new"]) {
         if (!(await b.evaluate(`!!document.querySelector('[role="dialog"] a[href="${want}"]')`))) throw new Error(`no link to ${want}`);
       }
+      if (await b.evaluate(`!!document.querySelector('[role="dialog"] a[href="/pricing"]')`)) throw new Error("the menu still pushes a plan");
       await b.sleep(300);
       await b.shot("08-account-menu");
       await b.key("Escape");

@@ -1,7 +1,7 @@
 # Account, plans and billing API
 
 Everything about a member's own account: profile, sign-in details, sessions, plans, receipts,
-usage numbers, promo codes, invites and preferences. This page is written for the people
+usage numbers, invites and preferences. This page is written for the people
 building the screens. You should not need the code.
 
 ## Ground rules
@@ -41,7 +41,7 @@ building the screens. You should not need the code.
 { "id": "plus", "name": "Plus", "tagline": "For steady weekly making.", "rank": 1,
   "priceMonthCents": 1900, "priceYearCents": 19000, "priceYearPerMonthCents": 1583, "yearlySavingPercent": 17,
   "monthlyCredits": 400, "concurrency": 6,
-  "features": ["Fresh credits every month", "More jobs running at once", "Commercial use", "Top up any time"],
+  "features": ["Fresh credits every month", "More jobs running at once", "Unused credits stay in your balance"],
   "highlight": null }
 ```
 
@@ -50,7 +50,7 @@ building the screens. You should not need the code.
 - `monthlyCredits` is in **whole credits** (not millicredits) and is the same on both intervals:
   a yearly plan still gets its credits month by month.
 - `concurrency`: jobs that may be queued or running at once.
-- `highlight`: a short badge ("Most chosen") or `null`.
+- `highlight`: a short badge ("Lowest price per credit") or `null`.
 
 **Subscription**:
 
@@ -330,23 +330,8 @@ Renewals have descriptions starting with "Renewal:". There are no downloadable i
 - `perKind` (`image | video | audio | music`) and `perModel` are sorted by `spent`, largest
   first. Good for a stacked bar or a list with percentages.
 - `totals.generations` counts succeeded jobs, `totals.failed` failed jobs, in the range.
-  `granted` covers sign-up, plan, promo and invite credits; `toppedUp` covers wallet top-ups.
-
-## Promo codes
-
-### `POST /api/billing/promo`
-
-`{ "code": "hello-kineflare" }` (case and surrounding spaces do not matter)
-→ `200 { "code": "HELLO-KINEFLARE", "credits": 25000, "balance": 2174900 }`
-
-Each code works once per member. Errors: `400` (empty), `404 invalid_code`,
-`409 already_redeemed`, `410 code_expired`, `410 code_used_up`, `429 rate_limited` (20 an hour).
-
-Codes that exist out of the box: `HELLO-KINEFLARE` (25 credits, no limit) and `STUDIO-100`
-(100 credits, first 1000 members). They are sample content: while the demo billing is closed
-they answer `404 invalid_code` like an unknown code (so does the ended `LAUNCH-WEEK`). Codes
-an operator adds are not affected. New codes are rows in `account_promo_codes`; there is no
-admin API for them yet.
+  `granted` covers sign-up, plan and invite credits (and promo codes from before they were
+  removed); `toppedUp` covers wallet top-ups.
 
 ## Invites
 
@@ -409,8 +394,8 @@ Other features may read these server-side with `getPreferences(userId)` from
 | `account_subscriptions` | one row per member who ever had a paid plan: plan, interval, `status` (`active`/`ended`), period, cancel flag, pending change |
 | `account_receipts` | one row per demo charge (provider, amount in cents, period) |
 | `account_credit_grants` | one row per granted monthly credit window; its primary key `(user_id, window_start)` makes the grant happen once |
-| `account_promo_codes` | promo codes, credits, use limits, expiry; seeded with two demo codes |
-| `account_promo_redemptions` | who used which code; primary key makes it once per member |
+| `account_promo_codes` | no longer used: the old codes, switched off by migration 200 |
+| `account_promo_redemptions` | no longer written: who used which code, kept so old credits stay explained |
 | `account_referral_codes` | each member's invite code |
 | `account_referrals` | one row per invited member (`invitee_id` primary key = once) |
 | `account_prefs` | per-member key/value settings, value as JSON |

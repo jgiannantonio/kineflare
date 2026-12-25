@@ -11,7 +11,7 @@ import type { Studio } from "@/lib/studio";
 import { cn } from "@/ui";
 import { BatchRow, ControlRow, ModelRow, ScriptBox } from "./form-parts";
 
-const NEEDS_ACCOUNT = new Set(["insufficient_credits", "unauthorized", "forbidden", "members_only", "guest_limit"]);
+const NEEDS_ACCOUNT = new Set(["unauthorized", "forbidden", "members_only", "guest_limit"]);
 
 /** The 56px lime Generate bar at the foot of the panel, with the live price beside the word. */
 function GenerateBar({ studio }: { studio: Studio }) {

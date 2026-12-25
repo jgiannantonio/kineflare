@@ -13,7 +13,7 @@ Follow [`docs/production.md`](docs/production.md). In short:
 - Set `KINEFLARE_PUBLIC=1`. The server then refuses to start until it is safe to be public:
   `KINEFLARE_ORIGIN` must be your https address and `COOKIE_SECURE=1` must be set, and with
   real generations `TREG_DAILY_BUDGET_USD` must be set too. It also closes the demo billing
-  (free top-ups, demo plan changes, sample promo codes) unless you open it on purpose.
+  (free top-ups, demo plan changes) unless you open it on purpose.
 - Serve it over HTTPS through a proxy on the same machine that sets `X-Forwarded-For` and
   `X-Forwarded-Proto` and limits request bodies to about 40 MB. Run one instance only.
 - Set `TREG_DAILY_BUDGET_USD`. It caps what the server can spend in a day, and on a public

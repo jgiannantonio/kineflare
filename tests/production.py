@@ -180,9 +180,6 @@ try:
     check("free top-up is closed", s == 403, f"{s} {out}")
     s, _, plans = request("GET", "/api/billing/plans", cookie=cookie)
     check("plans say demo billing is off", s == 200 and plans.get("demoBilling") is False, s)
-    for code in ("HELLO-KINEFLARE", "launch-week", "STUDIO-100"):
-        s, _, out = request("POST", "/api/billing/promo", {"code": code}, cookie=cookie)
-        check(f"sample code {code} does not work", s == 404 and out.get("error", {}).get("code") == "invalid_code", f"{s} {out}")
     s, _, after = request("GET", "/api/wallet", cookie=cookie)
     check("balance did not change", after.get("balance") == wallet.get("balance"), f"{wallet.get('balance')} -> {after.get('balance')}")
 
@@ -206,8 +203,6 @@ try:
     cookie = session_cookie(h).split(";", 1)[0]
     s, _, wallet = request("GET", "/api/wallet", cookie=cookie)
     check("KINEFLARE_DEMO_BILLING=on opens it", wallet.get("demoBilling") is True, wallet.get("demoBilling"))
-    s, _, out = request("POST", "/api/billing/promo", {"code": "HELLO-KINEFLARE"}, cookie=cookie)
-    check("sample codes work again", s == 200, f"{s} {out}")
 finally:
     stop(proc, data)
 

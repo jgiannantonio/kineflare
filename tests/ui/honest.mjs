@@ -6,11 +6,13 @@ import { launch, scenario } from "./browser.mjs";
 
 const [base, out, W = "1440", H = "900"] = process.argv.slice(2);
 const b = await launch({ width: Number(W), height: Number(H), out });
-const PAGES = ["/", "/explore", "/community", "/contests", "/contests/quiet-cities", "/pricing", "/enterprise", "/mcp", "/developer", "/horizon", "/guide", "/whats-new", "/apps", "/audio", "/image", "/video", "/shorts", "/remix", "/join"];
+const PAGES = ["/", "/explore", "/community", "/contests", "/contests/quiet-cities", "/pricing", "/mcp", "/developer", "/horizon", "/guide", "/whats-new", "/apps", "/audio", "/image", "/video", "/shorts", "/remix", "/join"];
 /** Claims that were on these pages and are not true. */
 const UNTRUE = [
   "Most chosen", "Early access", "Faster queue", "Commercial use", "Launch week", "All rights reserved", "moderator", "Trending in the community",
   "under a minute", "Near-instant", "in a few seconds", "Be first", "shared boards", "Offer ends", "2,000 credits for first place", "Every image model", "coming soon", "on the way", "Best value", "Save up to", "be the first",
+  // Promotion inside the product.
+  "Upgrade", "Get credits", "Top up credits", "Promo code", "For teams", "free credits", "earn credits",
 ];
 async function noSideways(where) {
   const wide = await b.evaluate(`document.documentElement.scrollWidth - window.innerWidth`);
@@ -63,19 +65,12 @@ try {
       if (await b.evaluate(`[...document.querySelectorAll("main button")].some((x) => /^(vote|enter)/i.test(x.textContent.trim()))`)) throw new Error("offers a vote or an entry the server refuses");
       await b.shot("04-contest");
     }],
-    ["pricing: nobody can buy, and every button says so", async () => {
+    ["pricing: says nobody can pay, with nothing to press", async () => {
       await b.goto(`${base}/pricing`);
-      await b.until(`document.querySelectorAll("article[data-plan]").length === 3`, 10000, "the plans");
-      const state = await b.evaluate(`[...document.querySelectorAll("article[data-plan] button, #compare th button:not([role=switch])")].map((x) => [x.disabled, x.textContent])`);
-      if (state.length !== 6 || state.some(([off, words]) => !off || words !== "Not on sale yet")) throw new Error(JSON.stringify(state));
-      const words = await text();
-      for (const w of ["nobody can buy a plan yet", "nobody can buy this plan yet", "plans and credits are not on sale yet"]) if (!words.includes(w)) throw new Error(`does not say: ${w}`);
+      await b.until(`document.querySelectorAll("main [data-plan]").length === 4`, 10000, "the plans");
+      if (!(await text()).includes("nobody can pay for a plan yet")) throw new Error("does not say that nobody can pay");
+      if (await b.evaluate(`!!document.querySelector("main button, main a, main input")`)) throw new Error("offers something to press");
       await b.shot("05-pricing");
-    }],
-    ["teams: says there is no team plan and where to write", async () => {
-      await b.goto(`${base}/enterprise`);
-      await b.until(`document.body.innerText.includes("There is no team plan yet") && !!document.querySelector('a[href="mailto:help@example.com"]')`, 10000, "the page");
-      await b.shot("06-teams");
     }],
   ]);
 } finally {

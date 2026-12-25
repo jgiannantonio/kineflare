@@ -166,11 +166,6 @@ try {
       await b.shot("13-topup");
       return `${before.trim()} -> ${(await b.evaluate(`document.querySelector('[data-testid="wallet-balance"]').textContent`)).trim()}`;
     }],
-    ["redeem a promo code", async () => {
-      await fill("section#promo input", "hello-kineflare");
-      await b.click('section#promo button[type="submit"]');
-      await b.until(`document.querySelector("section#promo").innerText.includes("HELLO-KINEFLARE")`, 6000, "promo line");
-    }],
     ["a paid plan shows its renewal, a receipt, and can be cancelled and kept", async () => {
       const r = await post("/api/billing/subscription", { planId: "plus", interval: "month" });
       if (r.status !== 200) throw new Error(`plan change: ${r.status} ${JSON.stringify(r.body)}`);

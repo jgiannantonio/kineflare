@@ -7,8 +7,8 @@ import { cn } from "@/ui";
 import { useExploreModels, type ExploreModel } from "./feed";
 import { FeedSection } from "./feed-section";
 import { HeroCarousel } from "./hero-carousel";
-import { PromoFeatures } from "./promo-features";
 import { CanvasBanner, CinemaBanner, ContestBanner, McpShowcase, MoreFeatures } from "./showcase";
+import { StudioTiles } from "./studio-tiles";
 
 const WRAP = "mx-auto w-full max-w-[1440px] px-4";
 
@@ -56,7 +56,7 @@ function ModelSection({ model, className }: { model: ExploreModel | undefined; c
   );
 }
 
-/** The front door: featured studios, the offer, the open contest and the community's work. */
+/** The front door: featured studios, the open contest and the community's work. */
 export function HomePage() {
   const { data } = useExploreModels();
   const top = data?.models ?? [];
@@ -65,7 +65,7 @@ export function HomePage() {
       <HeroCarousel />
 
       <div className={cn(WRAP, "mt-8 flex flex-col gap-6 pt-2")}>
-        <PromoFeatures />
+        <StudioTiles />
         <McpShowcase />
       </div>
 

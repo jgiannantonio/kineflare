@@ -45,7 +45,7 @@ function cookieFlagUnclear(): boolean {
 }
 
 /**
- * The sample billing: the free top-up button, demo plan changes and the sample promo codes.
+ * The sample billing: the free top-up button and demo plan changes.
  * `KINEFLARE_DEMO_BILLING=off` closes it and `=on` (or `1`) opens it. Left unset, it is open on
  * a private install and closed on a public one. The start-up check refuses any other value, so
  * the fallback to the default here only covers a value changed after start-up.

@@ -77,7 +77,7 @@ function creditNotice(userId: string, state: { credit_level: number; credit_arme
   if (level < state.credit_level) return { credit_level: level, credit_armed: level === 0 ? state.credit_armed + 1 : state.credit_armed };
   notify(userId, "credits_low", {
     title: level >= 2 ? "You are almost out of credits" : "Your credits are running low",
-    body: `You have ${formatCredits(Math.max(0, bal))} credits left. Top up to keep generating.`,
+    body: `You have ${formatCredits(Math.max(0, bal))} credits left.`,
     link: "/wallet",
     data: { balance: bal, threshold: CREDIT_THRESHOLDS[level - 1], level },
     dedupeKey: `credits:${state.credit_armed}:${level}`,

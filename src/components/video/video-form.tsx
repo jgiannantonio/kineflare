@@ -613,7 +613,6 @@ function Problem({ studio }: { studio: Studio }) {
   const needsAccount =
     studio.errorCode === "account_required" ||
     studio.errorCode === "unauthorized";
-  const needsCredits = studio.errorCode === "insufficient_credits";
   return (
     <div
       role="alert"
@@ -627,10 +626,6 @@ function Problem({ studio }: { studio: Studio }) {
           size="xs"
         >
           {t.createAccount}
-        </ButtonLink>
-      ) : needsCredits ? (
-        <ButtonLink href={routes.pricing} variant="lime" size="xs">
-          Get credits
         </ButtonLink>
       ) : null}
       <button

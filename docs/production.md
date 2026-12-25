@@ -19,13 +19,12 @@ studio and nothing costs money. Turn on real generations only with a Treg accoun
 | Rate limits | Fixed. Limits now key on the address the proxy wrote (the last `X-Forwarded-For` entry), so a client cannot dodge them by sending made-up addresses. |
 | Uploads | Already in place: type read from the bytes (never the name), 20 MB images and audio, 30 MB video, stored files served with `sandbox` CSP and `nosniff`. Set the same limit at the proxy (below). |
 | Secrets in logs | Reviewed. Provider errors pass through `redact()`; the start-up line names settings, never values. |
-| Demo billing and sample offers | Done. On a public server the free top-up, demo plan changes and the sample promo codes (`HELLO-KINEFLARE`, `STUDIO-100`, `LAUNCH-WEEK`) are closed unless `KINEFLARE_DEMO_BILLING=on`. The launch-week strip ended on 2026-11-20 and hides itself. |
+| Demo billing | Done. On a public server the free top-up and demo plan changes are closed unless `KINEFLARE_DEMO_BILLING=on`. There are no offers and no promo codes. |
 | Health check | Done. `GET /api/health` → `200 {"status":"ok"}` once the database answers. |
 | Container | Done. `Dockerfile` (Node 22, ffmpeg, runs as `node`, data on a `/data` volume, health check). The runtime layout (production packages only, public settings) was started and checked; the image itself has not been built yet. |
 | Backups | Done. `scripts/backup.mjs` takes a consistent SQLite snapshot while the server runs and copies new media. |
 | Shared-link previews and SEO | Done. Open Graph and X card tags with a preview image, `robots.txt` keeping crawlers out of the API and account pages, cache headers for the sample media. |
 | Ads browser test | Fixed. The test clicked the Product chip while the page was still smooth-scrolling; the browser helper now waits for a target to hold still. |
-| Pricing browser test | Fixed. It expected the launch countdown, which ended on 2026-11-20; it now checks the banner is gone once the offer is over. |
 | `npm audit` | Done: 0 issues. See the last section. |
 | Domain, hosting, Treg account, live budget | **Owner's decision.** See "What still needs the owner". |
 

@@ -19,7 +19,6 @@ import type { Asset } from "@/lib/api";
 import type { Studio } from "@/lib/studio";
 import { enabledOptions, type MediaSlot } from "@/registry";
 import {
-  ButtonLink,
   MenuItem,
   MenuLabel,
   Popover,
@@ -277,7 +276,6 @@ function Problem({
 }) {
   const [join, setJoin] = useState(false);
   const needsAccount = failure.status === 401 || failure.status === 403;
-  const needsCredits = failure.code === "insufficient_credits";
   return (
     <div
       role="alert"
@@ -300,11 +298,6 @@ function Problem({
             next={routes.remix}
           />
         </>
-      ) : null}
-      {needsCredits ? (
-        <ButtonLink href={routes.pricing} variant="tint" size="xs">
-          Get credits
-        </ButtonLink>
       ) : null}
       <button
         type="button"

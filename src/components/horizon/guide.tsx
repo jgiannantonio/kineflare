@@ -2,7 +2,7 @@
 
 import { ArrowRight, ArrowUpRight, Lightbulb } from "lucide-react";
 import Link from "next/link";
-import { CREDIT_USD, formatCredits, GUEST_CREDITS, MAX_BATCH, MILLI, PLANS, SIGNUP_CREDITS } from "@/config/economy";
+import { CREDIT_USD, formatCredits, GUEST_CREDITS, MAX_BATCH, MILLI, SIGNUP_CREDITS } from "@/config/economy";
 import { guideCopy } from "@/content/horizon";
 import { routes } from "@/content/site";
 import { useSession } from "@/lib/session";
@@ -77,7 +77,7 @@ function Credits() {
         ))}
       </ul>
 
-      <div className="grid grid-cols-1 gap-4 desktop:grid-cols-2">
+      <div>
         <div className={cn(card, "flex flex-col gap-4 p-6")}>
           <ul className="flex flex-col gap-3">
             {c.rules.map((r) => (
@@ -88,30 +88,6 @@ function Credits() {
             ))}
           </ul>
           <Balance />
-        </div>
-
-        <div className={cn(card, "flex flex-col gap-4 p-6")}>
-          <p className="text-xs leading-5 font-medium tracking-[0.0833em] text-text-idle uppercase">{c.plansTitle}</p>
-          <ul className="flex flex-col">
-            {Object.values(PLANS).map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-4 border-b border-border-subtle py-3 last:border-b-0">
-                <span className="min-w-0">
-                  <span className="block text-sm leading-5 font-semibold text-text-primary">{p.name}</span>
-                  <span className="block text-xs leading-4 text-text-secondary">{c.concurrent(p.concurrency)}</span>
-                </span>
-                <span className="shrink-0 text-right text-sm leading-5 text-text-tab">
-                  <span className="font-mono text-text-primary">{formatCredits(p.monthlyCredits * MILLI)}</span> {c.perMonth}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href={c.pricing.href}
-            className="mt-auto inline-flex w-fit items-center gap-1 rounded-md text-sm leading-5 font-semibold text-brand transition-colors duration-150 hover:text-brand-glow"
-          >
-            {c.pricing.label}
-            <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
-          </Link>
         </div>
       </div>
     </section>

@@ -3,6 +3,7 @@
  * Layout and style come from the design; every word here is ours.
  */
 import { brand } from "@/config/brand";
+import { SIGNUP_CREDITS } from "@/config/economy";
 
 export const loginCopy = {
   join: {
@@ -48,7 +49,7 @@ export const loginCopy = {
   guestKeep: "Creating an account keeps everything you made as a guest.",
   guestLose: "Logging in to another account leaves your guest work behind.",
   /** Shown to everyone else on the join side. */
-  joinPerk: "New accounts start with free credits",
+  joinPerk: `A new account starts with ${SIGNUP_CREDITS} credits`,
   smallPrint: `By continuing, you agree to the ${brand.name} terms and confirm that you are at least 18 years old.`,
   signedInAs: (name: string) => `You are signed in as ${name}.`,
   pageDone: "Continue",
