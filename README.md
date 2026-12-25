@@ -8,7 +8,7 @@ exact price shown before you press Generate.**
 ![The Kineflare home page](docs/screenshots/home.png)
 
 Kineflare puts many generative models behind one interface: studios for pictures, video,
-voices and music, tools built on top of them (Remix, Cinema, Shorts, Ads, Apps), a community
+voices and music, tools built on top of them (Remix, Cinema, Shorts, Apps), a community
 feed, a library, credits, a developer REST API, an MCP server for AI agents, and
 Supercomputer, an agent chat that plans and makes things for you.
 
@@ -46,7 +46,6 @@ in as the demo accounts. Leave the variable out for an empty feed. Data goes to 
 | `/remix` | Restyle or move a picture or clip you already have |
 | `/cinema` | Plan a film shot by shot and generate the shots as a batch |
 | `/shorts` | Turn one idea into a short vertical video |
-| `/ads` | Product ad campaigns with rounds and winners |
 | `/apps` | One-purpose tools built on the models |
 | `/canvas` | An open board for pictures and notes (kept in the browser) |
 | `/supercomputer` | An agent chat that plans, asks before it spends, and generates |
@@ -83,7 +82,7 @@ in as the demo accounts. Leave the variable out for an empty feed. Data goes to 
   controls has an exact price.
 - **One gateway**, [treg.to](https://treg.to), reaches every model in live mode. Provider URLs
   never reach the browser.
-- Feature loops (webhooks, ads, cinema batches, Supercomputer) start with the server.
+- Feature loops (webhooks, cinema batches, Supercomputer) start with the server.
 
 ## Developer API and MCP server
 

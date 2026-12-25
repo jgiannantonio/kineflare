@@ -19,7 +19,6 @@ export type FeatureIcon =
   | "cinema"
   | "remix"
   | "shorts"
-  | "ads"
   | "speech"
   | "music"
   | "contests";
@@ -64,7 +63,6 @@ export const navMenus: Record<MenuId, MenuSpec> = {
       { label: "Create Video", blurb: "Shots from text, frames and references", href: routes.video, icon: "video" },
       { label: "Cinema Studio", blurb: "Direct a scene with camera and lens", href: routes.cinema, icon: "cinema" },
       { label: "Shorts", blurb: "Go from a script to a ready short", href: routes.shorts, icon: "shorts" },
-      { label: "Ads Studio", blurb: "Product videos and stills for a brand", href: routes.ads, icon: "ads" },
       { label: "Remix", blurb: "One clip in, many new versions out", href: routes.remix, icon: "remix" },
       { label: "Contests", blurb: "Make a film and enter this month's call", href: routes.contests, icon: "contests" },
       { label: "Canvas", blurb: "Lay out ideas and run them as a flow", href: routes.canvas, icon: "canvas" },

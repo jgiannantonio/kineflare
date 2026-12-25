@@ -196,7 +196,6 @@ export const moreFeatures = {
     { label: "Cinema Studio", href: routes.cinema },
     { label: "Remix", href: routes.remix },
     { label: "Shorts", href: routes.shorts },
-    { label: "Ads Studio", href: routes.ads },
     { label: "Supercomputer", href: routes.supercomputer },
     { label: "Canvas", href: routes.canvas },
     { label: "Apps", href: routes.apps },

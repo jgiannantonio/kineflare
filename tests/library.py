@@ -303,5 +303,22 @@ check("cross-site bulk refused", s == 403, f"{s}")
 s, out = a.call("DELETE", f"/api/elements/{el2.get('id')}")
 check("element: delete", s == 200 and a.call("GET", f"/api/elements/{el2.get('id')}")[0] == 404, f"{s}")
 
+# --- the Ads studio is gone, the files made in it are not ------------------------------
+for path in ("/ads", "/api/ads/campaigns", "/api/ads/products", "/api/ads/formats"):
+    s, _, _ = a.call("GET", path, raw=True)
+    check(f"ads: {path} is gone", s == 404, f"{s}")
+s, out = b.call("POST", "/api/jobs", {"modelId": "flux-schnell", "prompt": "A candle, hero shot", "count": 1, "surface": "ads"})
+old = {}
+for _ in range(120):
+    old = b.call("GET", f"/api/jobs/{out['jobs'][0]['id']}")[1].get("job", {})
+    if old.get("status") in ("succeeded", "failed"):
+        break
+    time.sleep(0.5)
+file = (old.get("assets") or [{}])[0].get("id")
+s, out = b.call("GET", "/api/assets?kind=image")
+check("ads: an old ad is still in the library", s == 200 and file in [x["id"] for x in out.get("assets", [])], f"{s} {file}")
+s, _, payload = b.call("GET", f"/api/assets/{file}/file", raw=True)
+check("ads: and still opens", s == 200 and len(payload) > 100, f"{s} {len(payload)}")
+
 print(f"\n{sum(results)}/{len(results)} checks passed")
 sys.exit(0 if all(results) else 1)

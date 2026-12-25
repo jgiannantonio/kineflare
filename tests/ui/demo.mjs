@@ -49,7 +49,7 @@ let ok = false;
 try {
   ok = await scenario(b, [
     ["a visitor reads it before making anything", async () => {
-      for (const path of ["/image", "/video", "/audio", "/remix", "/ads", "/cinema", "/supercomputer", "/apps/event-poster", "/mcp"]) {
+      for (const path of ["/image", "/video", "/audio", "/remix", "/cinema", "/supercomputer", "/apps/event-poster", "/mcp"]) {
         await b.goto(base + path);
         await before(path);
         await noSideways(path);
@@ -105,24 +105,6 @@ try {
       const { shot } = await call("POST", `/api/cinema/scenes/${scenes[0].id}/shots`, { action: "The sea", duration: 4 });
       await call("POST", `/api/cinema/shots/${shot.id}/takes`, { mode: "still" });
       await look("cinema", `/cinema?project=${project.id}`, "10-cinema");
-    }],
-    ["ads", async () => {
-      const { assets } = await call("GET", "/api/assets?kind=image");
-      const { product } = await call("POST", "/api/ads/products", { name: "Candle", description: "A soy candle", imageIds: [assets[0].id] });
-      const { campaign } = await call("POST", "/api/ads/campaigns", { name: "Autumn", productId: product.id, formats: ["hero-shot"], variations: 1 });
-      const { quote } = await call("GET", `/api/ads/campaigns/${campaign.id}/quote`);
-      await call("POST", `/api/ads/campaigns/${campaign.id}/run`, { expectedCost: quote.total });
-      await b.goto(`${base}/ads`);
-      const phone = Number(W) < 1024;
-      if (phone) {
-        await b.click("button", "Open the ads list");
-        await b.until(`!!document.querySelector('[role="dialog"] nav')`, 5000, "the list");
-        await b.sleep(300);
-      }
-      await b.click("button", "Autumn");
-      if (phone) await b.key("Escape");
-      await after("an ad");
-      await b.shot("11-ads");
     }],
     ["Supercomputer", async () => {
       const { chat } = await call("POST", "/api/super/chats", {});

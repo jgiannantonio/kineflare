@@ -25,7 +25,6 @@ export const routes = {
   horizon: "/horizon",
   contests: "/contests",
   shorts: "/shorts",
-  ads: "/ads",
   supercomputer: "/supercomputer",
   canvas: "/canvas",
   apps: "/apps",
@@ -54,7 +53,6 @@ export type NavId =
   | "horizon"
   | "contests"
   | "shorts"
-  | "ads"
   | "supercomputer"
   | "canvas"
   | "apps"
@@ -88,7 +86,6 @@ export const navStudios: NavLink[] = [
   { id: "horizon", href: routes.horizon, label: "Horizon", tag: { label: "Soon", tone: "neutral" } },
   { id: "contests", href: routes.contests, label: "Contests", chrome: true },
   { id: "shorts", href: routes.shorts, label: "Shorts", tag: { label: "New", tone: "neutral" } },
-  { id: "ads", href: routes.ads, label: "Ads Studio" },
 ];
 
 /** The empty state of each create page: four tiles, two lines, one sentence. */

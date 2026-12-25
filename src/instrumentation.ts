@@ -13,7 +13,6 @@ export async function register() {
   // Each feature keeps its own loop. One that fails to start must not stop the others.
   const loops: [string, () => Promise<void>][] = [
     ["webhooks", async () => (await import("./server/developer/webhooks")).ensureDispatcher()],
-    ["ads", async () => (await import("./server/ads/campaigns")).ensurePump()],
     ["cinema", async () => (await import("./server/cinema/batch")).pump()],
     ["super", async () => (await import("./server/super/loop")).ensureSuper()],
   ];

@@ -79,10 +79,6 @@ shot = call("POST", f"/api/cinema/scenes/{scene}/shots", {"action": "The sea", "
 check("Cinema: refused", code(call("POST", f"/api/cinema/shots/{shot}/takes", {"mode": "still", "consent": True}, ada)) == refused)
 call("POST", f"/api/cinema/projects/{project}/batch", {"consent": True}, ada)
 
-product = call("POST", "/api/ads/products", {"name": "Candle", "description": "A soy candle", "imageIds": [picture]}, ada)[1]["product"]["id"]
-campaign = call("POST", "/api/ads/campaigns", {"name": "Autumn", "productId": product, "formats": ["hero-shot"], "variations": 1}, ada)[1]["campaign"]["id"]
-call("POST", f"/api/ads/campaigns/{campaign}/run", {"consent": True}, ada)
-
 chat = call("POST", "/api/super/chats", {}, ada)[1]["chat"]["id"]
 s, out = call("POST", f"/api/super/chats/{chat}/messages", {"text": "generate an image of a red fox", "mode": "auto"}, ada)
 check("Supercomputer: the message is taken", s == 200, out)
@@ -93,7 +89,7 @@ for _ in range(80):
         break
     time.sleep(0.25)
 check("Supercomputer: refused", "24 hours" in said, said[-600:])
-time.sleep(3)  # the Ads and Cinema feeders look every second or two
+time.sleep(3)  # the Cinema feeder looks every second or two
 check("no path wrote a job", jobs() == before, db.execute("SELECT surface, status FROM jobs").fetchall())
 check("nothing reached the gateway", not hits, hits)
 stop(proc)

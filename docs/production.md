@@ -24,7 +24,6 @@ studio and nothing costs money. Turn on real generations only with a Treg accoun
 | Container | Done. `Dockerfile` (Node 22, ffmpeg, runs as `node`, data on a `/data` volume, health check). The runtime layout (production packages only, public settings) was started and checked; the image itself has not been built yet. |
 | Backups | Done. `scripts/backup.mjs` takes a consistent SQLite snapshot while the server runs and copies new media. |
 | Shared-link previews and SEO | Done. Open Graph and X card tags with a preview image, `robots.txt` keeping crawlers out of the API and account pages, cache headers for the sample media. |
-| Ads browser test | Fixed. The test clicked the Product chip while the page was still smooth-scrolling; the browser helper now waits for a target to hold still. |
 | `npm audit` | Done: 0 issues. See the last section. |
 | Domain, hosting, Treg account, live budget | **Owner's decision.** See "What still needs the owner". |
 
