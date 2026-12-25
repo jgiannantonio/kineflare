@@ -220,7 +220,7 @@ Sends a `webhook.test` event right away and waits for the endpoint to answer, fo
 
 ### GET /api/developer/webhooks/:id/deliveries?limit=&before=
 
-The delivery log, newest first. `limit` is 1 to 100 (default 30). `before` is the `createdAt` of the last row already shown.
+The delivery log, newest first. `limit` is 1 to 100 (default 30). `before` is the `id` of the last row already shown; `404` if that delivery is not in this log. A `createdAt` is also accepted, but it skips any other delivery logged in that same millisecond, so page with the `id`.
 
 **200** `{ "deliveries": [Delivery, ...] }`
 

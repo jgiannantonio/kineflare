@@ -468,6 +468,30 @@ else:
     check("webhooks: the waiting retry is sent once it is on", sent() == 2, f"sent {sent()} times")
     check("webhooks: what finished while it was off is not replayed", state == "succeeded" and not about(off), f"{state} {len(about(off))}")
 
+    # Generations that finish together are logged in the same millisecond. Paging must not lose any of them.
+    LOG = f"/api/developer/webhooks/{HOOK_ID}/deliveries"
+    burst = []
+    for i in range(4):
+        s, out = api(KEY_A, "POST", "/v1/generations", {"modelId": "flux-schnell", "prompt": f"together {i}"})
+        burst += [g["id"] for g in out.get("generations", [])]
+    for gid in burst:
+        wait_received(lambda i: i in about(gid), 30)
+    s, out = a.call("GET", f"{LOG}?limit=100")
+    full = out.get("deliveries", [])
+    pages, last = [], None
+    while len(pages) <= len(full):
+        s, out = a.call("GET", f"{LOG}?limit=1" + (f"&before={last}" if last else ""))
+        if s != 200 or not out["deliveries"]:
+            break
+        pages += out["deliveries"]
+        last = pages[-1]["id"]
+    ties = len(full) - len({x["createdAt"] for x in full})
+    check("webhooks: paging the log one by one shows every delivery once", len(burst) == 4 and [x["id"] for x in pages] == [x["id"] for x in full], f"{len(pages)} of {len(full)}, {ties} sharing a createdAt")
+    s, out = a.call("GET", f"{LOG}?before={full[0]['createdAt'] if full else 0}")
+    check("webhooks: a createdAt still works as before", s == 200 and out["deliveries"] and all(x["createdAt"] < full[0]["createdAt"] for x in out["deliveries"]), f"{s}")
+    s, out = a.call("GET", f"{LOG}?before=dlv_nope")
+    check("webhooks: paging from an unknown delivery is 404", s == 404, f"{s}")
+
     s, out = a.call("POST", f"/api/developer/webhooks/{HOOK_ID}/rotate")
     NEW = out.get("secret", "")
     check("webhooks: secret rotated", s == 200 and NEW.startswith("whsec_") and NEW != SECRET, f"{s}")
