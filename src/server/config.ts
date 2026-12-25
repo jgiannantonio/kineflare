@@ -101,6 +101,22 @@ function publishingUnclear(): boolean {
   return word(v) !== "" && !on(v) && !off(v);
 }
 
+/**
+ * Who may make an account. `KINEFLARE_SIGNUP` is open (anyone, guests too) or invite (one
+ * account per invitation code, no guests). Left unset, a server that is public and makes real
+ * generations is by invitation, and every other server is open.
+ */
+export function signupMode(): "open" | "invite" {
+  const v = word(process.env.KINEFLARE_SIGNUP);
+  if (v === "open" || v === "invite") return v;
+  return isPublicDeployment() && liveGenerations() ? "invite" : "open";
+}
+
+/** True when KINEFLARE_SIGNUP holds something that is neither open nor invite. */
+function signupUnclear(): boolean {
+  return !["", "open", "invite"].includes(word(process.env.KINEFLARE_SIGNUP));
+}
+
 /** What `TREG_DAILY_BUDGET_USD` falls back to when it is not set. */
 const DEFAULT_DAILY_BUDGET_USD = 10;
 
@@ -186,6 +202,7 @@ export function publicConfigProblems(): string[] {
   else if (origin.protocol !== "https:") problems.push("KINEFLARE_ORIGIN must start with https:// on a public server.");
   if (!cookieSecure()) problems.push("COOKIE_SECURE must be 1 on a public server, so the session cookie only travels over https.");
   if (liveGenerations()) {
+    if (signupMode() === "open") problems.push("KINEFLARE_SIGNUP must be invite, or unset, when a public server makes real generations. Open sign-up would let anyone spend the budget.");
     const budget = Number(process.env.TREG_DAILY_BUDGET_USD);
     if (!process.env.TREG_DAILY_BUDGET_USD?.trim() || !Number.isFinite(budget) || budget <= 0) {
       problems.push("TREG_DAILY_BUDGET_USD must be set to a positive number of dollars when real generations are on.");
@@ -199,7 +216,7 @@ export function publicConfigProblems(): string[] {
  * to fix, instead of serving people with them. So does any live server whose daily budget is
  * not a number, and any server whose COOKIE_SECURE is neither yes nor no, whose TREG_MODE is
  * neither mock nor live, whose KINEFLARE_DEMO_BILLING or KINEFLARE_PUBLISHING is neither on nor
- * off, or whose KINEFLARE_DEMO_SEED is neither yes nor no.
+ * off, whose KINEFLARE_SIGNUP is neither open nor invite, or whose KINEFLARE_DEMO_SEED is neither yes nor no.
  */
 export function enforcePublicConfig(): void {
   // Checked on every server: with a token set, a misspelt mode once meant real, paid generations.
@@ -232,6 +249,11 @@ export function enforcePublicConfig(): void {
     console.error("[boot] KINEFLARE_DEMO_SEED must be 1 (add the demo accounts and posts to a new data folder) or 0 (leave it empty).");
     process.exit(1);
   }
+  // Also checked on every server: read as unset, a typo could let everyone in.
+  if (signupUnclear()) {
+    console.error("[boot] KINEFLARE_SIGNUP must be open (anyone may make an account) or invite (only with an invitation code).");
+    process.exit(1);
+  }
   // Also checked on every server: read as unset, a typo could leave publishing open to everyone.
   if (publishingUnclear()) {
     console.error("[boot] KINEFLARE_PUBLISHING must be off (what members make stays private to them) or on (they may publish it). Leave it unset to open it only when KINEFLARE_PUBLIC is not set.");
@@ -255,6 +277,7 @@ export function configSummary(): string {
     `super=${process.env.SUPER_MODE === "live" ? "live" : "mock"}`,
     `api-rate-limit=${apiRateLimit()}`,
     `publishing=${publishingOn() ? "on" : "off"}`,
+    `signup=${signupMode()}`,
   ];
   return parts.join(" ");
 }

@@ -97,7 +97,7 @@ def run_one(test: str) -> int:
             if not up:
                 print(f"server did not start. Did you run `npm run build`? Log: {log_path}")
                 return 1
-            code = subprocess.call(command(test), cwd=APP)
+            code = subprocess.call(command(test), cwd=APP, env={**os.environ, "KINEFLARE_DATA_DIR": data, "KINEFLARE_ORIGIN": BASE})
         finally:
             if server.poll() is None:
                 os.killpg(server.pid, signal.SIGTERM)

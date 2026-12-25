@@ -5,9 +5,10 @@ import { badRequest, clientKey, notFound, publicRoute, rateLimit, readJson } fro
 const HOUR = 3_600_000;
 
 /**
- * POST /api/auth/signup  { email, password, name? }   a guest who signs up keeps their work
+ * POST /api/auth/signup  { email, password, name?, invite? }   a guest who signs up keeps their work
  * POST /api/auth/login   { email, password }
  * POST /api/auth/guest                                 a throwaway account, so people can try first
+ * On a server by invitation, signup needs `invite` and guest is refused: 403 invite_required.
  * POST /api/auth/logout
  */
 export const POST = publicRoute<{ action: string }>(async ({ req, user, params }) => {
@@ -19,7 +20,7 @@ export const POST = publicRoute<{ action: string }>(async ({ req, user, params }
       case "signup":
         rateLimit(`signup:${who}`, 10, HOUR);
         body = await readJson(req);
-        next = signUp({ email: body.email, password: body.password, name: body.name }, user);
+        next = signUp({ email: body.email, password: body.password, name: body.name, invite: body.invite }, user);
         break;
       case "login":
         rateLimit(`login:${who}`, 20, HOUR / 4);

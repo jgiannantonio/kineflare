@@ -1,12 +1,14 @@
 "use client";
 
-import { AtSign, Eye, EyeOff, Gift, Info, LockKeyhole } from "lucide-react";
+import { AtSign, Eye, EyeOff, Gift, Info, LockKeyhole, Ticket } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { LogoMark } from "@/components/brand/logo";
 import { loginCopy as c } from "@/content/entry";
 import { errorMessage } from "@/lib/api";
+import { useQueryParam } from "@/lib/browser";
 import { logIn, signUp, useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { Spinner, cn } from "@/ui";
 
 export type LoginMode = "login" | "join";
@@ -58,6 +60,11 @@ export function LoginForm({
   const router = useRouter();
   const { user } = useSession();
   const guest = !!user?.isGuest;
+  const byInvite = useSite().signup === "invite" && mode === "join";
+  // The link `/join?invite=CODE` fills the code in; typing replaces it.
+  const linked = useQueryParam("invite");
+  const [typed, setInvite] = useState<string | null>(null);
+  const invite = typed ?? linked ?? "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -72,7 +79,7 @@ export function LoginForm({
     setBusy(true);
     setProblem(null);
     try {
-      if (mode === "join") await signUp({ email: email.trim(), password });
+      if (mode === "join") await signUp({ email: email.trim(), password, invite: byInvite ? invite.trim() : undefined });
       else await logIn({ email: email.trim(), password });
       const to = safeNext(next);
       onDone?.();
@@ -87,6 +94,27 @@ export function LoginForm({
   return (
     <form onSubmit={submit} noValidate className="flex w-full flex-col" aria-describedby={problem ? `${ids}-err` : undefined}>
       <div className="flex flex-col gap-3">
+        {byInvite ? (
+          <>
+            <p data-invite-note className="pb-1 text-center text-sm leading-5 text-text-secondary">{c.inviteOnly}</p>
+            <label className={field}>
+              <Ticket className="size-5 shrink-0 text-text-tab" strokeWidth={1.5} aria-hidden />
+              <span className="sr-only">{c.inviteCode}</span>
+              <input
+                name="invite"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                value={invite}
+                onChange={(e) => setInvite(e.target.value)}
+                placeholder={c.inviteCode}
+                className="h-6 min-w-0 flex-1 bg-transparent text-text-primary outline-none placeholder:text-text-tab"
+              />
+              <span className="size-5 shrink-0" aria-hidden />
+            </label>
+          </>
+        ) : null}
         <label className={field}>
           <AtSign className="size-5 shrink-0 text-text-tab" strokeWidth={1.5} aria-hidden />
           <span className="sr-only">{c.email}</span>

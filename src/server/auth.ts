@@ -3,9 +3,10 @@ import "server-only";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { GUEST_CREDITS, MILLI, SIGNUP_CREDITS } from "@/config/economy";
-import { cookieSecure } from "./config";
+import { cookieSecure, signupMode } from "./config";
 import { grant } from "./credits";
 import { get, newId, run, tx } from "./db";
+import { checkInvite, requireOpenSignup, spendInvite } from "./invites";
 
 export const SESSION_COOKIE = "px_session";
 const SESSION_DAYS = 30;
@@ -121,6 +122,7 @@ export function userById(id: string): User | null {
 }
 
 export function createGuest(): User {
+  requireOpenSignup();
   return tx(() => {
     const id = newId("usr");
     const tag = randomBytes(3).toString("hex");
@@ -132,9 +134,10 @@ export function createGuest(): User {
 
 /**
  * Creates an account. When `guest` is given, that guest account is upgraded in place,
- * so everything made as a guest is kept.
+ * so everything made as a guest is kept. On a server by invitation, `invite` must be a good code.
  */
-export function signUp(input: { email: unknown; password: unknown; name?: unknown }, guest: User | null): User {
+export function signUp(input: { email: unknown; password: unknown; name?: unknown; invite?: unknown }, guest: User | null): User {
+  const invite = checkInvite(input.invite);
   const email = cleanEmail(input.email);
   const password = cleanPassword(input.password);
   const name = cleanName(input.name, email.split("@")[0]);
@@ -143,11 +146,13 @@ export function signUp(input: { email: unknown; password: unknown; name?: unknow
     const hash = hashPassword(password);
     if (guest?.isGuest) {
       run("UPDATE users SET email = ?, name = ?, handle = ?, password_hash = ?, is_guest = 0 WHERE id = ?", email, name, freeHandle(name), hash, guest.id);
+      spendInvite(invite, guest.id);
       grant(guest.id, "grant", (SIGNUP_CREDITS - GUEST_CREDITS) * MILLI, "Welcome credits");
       return userById(guest.id)!;
     }
     const id = newId("usr");
     run("INSERT INTO users (id, email, handle, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)", id, email, freeHandle(name), name, hash, Date.now());
+    spendInvite(invite, id);
     grant(id, "grant", SIGNUP_CREDITS * MILLI, "Welcome credits");
     return userById(id)!;
   });
@@ -177,7 +182,8 @@ export function userFromToken(token: string): User | null {
     hash,
     now,
   );
-  if (!row) return null;
+  // A guest made while the server was open has no way in once it is by invitation.
+  if (!row || (row.is_guest === 1 && signupMode() === "invite")) return null;
   // "Last active" for the sessions screen. One write a minute per session at most.
   if (now - (row.seen_at ?? 0) > SEEN_EVERY) run("UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?", now, hash);
   return toUser(row);

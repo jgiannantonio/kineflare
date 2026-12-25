@@ -25,6 +25,9 @@ export const loginCopy = {
   brandName: brand.name,
   email: "Email",
   password: "Password",
+  inviteCode: "Invitation code",
+  /** Above the form on a server by invitation. */
+  inviteOnly: `${brand.name} is by invitation for now. An invitation link fills in the code for you.`,
   passwordHintJoin: "Password (8+ characters)",
   showPassword: "Show password",
   hidePassword: "Hide password",

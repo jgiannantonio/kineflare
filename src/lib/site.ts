@@ -6,10 +6,12 @@ import { fetcher } from "./api";
 export interface Site {
   /** True when members may show their work to other people. */
   publishing: boolean;
+  /** `invite` means an account needs an invitation code and there are no guests. */
+  signup: "open" | "invite";
 }
 
 /** Until the answer arrives, nothing that the server might refuse is offered. */
-const UNKNOWN: Site = { publishing: false };
+const UNKNOWN: Site = { publishing: false, signup: "open" };
 
 /** How this server is run. It only changes when the server restarts, so one read is enough. */
 export function useSite(): Site & { ready: boolean } {

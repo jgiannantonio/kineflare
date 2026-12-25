@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR, { mutate } from "swr";
-import { api, fetcher, type SessionUser } from "./api";
+import { ApiError, api, fetcher, type SessionUser } from "./api";
 
 export interface Session {
   /** Null when nobody is signed in. A guest is a real account with `isGuest: true`. */
@@ -11,6 +11,9 @@ export interface Session {
 }
 
 const KEY = "/api/auth/me";
+
+/** Heard by the shell, which opens the sign-in window. */
+export const ASK_SIGN_IN = "kineflare:sign-in";
 
 /**
  * Who is using the app. Pages are static shells, so this is read in the browser.
@@ -47,16 +50,23 @@ export function setBalance(balance: number): Promise<unknown> {
 /**
  * Makes sure there is an account to work as: the signed-in one, or a new guest.
  * Call it before the first write a signed-out visitor makes (Generate, upload, like).
+ * On a server by invitation there are no guests: this opens the sign-in window and fails
+ * with the server's words, which the caller shows where it shows any other error.
  */
 export async function ensureSession(): Promise<Session> {
   const me = await api<Session>(KEY);
   if (me.user) return me;
-  const guest = await api<Session>("/api/auth/guest", { method: "POST" });
-  await setSession(guest);
-  return guest;
+  try {
+    const guest = await api<Session>("/api/auth/guest", { method: "POST" });
+    await setSession(guest);
+    return guest;
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "invite_required") window.dispatchEvent(new Event(ASK_SIGN_IN));
+    throw e;
+  }
 }
 
-export async function signUp(input: { email: string; password: string; name?: string }): Promise<Session> {
+export async function signUp(input: { email: string; password: string; name?: string; invite?: string }): Promise<Session> {
   const s = await api<Session>("/api/auth/signup", { method: "POST", body: input });
   await setSession(s);
   return s;
