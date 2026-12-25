@@ -11,6 +11,7 @@ import { routes } from "@/content/site";
 import { api, errorMessage, fetcher, type Asset, type SessionUser } from "@/lib/api";
 import { useNow } from "@/lib/browser";
 import { refreshSession, setSession, useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { Button, ButtonLink, Popover, PopoverContent, PopoverTrigger, Spinner, Tag, cn } from "@/ui";
 import { AccountFrame } from "./frame";
 import { Card, FIELD, FieldRow, GuestBanner, LoadError, LoadingCard, ROW_LINE, SignInCard, Status, formatDate, formatDateTime } from "./parts";
@@ -459,6 +460,7 @@ function Segmented({ label, value, options, onChange, disabled }: { label: strin
 }
 
 function PreferencesCard({ prefs: initial }: { prefs: Preferences }) {
+  const { publishing } = useSite();
   const ids = useId();
   const [prefs, setPrefs] = useState(initial);
   const [langs, setLangs] = useState<string[]>(Object.keys(languageNames));
@@ -484,9 +486,11 @@ function PreferencesCard({ prefs: initial }: { prefs: Preferences }) {
   };
   return (
     <Card id="preferences" title={prefsCopy.title} hint={prefsCopy.hint}>
-      <FieldRow label={prefsCopy.privacy} help={prefsCopy.privacyHelp}>
-        <Segmented label={prefsCopy.privacy} value={prefs.defaultPrivacy} options={prefsCopy.privacyOptions} onChange={(v) => save({ defaultPrivacy: v as Preferences["defaultPrivacy"] })} disabled={out.busy} />
-      </FieldRow>
+      {publishing ? (
+        <FieldRow label={prefsCopy.privacy} help={prefsCopy.privacyHelp}>
+          <Segmented label={prefsCopy.privacy} value={prefs.defaultPrivacy} options={prefsCopy.privacyOptions} onChange={(v) => save({ defaultPrivacy: v as Preferences["defaultPrivacy"] })} disabled={out.busy} />
+        </FieldRow>
+      ) : null}
       <FieldRow label={prefsCopy.language} htmlFor={`${ids}-lang`}>
         <select
           id={`${ids}-lang`}

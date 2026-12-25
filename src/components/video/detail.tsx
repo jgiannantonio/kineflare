@@ -8,6 +8,7 @@ import { routes } from "@/content/site";
 import { videoCopy as t } from "@/content/video";
 import { ApiError, api, errorMessage, type Asset, type Job } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { jobsKey } from "@/lib/studio";
 import { ButtonLink, Dialog, DialogContent, cn } from "@/ui";
 import { ratioOf } from "./history";
@@ -55,6 +56,7 @@ export function VideoDetail({
   const [publishing, setPublishing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const { member } = useSession();
+  const site = useSite();
 
   function reset(next: boolean) {
     if (!next) {
@@ -210,7 +212,7 @@ export function VideoDetail({
               <RotateCcw className="size-4" strokeWidth={1.5} aria-hidden />
               {t.detail.useSettings}
             </button>
-            {post ? (
+            {!site.publishing ? null : post ? (
               <Link href={`${routes.post}/${post}`} className={action}>
                 <Send className="size-4" strokeWidth={1.5} aria-hidden />
                 {t.detail.viewPost}

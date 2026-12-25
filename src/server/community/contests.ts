@@ -3,8 +3,10 @@ import "server-only";
 import type { User } from "@/server/auth";
 import { all, get, parseJson, run, tx } from "@/server/db";
 import { ApiError, badRequest, notFound } from "@/server/errors";
+import { publishingOn } from "@/server/config";
+import { requirePublishing } from "@/server/visibility";
 import type { MediaType } from "@/registry";
-import { POST_SELECT, decorate, livePost, type Post, type PostRow } from "./posts";
+import { decorate, livePost, postSelect, type Post, type PostRow } from "./posts";
 import { decodeCursor, encodeCursor, requireAccount } from "./shared";
 
 /**
@@ -56,9 +58,12 @@ export function phaseOf(r: ContestRow, now = Date.now()): Phase {
   return "ended";
 }
 
+/** The entries people can see: the rule of `postSelect` (a live, public file by someone who may be shown). */
+const visibleEntries = () => `(SELECT e.* FROM community_contest_entries e JOIN (${postSelect()}) v ON v.id = e.post_id)`;
+
 function toContest(r: ContestRow, viewer: User | null): Contest {
   const phase = phaseOf(r);
-  const entries = get<{ n: number }>("SELECT COUNT(*) AS n FROM community_contest_entries WHERE contest_id = ?", r.id)!.n;
+  const entries = get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${visibleEntries()} WHERE contest_id = ?`, r.id)!.n;
   return {
     id: r.id,
     slug: r.slug,
@@ -69,7 +74,7 @@ function toContest(r: ContestRow, viewer: User | null): Contest {
     kind: r.kind,
     prize: r.prize,
     phase,
-    canEnter: phase === "open",
+    canEnter: phase === "open" && publishingOn(),
     canVote: phase === "open" || phase === "voting",
     opensAt: r.opens_at,
     closesAt: r.closes_at,
@@ -117,7 +122,7 @@ export function listEntries(viewer: User | null, slug: string, sort: "top" | "ne
   const offset = decodeCursor(cursor).o ?? 0;
   const order = sort === "top" ? "e.vote_count DESC, e.created_at ASC" : "e.created_at DESC";
   const rows = all<PostRow & { vote_count: number; entered_at: number }>(
-    `${POST_SELECT.replace("SELECT p.*", "SELECT p.*, e.vote_count, e.created_at AS entered_at")}
+    `${postSelect().replace("SELECT p.*", "SELECT p.*, e.vote_count, e.created_at AS entered_at")}
        JOIN community_contest_entries e ON e.post_id = p.id AND e.contest_id = ?
       ORDER BY ${order} LIMIT ? OFFSET ?`,
     contest.id,
@@ -145,7 +150,7 @@ export function listEntries(viewer: User | null, slug: string, sort: "top" | "ne
 function rankOf(contestId: string, votes: number, enteredAt: number): number {
   return (
     get<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM community_contest_entries WHERE contest_id = ? AND (vote_count > ? OR (vote_count = ? AND created_at < ?))",
+      `SELECT COUNT(*) AS n FROM ${visibleEntries()} WHERE contest_id = ? AND (vote_count > ? OR (vote_count = ? AND created_at < ?))`,
       contestId,
       votes,
       votes,
@@ -155,6 +160,7 @@ function rankOf(contestId: string, votes: number, enteredAt: number): number {
 }
 
 export function enter(user: User, slug: string, postId: unknown): Contest {
+  requirePublishing();
   requireAccount(user, "enter contests");
   if (typeof postId !== "string" || postId.length > 80) throw badRequest("Pick one of your posts to enter.");
   const contest = contestBySlug(slug);
@@ -189,6 +195,7 @@ export function setVote(user: User, slug: string, postId: string, on: boolean): 
   const contest = contestBySlug(slug);
   const entry = get<{ user_id: string }>("SELECT user_id FROM community_contest_entries WHERE contest_id = ? AND post_id = ?", contest.id, postId);
   if (!entry) throw notFound("That entry does not exist.");
+  livePost(postId);
   const phase = phaseOf(contest);
   if (phase !== "open" && phase !== "voting") throw new ApiError(409, "contest_closed", "Voting for this contest is closed.");
   if (entry.user_id === user.id) throw badRequest("You cannot vote for your own entry.");

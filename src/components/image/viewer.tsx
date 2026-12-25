@@ -9,6 +9,7 @@ import { imageCopy } from "@/content/image";
 import { routes } from "@/content/site";
 import { api, errorMessage, type Asset, type Job } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import type { Studio } from "@/lib/studio";
 import { getModel, type ModelDef } from "@/registry";
 import { Button, ButtonLink, Dialog, DialogContent, IconButton, MenuItem, Popover, PopoverContent, PopoverTrigger, Switch, buttonClass, cn } from "@/ui";
@@ -251,6 +252,7 @@ function ShotView({
   onComposer: () => void;
 }) {
   const { job, asset } = shot;
+  const site = useSite();
   const model = getModel(job.modelId);
   const settings = settingsOf(job);
   const tools = editModels(studio);
@@ -398,10 +400,12 @@ function ShotView({
               </PopoverContent>
             </Popover>
           ) : null}
-          <button type="button" aria-expanded={publishing} onClick={() => onPublishing(!publishing)} className={action}>
-            <Send className="size-4" strokeWidth={1.5} aria-hidden />
-            {v.publish}
-          </button>
+          {site.publishing ? (
+            <button type="button" aria-expanded={publishing} onClick={() => onPublishing(!publishing)} className={action}>
+              <Send className="size-4" strokeWidth={1.5} aria-hidden />
+              {v.publish}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {
@@ -414,7 +418,7 @@ function ShotView({
           </button>
         </div>
 
-        {publishing ? <Publish asset={asset} onDone={() => onPublishing(false)} /> : null}
+        {site.publishing && publishing ? <Publish asset={asset} onDone={() => onPublishing(false)} /> : null}
       </aside>
     </>
   );

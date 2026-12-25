@@ -1,0 +1,18 @@
+"use client";
+
+import useSWR from "swr";
+import { fetcher } from "./api";
+
+export interface Site {
+  /** True when members may show their work to other people. */
+  publishing: boolean;
+}
+
+/** Until the answer arrives, nothing that the server might refuse is offered. */
+const UNKNOWN: Site = { publishing: false };
+
+/** How this server is run. It only changes when the server restarts, so one read is enough. */
+export function useSite(): Site & { ready: boolean } {
+  const { data } = useSWR<Site>("/api/site", fetcher, { revalidateOnFocus: false, revalidateIfStale: false });
+  return { ...(data ?? UNKNOWN), ready: !!data };
+}

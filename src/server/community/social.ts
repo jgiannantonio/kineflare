@@ -3,6 +3,7 @@ import "server-only";
 import type { User } from "@/server/auth";
 import { all, get, newId, run, tx } from "@/server/db";
 import { ApiError, badRequest, notFound } from "@/server/errors";
+import { requirePublishing, shownMember } from "@/server/visibility";
 import { authorOf, livePost } from "./posts";
 import { DAY, decodeCursor, encodeCursor, nameOf, requireAccount, tell } from "./shared";
 
@@ -104,12 +105,13 @@ function toComment(r: CommentRow, viewer: User | null): Comment {
 export function listComments(viewer: User | null, postId: string, limit: number, cursor: string | null): { comments: Comment[]; nextCursor: string | null } {
   const post = livePost(postId);
   const c = decodeCursor(cursor);
-  const rows = all<CommentRow>(`${COMMENT_SELECT} WHERE c.post_id = ? AND c.seq > ? ORDER BY c.seq LIMIT ?`, post.id, c.s ?? 0, limit + 1);
+  const rows = all<CommentRow>(`${COMMENT_SELECT} WHERE c.post_id = ? AND ${shownMember("u")} AND c.seq > ? ORDER BY c.seq LIMIT ?`, post.id, c.s ?? 0, limit + 1);
   const page = rows.slice(0, limit);
   return { comments: page.map((r) => toComment(r, viewer)), nextCursor: rows.length > limit ? encodeCursor({ s: page[page.length - 1].seq }) : null };
 }
 
 export function addComment(user: User, postId: string, rawBody: unknown): Comment {
+  requirePublishing();
   requireAccount(user, "comment");
   if (typeof rawBody !== "string") throw badRequest("Write a comment first.");
   const body = rawBody.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();

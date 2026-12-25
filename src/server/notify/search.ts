@@ -3,6 +3,7 @@ import "server-only";
 import { models, type ModelDef } from "@/registry";
 import { assetsOfJobs, toAsset, type AssetRow } from "@/server/assets";
 import { all, db, get, run, type Param } from "@/server/db";
+import { shownMember } from "@/server/visibility";
 
 /**
  * One search box over models, the member's files, generations and folders, and public posts.
@@ -205,7 +206,7 @@ function assetItem(type: "files" | "posts", r: Hit, match: Match): SearchItem {
 }
 
 function searchAssets(type: "files" | "posts", q: string, userId: string | null) {
-  const rows = type === "files" ? assetCandidates(q, "a.user_id = ?", [userId!]) : assetCandidates(q, "a.is_public = 1", []);
+  const rows = type === "files" ? assetCandidates(q, "a.user_id = ?", [userId!]) : assetCandidates(q, `a.is_public = 1 AND ${shownMember("u")}`, []);
   const out: SearchItem[] = [];
   for (const r of rows) {
     const match = matchOf(q, r.title, [r.prompt]);

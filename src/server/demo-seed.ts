@@ -125,7 +125,7 @@ export function ensureDemoSeed(): void {
       for (const m of members) {
         const userId = ids.get(m.handle)!;
         const avatar = avatars.get(m.handle)!;
-        run("INSERT INTO users (id, handle, name, bio, avatar_asset_id, created_at) VALUES (?, ?, ?, ?, ?, ?)", userId, m.handle, m.name, m.bio, avatar.id, joined);
+        run("INSERT INTO users (id, handle, name, bio, avatar_asset_id, created_at, is_sample) VALUES (?, ?, ?, ?, ?, ?, 1)", userId, m.handle, m.name, m.bio, avatar.id, joined);
         addAsset(userId, avatar, m.name, "", null, {}, joined, null);
       }
       for (const a of members) {

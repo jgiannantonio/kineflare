@@ -9,6 +9,6 @@ export const GET = publicRoute<{ handle: string }>(({ req, user, params }) => {
   if (sort !== "new" && sort !== "top") throw badRequest("Unknown sort.");
   const kind = (["image", "video", "audio"] as const).find((k) => k === q.get("kind"));
   if (q.get("kind") && !kind) throw badRequest("Unknown kind.");
-  const member = memberByHandle(params.handle);
+  const member = memberByHandle(params.handle, user);
   return listFeed(user, { tab: sort, period: "all", kind, authorId: member.id, limit: intParam(req, "limit", 24, 1, 60), cursor: q.get("cursor") });
 });

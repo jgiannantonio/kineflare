@@ -7,11 +7,13 @@ import type { MediaType } from "@/registry/types";
 import { all, dataDir, get, newId, parseJson, run, type Param } from "./db";
 import { ApiError, badRequest, notFound } from "./errors";
 import { ffprobe, imageSize, mp4Probe, sniff, wavDuration, writePoster } from "./media";
+import { isShown, requirePublishing } from "./visibility";
 
 /**
  * The asset store: every picture, clip and sound a member uploads or generates.
  * Files live on disk under `data/assets/<userId>/`, rows in the `assets` table.
- * An asset is private to its owner unless `is_public` is set.
+ * An asset is private to its owner unless `is_public` is set and its owner may be shown to
+ * others (`visibility.ts`).
  */
 
 export interface AssetRow {
@@ -192,9 +194,11 @@ export function ownedAsset(userId: string, id: string): AssetRow {
 /** An asset this viewer may see: their own, one that was published, or a member's profile picture. */
 export function visibleAsset(viewerId: string | null, id: string): AssetRow {
   const row = assetById(id);
-  if (row && (row.user_id === viewerId || row.is_public === 1)) return row;
+  if (row && row.user_id === viewerId) return row;
+  if (!row || !isShown(row.user_id)) throw notFound("That file does not exist.");
+  if (row.is_public === 1) return row;
   // A profile picture is shown to everyone, for as long as its owner keeps it as their picture.
-  if (row?.kind === "image" && get("SELECT 1 FROM users WHERE id = ? AND avatar_asset_id = ?", row.user_id, id)) return row;
+  if (row.kind === "image" && get("SELECT 1 FROM users WHERE id = ? AND avatar_asset_id = ?", row.user_id, id)) return row;
   throw notFound("That file does not exist.");
 }
 
@@ -244,6 +248,7 @@ export interface AssetPatch {
 }
 
 export function patchAsset(userId: string, id: string, patch: AssetPatch): AssetRow {
+  if (patch.isPublic) requirePublishing();
   const row = ownedAsset(userId, id);
   if (patch.title !== undefined) run("UPDATE assets SET title = ? WHERE id = ?", patch.title.trim().slice(0, 200), id);
   if (patch.favorite !== undefined) run("UPDATE assets SET favorite = ? WHERE id = ?", patch.favorite ? 1 : 0, id);

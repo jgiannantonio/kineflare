@@ -5,13 +5,15 @@ import type { User } from "@/server/auth";
 import { all, get, newId, parseJson, run, tx, type Param } from "@/server/db";
 import { ApiError, badRequest, notFound } from "@/server/errors";
 import { getJob } from "@/server/jobs";
+import { requirePublishing, shownMember } from "@/server/visibility";
 import { getModel, type MediaType, type Values } from "@/registry";
 import { DAY, HOUR, cleanTags, decodeCursor, encodeCursor, optionalText, requireAccount } from "./shared";
 
 /**
  * Posts: a member's generated file, shown in public with a title, description and tags.
  * A post is visible while its row exists AND the asset is still public and not deleted,
- * so removing or un-publicising the file in the library also hides the post.
+ * so removing or un-publicising the file in the library also hides the post. Its author must
+ * also be someone others may see: see `visibility.ts`.
  */
 
 export const TITLE_MAX = 120;
@@ -49,12 +51,12 @@ export interface PostRow {
 }
 
 /** Every read of posts goes through this, so the visibility rule lives in one place. */
-export const POST_SELECT = `
+export const postSelect = () => `
   SELECT p.*, a.mime, a.width, a.height, a.duration, a.poster_path, a.prompt, a.params, a.job_id,
          u.handle, u.name, u.avatar_asset_id
     FROM community_posts p
     JOIN assets a ON a.id = p.asset_id AND a.deleted_at IS NULL AND a.is_public = 1
-    JOIN users u ON u.id = p.user_id`;
+    JOIN users u ON u.id = p.user_id AND ${shownMember("u")}`;
 
 export interface Author {
   id: string;
@@ -96,6 +98,14 @@ export function decorate(rows: PostRow[], viewer: User | null): Post[] {
   for (const t of all<{ post_id: string; tag: string }>(`SELECT post_id, tag FROM community_post_tags WHERE post_id IN (${marks(ids.length)}) ORDER BY tag`, ...ids)) {
     tags.set(t.post_id, [...(tags.get(t.post_id) ?? []), t.tag]);
   }
+  // Counted from the comments people can see, so the number always matches the thread.
+  const comments = new Map(
+    all<{ post_id: string; n: number }>(
+      `SELECT c.post_id, COUNT(*) AS n FROM community_comments c JOIN users u ON u.id = c.user_id AND ${shownMember("u")}
+        WHERE c.post_id IN (${marks(ids.length)}) GROUP BY c.post_id`,
+      ...ids,
+    ).map((r) => [r.post_id, r.n]),
+  );
   let liked = new Set<string>();
   let saved = new Set<string>();
   let following = new Set<string>();
@@ -122,7 +132,7 @@ export function decorate(rows: PostRow[], viewer: User | null): Post[] {
       model: r.model_id ? { id: r.model_id, name: model?.name ?? r.model_id } : null,
       allowRecreate: r.allow_recreate === 1,
       prompt: r.allow_recreate === 1 || isAuthor ? r.prompt : null,
-      counts: { likes: r.like_count, saves: r.save_count, comments: r.comment_count, views: r.view_count },
+      counts: { likes: r.like_count, saves: r.save_count, comments: comments.get(r.id) ?? 0, views: r.view_count },
       viewer: viewer ? { liked: liked.has(r.id), saved: saved.has(r.id), followingAuthor: following.has(r.user_id), isAuthor } : null,
       publishedAt: r.published_at,
       updatedAt: r.updated_at,
@@ -132,7 +142,7 @@ export function decorate(rows: PostRow[], viewer: User | null): Post[] {
 
 /** A post anyone may see, or a 404. */
 export function livePost(id: string): PostRow {
-  const row = get<PostRow>(`${POST_SELECT} WHERE p.id = ?`, id);
+  const row = get<PostRow>(`${postSelect()} WHERE p.id = ?`, id);
   if (!row) throw notFound("That post does not exist.");
   return row;
 }
@@ -159,6 +169,7 @@ export interface PublishInput {
 }
 
 export function publish(user: User, input: PublishInput): Post {
+  requirePublishing();
   requireAccount(user, "publish");
   if (typeof input.assetId !== "string" || input.assetId.length > 80) throw badRequest("Pick a file to publish.");
   const title = optionalText(input.title, "title", TITLE_MAX) ?? "";
@@ -193,6 +204,7 @@ export function publish(user: User, input: PublishInput): Post {
 }
 
 export function editPost(user: User, id: string, input: PublishInput): Post {
+  requirePublishing();
   const row = ownedPost(user.id, id);
   const title = optionalText(input.title, "title", TITLE_MAX);
   const description = optionalText(input.description, "description", DESCRIPTION_MAX);
@@ -274,7 +286,7 @@ export function listFeed(viewer: User | null, q: FeedQuery): { posts: Post[]; ne
   let next: string | null = null;
   if (q.tab === "new" || q.tab === "following") {
     if (c.s) (where.push("p.seq < ?"), params.push(c.s));
-    rows = all<PostRow>(`${POST_SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY p.seq DESC LIMIT ?`, ...params, q.limit + 1);
+    rows = all<PostRow>(`${postSelect()} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY p.seq DESC LIMIT ?`, ...params, q.limit + 1);
     if (rows.length > q.limit) {
       rows = rows.slice(0, q.limit);
       next = encodeCursor({ s: rows[rows.length - 1].seq });
@@ -292,7 +304,7 @@ export function listFeed(viewer: User | null, q: FeedQuery): { posts: Post[]; ne
       orderParams.push(now);
     }
     rows = all<PostRow>(
-      `${POST_SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY ${order} LIMIT ? OFFSET ?`,
+      `${postSelect()} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY ${order} LIMIT ? OFFSET ?`,
       ...params,
       ...orderParams,
       q.limit + 1,
@@ -314,7 +326,7 @@ export function getPost(viewer: User | null, id: string): Post {
 export function listSaved(viewer: User, limit: number, cursor: string | null): { posts: Post[]; nextCursor: string | null } {
   const c = decodeCursor(cursor);
   const rows = all<PostRow & { saved_at: number }>(
-    `${POST_SELECT.replace("SELECT p.*", "SELECT p.*, s.created_at AS saved_at")}
+    `${postSelect().replace("SELECT p.*", "SELECT p.*, s.created_at AS saved_at")}
        JOIN community_saves s ON s.post_id = p.id AND s.user_id = ?
       WHERE s.created_at < ?
       ORDER BY s.created_at DESC LIMIT ?`,
@@ -333,6 +345,7 @@ export function popularTags(limit: number): { tag: string; posts: number }[] {
        FROM community_post_tags t
        JOIN community_posts p ON p.id = t.post_id
        JOIN assets a ON a.id = p.asset_id AND a.deleted_at IS NULL AND a.is_public = 1
+       JOIN users u ON u.id = p.user_id AND ${shownMember("u")}
       GROUP BY t.tag ORDER BY posts DESC, t.tag LIMIT ?`,
     limit,
   );
@@ -344,6 +357,7 @@ export function postedModels(): { id: string; name: string; posts: number }[] {
     `SELECT p.model_id, COUNT(*) AS posts
        FROM community_posts p
        JOIN assets a ON a.id = p.asset_id AND a.deleted_at IS NULL AND a.is_public = 1
+       JOIN users u ON u.id = p.user_id AND ${shownMember("u")}
       WHERE p.model_id IS NOT NULL
       GROUP BY p.model_id ORDER BY posts DESC`,
   )

@@ -7,6 +7,7 @@ import { communityWords as w, communityViews, type CommunityView } from "@/conte
 import { routes } from "@/content/site";
 import { useQueryParam } from "@/lib/browser";
 import { useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { Button, ButtonLink } from "@/ui";
 import { Avatar, EmptyState, profileHref } from "./bits";
 import { Featured } from "./featured";
@@ -21,7 +22,10 @@ function isView(v: string | null): v is CommunityView {
   return communityViews.some((c) => c.view === v);
 }
 
+/** Drawn only where the server lets members publish. */
 function ShareButton({ onClick }: { onClick: () => void }) {
+  const { publishing } = useSite();
+  if (!publishing) return null;
   return (
     <Button variant="white" size="pill" onClick={onClick} className="gap-1">
       <Plus className="size-4" strokeWidth={1.5} aria-hidden />
@@ -141,8 +145,9 @@ export function CommunityPage() {
   const [view, setView] = useState<CommunityView | null>(null);
   const [publishChoice, setPublishing] = useState<boolean | null>(null);
   const current: CommunityView = view ?? (isView(q) ? q : "discover");
+  const site = useSite();
   const wantsPublish = useQueryParam("publish") === "1";
-  const publishing = publishChoice ?? wantsPublish;
+  const publishing = site.publishing && (publishChoice ?? wantsPublish);
   useEffect(() => {
     const onPop = () => setView(null);
     window.addEventListener("popstate", onPop);

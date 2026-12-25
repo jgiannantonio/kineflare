@@ -5,6 +5,8 @@
 
 export const communityWords = {
   wordmark: "Community",
+  /** Said where a button to share would be, on a server that keeps publishing closed. */
+  closed: "Publishing is closed on this site. What you make stays private to you.",
   featured: {
     label: "Featured this week",
     open: "Open post",
@@ -78,6 +80,7 @@ export const communityWords = {
     commentPlaceholder: "Say something kind",
     commentSend: "Post",
     commentSignIn: "Create a free account to comment.",
+    commentsClosed: "Comments are closed on this site.",
     delete: "Delete",
     views: "views",
     notFound: "This post is not here anymore.",
@@ -101,6 +104,7 @@ export const communityWords = {
     emptyMembers: "Nobody here yet.",
     notFound: "There is no member with that name.",
     you: "This is you",
+    onlyYou: "This is you. Only you can see this page.",
   },
   contests: {
     title: "Contests",

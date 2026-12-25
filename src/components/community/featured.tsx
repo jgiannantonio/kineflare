@@ -6,6 +6,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { communityWords as w } from "@/content/community";
 import { fetcher } from "@/lib/api";
+import { useSite } from "@/lib/site";
 import { Artwork, cn } from "@/ui";
 import { Avatar, ErrorLine, postHref, profileHref } from "./bits";
 import { PostMedia } from "./post-tile";
@@ -29,6 +30,7 @@ function Side({ post, slot, className, fade }: { post?: Post; slot: string; clas
  */
 export function Featured({ onPublish }: { onPublish: () => void }) {
   const { data, error, isLoading, mutate } = useSWR<PostPage>("/api/explore?tab=trending&limit=3", fetcher);
+  const { publishing } = useSite();
   const [pick, setPick] = useState(0);
   const posts = data?.posts ?? [];
   const n = posts.length;
@@ -51,7 +53,7 @@ export function Featured({ onPublish }: { onPublish: () => void }) {
                   {main ? main.title || w.featured.label : w.featured.emptyTitle}
                 </h2>
                 <p className="line-clamp-2 hidden w-full max-w-[472px] text-sm leading-5 font-medium text-[#FFFFFF80] md:block">
-                  {main ? main.description || main.prompt || "" : w.featured.emptyBody}
+                  {main ? main.description || main.prompt || "" : publishing ? w.featured.emptyBody : w.closed}
                 </p>
               </div>
               <div className="flex items-center gap-[23px]">
@@ -63,7 +65,7 @@ export function Featured({ onPublish }: { onPublish: () => void }) {
                     <ArrowUpRight className="size-5" strokeWidth={1.5} aria-hidden />
                     {w.featured.open}
                   </Link>
-                ) : (
+                ) : !publishing ? null : (
                   <button
                     type="button"
                     onClick={onPublish}

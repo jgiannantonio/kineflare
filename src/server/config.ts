@@ -82,6 +82,25 @@ function demoSeedUnclear(): boolean {
   return word(v) !== "" && !on(v) && !off(v);
 }
 
+/**
+ * True when members may show their work to other people: posts, comments, contest entries,
+ * public files and profile pages. `KINEFLARE_PUBLISHING` is on or off. Left unset, it is closed
+ * on a public server and open on a private one. The rules that follow from it live in
+ * `visibility.ts`.
+ */
+export function publishingOn(): boolean {
+  const v = process.env.KINEFLARE_PUBLISHING;
+  if (off(v)) return false;
+  if (on(v)) return true;
+  return !isPublicDeployment();
+}
+
+/** True when KINEFLARE_PUBLISHING holds something that is neither on nor off (a typo such as `of`). */
+function publishingUnclear(): boolean {
+  const v = process.env.KINEFLARE_PUBLISHING;
+  return word(v) !== "" && !on(v) && !off(v);
+}
+
 /** What `TREG_DAILY_BUDGET_USD` falls back to when it is not set. */
 const DEFAULT_DAILY_BUDGET_USD = 10;
 
@@ -179,8 +198,8 @@ export function publicConfigProblems(): string[] {
  * Called once at start-up. A public server with unsafe settings stops here with a list of what
  * to fix, instead of serving people with them. So does any live server whose daily budget is
  * not a number, and any server whose COOKIE_SECURE is neither yes nor no, whose TREG_MODE is
- * neither mock nor live, whose KINEFLARE_DEMO_BILLING is neither on nor off, or whose
- * KINEFLARE_DEMO_SEED is neither yes nor no.
+ * neither mock nor live, whose KINEFLARE_DEMO_BILLING or KINEFLARE_PUBLISHING is neither on nor
+ * off, or whose KINEFLARE_DEMO_SEED is neither yes nor no.
  */
 export function enforcePublicConfig(): void {
   // Checked on every server: with a token set, a misspelt mode once meant real, paid generations.
@@ -213,6 +232,11 @@ export function enforcePublicConfig(): void {
     console.error("[boot] KINEFLARE_DEMO_SEED must be 1 (add the demo accounts and posts to a new data folder) or 0 (leave it empty).");
     process.exit(1);
   }
+  // Also checked on every server: read as unset, a typo could leave publishing open to everyone.
+  if (publishingUnclear()) {
+    console.error("[boot] KINEFLARE_PUBLISHING must be off (what members make stays private to them) or on (they may publish it). Leave it unset to open it only when KINEFLARE_PUBLIC is not set.");
+    process.exit(1);
+  }
   const problems = publicConfigProblems();
   if (problems.length > 0) {
     console.error(`[boot] KINEFLARE_PUBLIC is set, but this server is not ready to be public:\n  - ${problems.join("\n  - ")}`);
@@ -230,6 +254,7 @@ export function configSummary(): string {
     `secure-cookie=${cookieSecure() ? "yes" : "no"}`,
     `super=${process.env.SUPER_MODE === "live" ? "live" : "mock"}`,
     `api-rate-limit=${apiRateLimit()}`,
+    `publishing=${publishingOn() ? "on" : "off"}`,
   ];
   return parts.join(" ");
 }

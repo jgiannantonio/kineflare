@@ -8,6 +8,7 @@ import useSWRInfinite from "swr/infinite";
 import { communityWords as w } from "@/content/community";
 import { routes } from "@/content/site";
 import { api, errorMessage, fetcher } from "@/lib/api";
+import { useSite } from "@/lib/site";
 import { Artwork, Button, ButtonLink, cn } from "@/ui";
 import { Avatar, EmptyState, ErrorLine, count, day, profileHref, useGate } from "./bits";
 import { PagedGrid, Pill, usePagedPosts } from "./feed";
@@ -60,6 +61,7 @@ function Members({ handle, which }: { handle: string; which: "followers" | "foll
 
 function Loaded({ initial }: { initial: Profile }) {
   const gate = useGate();
+  const { publishing, ready } = useSite();
   const [p, setP] = useState(initial);
   const [tab, setTab] = useState<Tab>("posts");
   const [sort, setSort] = useState<"new" | "top">("new");
@@ -121,12 +123,14 @@ function Loaded({ initial }: { initial: Profile }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {self ? (
-              <span className="text-sm leading-5 text-text-tab">{w.profile.you}</span>
+              <span className="text-sm leading-5 text-text-tab">{ready && !publishing ? w.profile.onlyYou : w.profile.you}</span>
             ) : (
               <>
-                <Button variant={p.viewer?.following ? "outline" : "white"} size="md" onClick={follow}>
-                  {p.viewer?.following ? w.profile.unfollow : w.profile.follow}
-                </Button>
+                {publishing || p.viewer?.following ? (
+                  <Button variant={p.viewer?.following ? "outline" : "white"} size="md" onClick={follow}>
+                    {p.viewer?.following ? w.profile.unfollow : w.profile.follow}
+                  </Button>
+                ) : null}
                 <Button variant="soft" size="md" onClick={hide} aria-pressed={!!p.viewer?.hidden}>
                   <EyeOff className="size-4" strokeWidth={1.5} aria-hidden />
                   {p.viewer?.hidden ? w.profile.unhide : w.profile.hide}
@@ -183,7 +187,7 @@ function Loaded({ initial }: { initial: Profile }) {
               <EmptyState
                 text={w.profile.empty}
                 action={
-                  self ? (
+                  self && publishing ? (
                     <ButtonLink href={`${routes.community}?publish=1`} variant="white" size="pill">
                       {w.publish.button}
                     </ButtonLink>

@@ -11,6 +11,9 @@ A test that has to start and kill the server itself (a crash test) says so with
 the line `Runner: own-server` near its top. It gets no server from here and is
 called as `python3 <test> <app-root> <data-dir> <port>` instead.
 
+A test that needs one setting changed says so near its top with a line such as
+`Runner: env KINEFLARE_PUBLISHING=off KINEFLARE_DEMO_SEED=1`.
+
 A browser walk-through is a `.mjs` file under tests/ui/. It is called as
 `node <test> <base-url> <out-dir> [width height]` and saves its screenshots in
 `ui-shots/<name>/`. Set UI_SIZE="390 844" to run it at phone size; those
@@ -18,6 +21,7 @@ screenshots go to `ui-shots/<name>-390/`. It needs Chrome (set CHROME_BIN if it
 is not in a usual place) and always uses a throwaway browser profile.
 """
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -34,6 +38,13 @@ BASE = f"http://127.0.0.1:{PORT}"
 def hosts_itself(test: str) -> bool:
     with open(test, encoding="utf-8") as source:
         return "runner: own-server" in source.read(800).lower()
+
+
+def settings(test: str) -> dict[str, str]:
+    """The server settings a test asks for with its `Runner: env` line."""
+    with open(test, encoding="utf-8") as source:
+        line = re.search(r"runner: env (.+)", source.read(800), re.IGNORECASE)
+    return dict(pair.split("=", 1) for pair in line[1].split()) if line else {}
 
 
 def command(test: str) -> list[str]:
@@ -60,6 +71,7 @@ def run_one(test: str) -> int:
     env.update(TREG_MODE="mock", SUPER_MODE="mock", KINEFLARE_DATA_DIR=data, KINEFLARE_DEMO_BILLING="1")
     # tests/developer.py receives webhooks on 127.0.0.1; without this its delivery checks are skipped.
     env.update(KINEFLARE_ALLOW_LOCAL_WEBHOOKS="1")
+    env.update(settings(test))
     if hosts_itself(test):
         os.makedirs(os.path.join(data, "logs"))
         own = [sys.executable, test, APP, os.path.join(data, "data"), PORT]
