@@ -94,7 +94,7 @@ export interface AppDef {
   status: AppStatus;
   /** Why a `soon` app cannot run yet. */
   note?: string;
-  badge?: "new" | "trending";
+  badge?: "new" | "pick";
   /** `YYYY-MM-DD`, for the "new" sort. */
   added: string;
 }

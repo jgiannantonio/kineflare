@@ -4,14 +4,14 @@ import { Accordion } from "radix-ui";
 import { ChevronDown } from "lucide-react";
 import { pricingCopy as t } from "@/content/pricing";
 
-export function Faq() {
+export function Faq({ onSale }: { onSale: boolean }) {
   return (
     <section id="faq" aria-labelledby="faq-title" className="mx-auto flex w-full max-w-[640px] flex-col items-center gap-8 pt-[60px]">
       <h2 id="faq-title" className="text-center font-display text-[28px] leading-9 font-bold text-text-primary sm:text-4xl sm:leading-[44px]">
         {t.faq.title}
       </h2>
       <Accordion.Root type="single" collapsible className="flex w-full flex-col gap-3">
-        {t.faq.items.map((item, i) => (
+        {(onSale ? t.faq.items : t.faq.closed).map((item, i) => (
           <Accordion.Item
             key={item.q}
             value={`q${i}`}

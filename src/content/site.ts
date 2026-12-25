@@ -86,7 +86,7 @@ export const navPrimary: NavLink[] = [
 /** Right of the divider: the studios. */
 export const navStudios: NavLink[] = [
   { id: "cinema", href: routes.cinema, label: "Cinema Studio" },
-  { id: "remix", href: routes.remix, label: "Remix", tag: { label: "Top", tone: "brand" } },
+  { id: "remix", href: routes.remix, label: "Remix" },
   { id: "horizon", href: routes.horizon, label: "Horizon", tag: { label: "Soon", tone: "neutral" } },
   { id: "contests", href: routes.contests, label: "Contests", chrome: true },
   { id: "shorts", href: routes.shorts, label: "Shorts", tag: { label: "New", tone: "neutral" } },
@@ -94,10 +94,10 @@ export const navStudios: NavLink[] = [
 ];
 
 /**
- * Shown beside "Pricing" and "Upgrade". It is the real saving from paying yearly
- * (ten months charged for twelve, see src/server/account/plans.ts). Empty hides it.
+ * Shown beside "Pricing" and "Upgrade". Empty hides it. Nobody can pay for a plan yet, so
+ * there is no saving to advertise.
  */
-export const pricingBadge = "-17%";
+export const pricingBadge: string = "";
 
 /**
  * The strip above the nav. It counts down to `endsAt` and removes itself after that.
@@ -108,7 +108,7 @@ export const pricingBadge = "-17%";
  * To run a new offer, add a migration with the new code and change `id`, `code` and `endsAt`.
  */
 export const promo = {
-  enabled: true,
+  enabled: false,
   /** Change this when the offer changes, so people who closed the last one see the new one. */
   id: "launch-week-2026-11",
   endsAt: "2026-11-20T08:00:00Z",

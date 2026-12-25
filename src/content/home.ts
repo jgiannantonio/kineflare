@@ -17,7 +17,7 @@ export interface HomeSlide {
 
 /** The hero carousel. Each slide points at one of Kineflare's own studios or pages. */
 export const heroSlides: HomeSlide[] = [
-  { id: "image", title: `${brand.name} Image`, sub: "Every image model in one composer, with the price shown first.", href: routes.image, art: "home/slide-image" },
+  { id: "image", title: `${brand.name} Image`, sub: "Many image models in one composer, with the price shown first.", href: routes.image, art: "home/slide-image" },
   { id: "video", title: `${brand.name} Video`, sub: "Turn a line of text or a still into a moving shot.", href: routes.video, art: "home/slide-video" },
   { id: "cinema", title: "Cinema Studio", sub: "Plan the scene, set the camera, then roll.", href: routes.cinema, art: "home/slide-cinema" },
   { id: "remix", title: `${brand.name} Remix`, sub: "One upload in, as many takes as you like out.", href: routes.remix, art: "home/slide-remix" },
@@ -46,10 +46,13 @@ export const promoCard = {
   after: {
     lineOne: "Start free",
     lineTwo: "No card needed",
-    body: "Make an account in a few seconds and try every studio. See the price of each generation before you press Generate.",
+    body: "Make an account and try the studios. See the price of each generation before you press Generate.",
     cta: "Create your free account",
+    /** On a server by invitation. */
+    inviteBody: "Accounts are by invitation for now. An invitation link makes one, and the price of each generation shows before you press Generate.",
+    inviteCta: "I have an invitation",
     /** For someone who already has an account. */
-    memberBody: "Every studio is open to you. See the price of each generation before you press Generate.",
+    memberBody: "The studios are open to you. See the price of each generation before you press Generate.",
     memberCta: "Start creating",
   },
 };
@@ -66,12 +69,12 @@ export interface FeatureTile {
 
 /** The six tiles beside the offer card. */
 export const featureTiles: FeatureTile[] = [
-  { id: "remix", title: `${brand.name} Remix`, sub: "One clip, many takes", href: routes.remix, icon: "remix", tag: { label: "Top", tone: "brand" } },
+  { id: "remix", title: `${brand.name} Remix`, sub: "One clip, many takes", href: routes.remix, icon: "remix" },
   { id: "video", title: `${brand.name} Video`, sub: "Text and stills into motion", href: routes.video, icon: "video" },
   { id: "supercomputer", title: "Supercomputer", sub: "An agent that runs whole projects", href: routes.supercomputer, icon: "supercomputer" },
   { id: "cinema", title: "Cinema Studio", sub: "Shots with real camera moves", href: routes.cinema, icon: "cinema" },
   { id: "mcp", title: `${brand.name} MCP`, sub: "Generate from the assistant you already use", href: routes.mcp, icon: "mcp" },
-  { id: "horizon", title: `${brand.name} Horizon`, sub: "A new way to edit, in the works", href: routes.horizon, icon: "horizon", tag: { label: "Soon", tone: "neutral" } },
+  { id: "horizon", title: `${brand.name} Horizon`, sub: "Long-form video, not open yet", href: routes.horizon, icon: "horizon", tag: { label: "Soon", tone: "neutral" } },
 ];
 
 /** The big black MCP panel. */
@@ -122,7 +125,7 @@ export const feedSections: Record<string, FeedSectionDef> = {
   shorts: {
     id: "shorts",
     title: `${brand.name} Shorts`,
-    sub: "Short vertical videos the community made this week. Hover one to play it, then make your own.",
+    sub: "Short vertical videos shared here. Hover one to play it, then make your own.",
     look: "shorts",
     query: { tab: "trending", kind: "video" },
     more: { label: "Make a short", href: routes.shorts },
@@ -130,8 +133,8 @@ export const feedSections: Record<string, FeedSectionDef> = {
   },
   trending: {
     id: "trending",
-    title: "Trending in the community",
-    sub: "What people are liking, saving and talking about right now. Open any piece to see how it was made.",
+    title: "Trending posts",
+    sub: "Shared work with the most recent likes and saves. Open any piece to see its model.",
     look: "mosaic",
     query: { tab: "trending" },
     more: { label: "Open Explore", href: routes.explore },
@@ -144,7 +147,7 @@ export const feedSections: Record<string, FeedSectionDef> = {
   fresh: {
     id: "fresh",
     title: "Fresh from the community",
-    sub: "The newest work, with the prompt and model behind each piece",
+    sub: "The newest shared work",
     look: "wide",
     query: { tab: "new" },
     more: { label: "Explore community", href: routes.explore },
@@ -170,8 +173,8 @@ export const feedSections: Record<string, FeedSectionDef> = {
   },
   month: {
     id: "month",
-    title: "Best of the month",
-    sub: "The most liked work of the last thirty days",
+    title: "Most liked this month",
+    sub: "Shared work from the last thirty days",
     look: "masonry",
     query: { tab: "top", period: "month" },
     more: { label: "View the top of the month", href: `${routes.explore}?tab=top&period=month` },
@@ -179,9 +182,15 @@ export const feedSections: Record<string, FeedSectionDef> = {
   },
 };
 
-/** A section for one of the models people use most. Only drawn when that model has posts. */
+/** Under every feed heading on a server that keeps publishing closed: only samples are shown there. */
+export const feedClosed = `Sample work that comes with ${brand.name}. Publishing is closed on this site.`;
+
+/** In place of an empty feed's own words there, since nobody can fill it. */
+export const feedClosedEmpty = "There are no samples of this kind.";
+
+/** A section for one of the models with the most posts. Only drawn when that model has posts. */
 export const modelSection = {
-  sub: (posts: number) => `Made with this model by the community: ${new Intl.NumberFormat("en").format(posts)} ${posts === 1 ? "post" : "posts"}`,
+  sub: (posts: number) => `Posts that name this model: ${new Intl.NumberFormat("en").format(posts)}`,
   more: (name: string) => `View all of ${name}`,
 };
 
@@ -190,14 +199,14 @@ export const banners = {
   canvas: {
     eyebrow: "New feature",
     lines: ["One canvas.", "Every step."],
-    sub: ["Moodboards, chained steps and shared boards,", "all on one canvas"],
+    sub: ["Moodboards and chained steps,", "all on one canvas"],
     cta: { label: "Try Canvas", href: routes.canvas },
     art: "home/banner-canvas",
   },
   cinema: {
     tag: "Cinema Studio",
     lines: ["Same cast", "every scene"],
-    sub: "Set your characters once. Every shot keeps them.",
+    sub: "Set your characters once and use them in every shot.",
     cta: { label: "Open Cinema", href: routes.cinema },
     art: "home/banner-cinema",
   },
@@ -227,7 +236,7 @@ export const moreFeatures = {
     { label: "Guide", href: routes.guide },
     { label: "What's new", href: routes.whatsNew },
     { label: "Pricing", href: routes.pricing },
-    { label: "Enterprise", href: routes.enterprise },
+    { label: "For teams", href: routes.enterprise },
     { label: "Invite friends", href: routes.invite },
   ],
 };
@@ -249,7 +258,7 @@ export const tileWords = {
 /** The Explore page. */
 export const exploreWords = {
   title: "Explore",
-  sub: `Work shared by people making things with ${brand.name}`,
+  sub: `Shared work on ${brand.name}. Samples are marked.`,
   tabs: [
     { id: "trending", label: "Trending" },
     { id: "new", label: "New" },

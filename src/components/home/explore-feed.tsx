@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { LoginDialog } from "@/components/entry/login-dialog";
-import { exploreWords, tileWords } from "@/content/home";
+import { exploreWords, feedClosed, feedClosedEmpty, tileWords } from "@/content/home";
 import { routes } from "@/content/site";
 import { api, errorMessage, fetcher } from "@/lib/api";
 import { useQueryParam } from "@/lib/browser";
 import { useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { cn, MenuItem, Popover, PopoverClose, PopoverContent, PopoverTrigger, Spinner } from "@/ui";
 import { feedKey, useExploreModels, type FeedPage, type Post } from "./feed";
 import { PostTile } from "./post-tile";
@@ -60,6 +61,8 @@ export function ExploreFeed() {
   const tag = picked.tag ?? qTag ?? "";
 
   const { user, loading: sessionLoading } = useSession();
+  const { ready, publishing } = useSite();
+  const closed = ready && !publishing;
   const [loginOpen, setLoginOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -144,7 +147,7 @@ export function ExploreFeed() {
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pt-6 pb-16">
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-3xl leading-8 font-bold tracking-[-0.0429em] text-brand uppercase">{exploreWords.title}</h1>
-        <p className="text-sm leading-5 text-text-muted">{exploreWords.sub}</p>
+        <p className="text-sm leading-5 text-text-muted">{closed ? feedClosed : exploreWords.sub}</p>
       </header>
 
       <div className="flex flex-col gap-3">
@@ -261,7 +264,7 @@ export function ExploreFeed() {
             </button>
           </State>
         ) : (
-          <State line={exploreWords.empty.line}>
+          <State line={closed ? feedClosedEmpty : exploreWords.empty.line}>
             <Link href={exploreWords.empty.href} className={LIME}>
               {exploreWords.empty.cta}
             </Link>

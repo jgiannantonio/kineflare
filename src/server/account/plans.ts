@@ -42,26 +42,26 @@ interface Copy {
 const COPY: Record<string, Copy> = {
   free: {
     tagline: "Try every studio at your own pace.",
-    features: ["Starter credits when you sign up", "All image, video and audio studios", "Private library", "Personal use"],
+    features: ["Starter credits when you sign up", "All image, video and audio studios", "Private library"],
     highlight: null,
     yearMonths: 0,
   },
   plus: {
     tagline: "For steady weekly making.",
-    features: ["Fresh credits every month", "More jobs running at once", "Commercial use", "Top up any time"],
+    features: ["Fresh credits every month", "More jobs running at once", "Unused credits stay in your balance"],
     highlight: null,
     yearMonths: 10,
   },
   pro: {
     tagline: "For people who create every day.",
-    features: ["Three times the credits of Plus", "Faster queue with more jobs at once", "Commercial use", "Early access to new models"],
-    highlight: "Most chosen",
+    features: ["Three times the credits of Plus", "More jobs running at once than Plus", "Unused credits stay in your balance"],
+    highlight: null,
     yearMonths: 10,
   },
   studio: {
     tagline: "For heavy video and batch work.",
-    features: ["The largest monthly credit pool", "The most jobs running at once", "Commercial use", "Early access to new models and tools"],
-    highlight: "Best value per credit",
+    features: ["The largest monthly credit pool", "The most jobs running at once", "Unused credits stay in your balance"],
+    highlight: "Lowest price per credit",
     yearMonths: 10,
   },
 };

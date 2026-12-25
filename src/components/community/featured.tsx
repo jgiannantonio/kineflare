@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
+import { PostMark } from "@/components/studio/sample";
 import { communityWords as w } from "@/content/community";
 import { fetcher } from "@/lib/api";
 import { useSite } from "@/lib/site";
@@ -46,6 +47,7 @@ export function Featured({ onPublish }: { onPublish: () => void }) {
         <Side post={next} slot="community/featured-right" className="top-[82px] left-[453px] h-[412px] w-[732px] rounded-[29.685px] opacity-[0.885553]" fade="linear-gradient(in oklab 90deg, #000000 67.74%, #000000C2 100%)" />
         <div className={cn("relative aspect-[1006/567] w-full rounded-[13.012px] desktop:absolute desktop:top-[5px] desktop:left-6 desktop:h-[567px] desktop:w-[1006px]", card)}>
           {isLoading ? <div className="shimmer size-full bg-surface-secondary" role="status" aria-label={w.feed.loading} /> : main ? <PostMedia key={main.id} post={main} playing className="size-full" /> : <Artwork name="community/featured" className="size-full" />}
+          {main ? <PostMark post={main} over className="top-3 left-3" /> : null}
           {!isLoading ? (
             <div className="absolute inset-x-0 bottom-0 flex flex-col items-center justify-center gap-3 px-4 pt-10 pb-4 md:gap-[23px] desktop:h-[260px] desktop:p-0" style={{ backgroundImage: "linear-gradient(in oklab 180deg, #00000000 0%, #000000C4 84.59%)" }}>
               <div className="flex w-full max-w-[591px] flex-col items-center gap-3 text-center">

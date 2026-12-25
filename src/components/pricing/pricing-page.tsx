@@ -35,8 +35,10 @@ export function PricingPage() {
 
   const all = plans.data?.plans ?? [];
   const paid = all.filter((p) => p.rank > 0);
-  const maxSaving = Math.max(0, ...paid.map((p) => p.yearlySavingPercent));
+  // No saving is advertised on plans nobody can buy.
+  const maxSaving = plans.data?.demoBilling ? Math.max(0, ...paid.map((p) => p.yearlySavingPercent)) : 0;
   const demo = plans.data?.demoBilling ?? false;
+  const closed = !!plans.data && !demo;
   const isMember = !!member && !sessionLoading;
 
   async function choose(plan: Plan, at: Interval = interval) {
@@ -75,7 +77,7 @@ export function PricingPage() {
             {t.heading.title}
           </h1>
           <p className="text-sm leading-5 text-text-tab">
-            {maxSaving > 0 ? fill(t.heading.sub, { saving: maxSaving }) : t.heading.subPlain}
+            {closed ? t.heading.subClosed : maxSaving > 0 ? fill(t.heading.sub, { saving: maxSaving }) : t.heading.subPlain}
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -149,6 +151,7 @@ export function PricingPage() {
           {t.note.map((line) => (
             <p key={line}>{line}</p>
           ))}
+          {plans.data ? <p>{closed ? t.noteClosed : t.noteDemo}</p> : null}
         </div>
         <nav aria-label="Plan help" className="flex flex-wrap justify-center gap-x-6 gap-y-2">
           <a href="#faq" className="flex items-center gap-1 transition-colors duration-150 hover:text-text-primary">
@@ -171,18 +174,21 @@ export function PricingPage() {
             actionFor={(p) => actionFor(p, interval, sub, isMember)}
             onChoose={(p) => choose(p)}
             maxSaving={maxSaving}
+            onSale={demo}
           />
         </div>
       ) : null}
 
-      <Faq />
+      <Faq onSale={!closed} />
 
-      <div className="mt-10 flex items-center justify-center gap-4">
-        <span className="text-sm leading-5 font-medium text-text-primary">{t.ready.lead}</span>
-        <a href="#plans" className={buttonClass("lime", "md", "text-ink")}>
-          {t.ready.cta}
-        </a>
-      </div>
+      {closed ? null : (
+        <div className="mt-10 flex items-center justify-center gap-4">
+          <span className="text-sm leading-5 font-medium text-text-primary">{t.ready.lead}</span>
+          <a href="#plans" className={buttonClass("lime", "md", "text-ink")}>
+            {t.ready.cta}
+          </a>
+        </div>
+      )}
 
       <CheckoutDialog target={checkout} subscription={sub} onOpenChange={(o) => (o ? null : setCheckout(null))} />
       <LoginDialog open={signIn} onOpenChange={setSignIn} mode="join" next={routes.pricing} />

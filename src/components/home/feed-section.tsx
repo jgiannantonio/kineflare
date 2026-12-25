@@ -3,8 +3,9 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { tileWords, type GridLook } from "@/content/home";
+import { feedClosed, feedClosedEmpty, tileWords, type GridLook } from "@/content/home";
 import { errorMessage } from "@/lib/api";
+import { useSite } from "@/lib/site";
 import { cn } from "@/ui";
 import { useFeed, type Post } from "./feed";
 import { PostTile } from "./post-tile";
@@ -126,6 +127,7 @@ export function FeedSection({
   className?: string;
 }) {
   const conf = LOOKS[look];
+  const { ready, publishing } = useSite();
   const { data, error, isLoading, mutate } = useFeed(query, conf.limit);
   const posts: Post[] = data?.posts ?? [];
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -147,7 +149,7 @@ export function FeedSection({
 
   return (
     <section aria-labelledby={headingId} data-section={id} className={cn("flex flex-col gap-5", className)}>
-      <SectionHeading id={headingId} title={title} sub={sub} look={look}>
+      <SectionHeading id={headingId} title={title} sub={ready && !publishing ? feedClosed : sub} look={look}>
         {headerExtra}
       </SectionHeading>
 
@@ -173,7 +175,7 @@ export function FeedSection({
             <Ghosts look={look} count={look === "mosaic" ? 12 : look === "shorts" ? 5 : 8} />
           </div>
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[radial-gradient(60%_70%_at_50%_50%,#0F1113E6_0%,#0F111399_60%,#0F111300_100%)] px-6 text-center">
-            <p className="max-w-[420px] text-base leading-6 font-medium text-text-primary">{empty.line}</p>
+            <p className="max-w-[420px] text-base leading-6 font-medium text-text-primary">{ready && !publishing ? feedClosedEmpty : empty.line}</p>
             <Link
               href={empty.href}
               className="inline-flex h-10 items-center justify-center rounded-lg bg-brand bg-[linear-gradient(180deg,#FFFF1400_0%,#FFFF14_100%)] px-4 text-sm leading-4 font-semibold text-text-inverse shadow-[inset_0_-3px_0_#829B19] transition-colors duration-150 hover:bg-brand-glow"

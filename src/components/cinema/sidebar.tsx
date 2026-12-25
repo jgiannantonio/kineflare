@@ -401,12 +401,14 @@ export function Sidebar({ onCollapse, onNavigate }: { onCollapse: () => void; on
         >
           <Crown className="size-4 fill-promo text-promo" strokeWidth={1.5} aria-hidden />
           <span className="w-[78px]">{cinema.account.pricing}</span>
-          <span
-            className="flex h-[15px] items-center rounded-[2px] px-1 font-display text-xs leading-[14px] font-bold text-text-primary uppercase"
-            style={{ backgroundImage: "radial-gradient(ellipse 39.43% 136.54% at 51.64% 117.31%, #EE4596 0%, #ED2D84 50%, #ED1572 100%)" }}
-          >
-            {pricingBadge}
-          </span>
+          {pricingBadge ? (
+            <span
+              className="flex h-[15px] items-center rounded-[2px] px-1 font-display text-xs leading-[14px] font-bold text-text-primary uppercase"
+              style={{ backgroundImage: "radial-gradient(ellipse 39.43% 136.54% at 51.64% 117.31%, #EE4596 0%, #ED2D84 50%, #ED1572 100%)" }}
+            >
+              {pricingBadge}
+            </span>
+          ) : null}
         </Link>
         {session.member ? (
           <Link

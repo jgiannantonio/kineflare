@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
+import { PostMark } from "@/components/studio/sample";
 import { communityWords as w, reportReasons } from "@/content/community";
 import { routes } from "@/content/site";
 import { api, errorMessage, fetcher } from "@/lib/api";
@@ -323,6 +324,7 @@ function Loaded({ initial }: { initial: Post }) {
           )}
         </div>
         <div className="flex flex-col gap-2">
+          <PostMark post={post} />
           <h1 className="text-2xl leading-7 font-bold tracking-[-0.0375em] break-words text-text-primary">{post.title}</h1>
           {post.description ? <p className="text-sm leading-5 whitespace-pre-wrap text-text-nav">{post.description}</p> : null}
           {post.tags.length ? (

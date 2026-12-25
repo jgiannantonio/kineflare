@@ -46,7 +46,7 @@ Returned by every list.
   "tags": ["style", "art", "photo"],
   "status": "available",
   "note": null,
-  "badge": "trending",
+  "badge": "pick",
   "result": "image",
   "modelId": "nano-banana-2",
   "modelName": "Nano Banana 2",
@@ -62,7 +62,7 @@ Returned by every list.
 | `category` | `image-tool`, `video-tool`, `effect` or `template` |
 | `status` | `available`: can run. `soon`: show it greyed out, it cannot run. |
 | `note` | Why a `soon` app cannot run yet (show it as a tooltip). Null when available. |
-| `badge` | `new`, `trending` or null. Marketing only. |
+| `badge` | `new`, `pick` (one to start with, chosen by us) or null. |
 | `result` | What a run makes: `image`, `video` or `audio`. |
 | `added` | `YYYY-MM-DD`, used by the "new" sort. |
 | `runs` | Runs by all members. Used by the "popular" sort. |

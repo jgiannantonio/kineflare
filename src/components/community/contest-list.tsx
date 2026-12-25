@@ -8,12 +8,13 @@ import { fetcher } from "@/lib/api";
 import { useNow } from "@/lib/browser";
 import { Artwork } from "@/ui";
 import { EmptyState, ErrorLine, count } from "./bits";
-import { ContestBar, PhaseTag, timeLine } from "./contest-bits";
+import { ContestBar, PhaseTag, timeLine, useContestState } from "./contest-bits";
 import type { Contest } from "./types";
 
 /** /contests: every contest, open ones first. */
 export function ContestList() {
   const now = useNow();
+  const { closedHere } = useContestState();
   const { data, error, isLoading, mutate } = useSWR<{ contests: Contest[] }>("/api/community/contests", fetcher);
   return (
     <div className="flex flex-1 flex-col bg-black">
@@ -50,7 +51,7 @@ export function ContestList() {
                     <h2 className="text-chrome font-display text-2xl leading-[28px] font-bold tracking-[-0.05em] uppercase">{c.title}</h2>
                     <p className="line-clamp-2 text-sm leading-5 text-text-nav">{c.summary}</p>
                     <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs leading-4 text-text-secondary">
-                      <span className="text-text-primary">{timeLine(c, now)}</span>
+                      <span className="text-text-primary">{closedHere(c) ? w.contests.closed : timeLine(c, now)}</span>
                       <span>
                         {count(c.entries)} {w.contests.entries}
                       </span>

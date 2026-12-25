@@ -18,8 +18,10 @@ export const pricingCopy = {
     /** `{saving}` is the largest yearly saving the server reports. */
     sub: "Fresh credits every month. Pay yearly and save up to {saving}%.",
     subPlain: "Fresh credits every month on every paid plan.",
+    /** While nobody can pay: see `demoBillingOn` on the server. */
+    subClosed: "Nobody can buy a plan yet. These are the prices we have in mind, and no money is taken.",
   },
-  audience: { individual: "Individual", business: "Business plans" },
+  audience: { individual: "Individual", business: "For teams" },
   period: { monthly: "Monthly", annual: "Annual", save: "Save up to {saving}%" },
   card: {
     perMonthYearly: "/mo, billed yearly",
@@ -34,6 +36,8 @@ export const pricingCopy = {
     billedYearly: "Billed yearly",
     yearlySaving: "Yearly saves",
     demoNote: "Demo billing: no card is taken",
+    closedNote: "Nobody can buy this plan yet",
+    closedButton: "Not on sale yet",
     get: "Get {plan}",
   },
   button: {
@@ -92,9 +96,10 @@ export const pricingCopy = {
   },
   note: [
     "Plans do not include unlimited generations: every job uses credits, at the price shown before you press Generate.",
-    "Prices are in US dollars. Billing here is a demo, so no card is asked for and nothing is charged.",
-    "New models may reach some members before others.",
+    "Prices are in US dollars.",
   ],
+  noteDemo: "Billing here is a demo, so no card is asked for and nothing is charged.",
+  noteClosed: "Plans and credits are not on sale yet, so no card is asked for and nothing is charged.",
   links: {
     howPlans: `How do ${brand.name} plans work?`,
     credits: "Where do I see my credits?",
@@ -163,11 +168,30 @@ export const pricingCopy = {
       },
       {
         q: "Is any money taken right now?",
-        a: `No. ${brand.name} billing runs in demo mode: no card is asked for and nothing is charged. Plan changes, receipts and credits work as they will for real.`,
+        a: `No. ${brand.name} billing runs in demo mode: no card is asked for and nothing is charged. Plan changes, receipts and credits are only for trying it out.`,
       },
       {
         q: `Can I use ${brand.name} for free?`,
-        a: "Yes. Free accounts start with sign-up credits and can use every studio. Paid plans add credits each month and let more jobs run at once.",
+        a: "Yes. Free accounts start with sign-up credits and can use the studios. Paid plans add credits each month and let more jobs run at once.",
+      },
+    ],
+    /** Instead of the list above while nobody can buy a plan. */
+    closed: [
+      {
+        q: "Can I buy a plan?",
+        a: "Not yet. The page shows the prices we have in mind. No card is asked for and nothing is charged.",
+      },
+      {
+        q: "How do credits work?",
+        a: "Every generation has a price in credits, shown on the Generate button before you start. The credits come off your balance when the job runs. A failed job is not charged.",
+      },
+      {
+        q: "Can I get more credits?",
+        a: "Not by paying. A new account starts with credits, and top-ups are not open yet.",
+      },
+      {
+        q: "Do unused credits expire?",
+        a: "No. Credits you have not spent stay in your balance.",
       },
     ],
   },
@@ -180,39 +204,36 @@ export const pricingCopy = {
 
 export const enterpriseCopy = {
   eyebrow: "For teams",
-  title: `${brand.name} for teams`,
-  sub: "One place for your whole team to make images, video and sound with every model we host, and see what it costs before each job runs.",
+  title: "There is no team plan yet",
+  sub: `No shared billing, no shared library and no sales team. Several people can use ${brand.name} side by side, each with their own account. This is what each of them gets.`,
   points: [
     {
-      title: "Every studio, one account each",
-      body: "Image, video, avatar, speech and music studios, with the same model list and the same up-front prices for everyone.",
+      title: "The same studios",
+      body: "Image, video, avatar, speech and music, with the same model list and the same prices in credits for everyone.",
     },
     {
       title: "Prices before you press Generate",
-      body: "Every job shows its credit price first. Nothing runs without a known cost.",
+      body: "Every job shows its price in credits first.",
     },
     {
       title: "Private by default",
       body: "Each member's library is private until they choose to share a piece.",
     },
     {
-      title: "More jobs at once",
-      body: "Bigger plans let more jobs queue and run together, for batch and video work.",
-    },
-    {
-      title: "Built in the open",
-      body: `${brand.name} is open source. You can read how it works and run it yourself.`,
+      title: "Open source",
+      body: `${brand.name} is under the MIT licence. You can read how it works and run it yourself.`,
     },
     {
       title: "Developer access",
-      body: "Drive the same models from your own tools through the API and MCP.",
+      body: "Use the same models from your own tools through the API and MCP.",
     },
   ],
-  plansCta: "See plans",
+  plansCta: "See the plans",
   apiCta: "Read the API",
-  contactTitle: "Talking to us",
-  contactBody:
-    "Team accounts with shared billing are not open yet. Until then, each person can pick their own plan on the pricing page.",
+  contactTitle: "Questions",
+  /** Followed by the contact address of whoever runs the server. */
+  contactBody: "Write to whoever runs this site:",
+  contactNone: "This server has not set a contact address.",
 } as const;
 
 /** "{plan}" style fill-ins. */

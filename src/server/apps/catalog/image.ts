@@ -8,7 +8,7 @@ const LAYOUT = "gpt-image-2.5-flare";
 
 export const imageApps: AppDef[] = [
   app({
-    id: "restyle", name: "Restyle", category: "image-tool", badge: "trending",
+    id: "restyle", name: "Restyle", category: "image-tool", badge: "pick",
     pitch: "Redraw any photo in a new art style, keeping who and what is in it.",
     tags: ["style", "art", "photo"], modelId: EDIT, open: ["aspect"], values: { aspect: "1:1", resolution: "1K" },
     inputs: [photo()],
@@ -32,7 +32,7 @@ export const imageApps: AppDef[] = [
     template: "Redraw the reference photo as {{style}}. Keep the same people, objects and composition. Stylisation strength {{strength}}.",
   }),
   app({
-    id: "product-scene", name: "Product in a scene", category: "image-tool", badge: "trending",
+    id: "product-scene", name: "Product in a scene", category: "image-tool", badge: "pick",
     pitch: "Place your product in a styled setting, ready for a shop or an ad.",
     tags: ["product", "ads", "ecommerce"], modelId: EDIT, open: ["aspect"], values: { aspect: "4:5", resolution: "1K" },
     inputs: [photo("Product photo", "A clear photo of the product, any background.")],

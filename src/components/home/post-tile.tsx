@@ -3,6 +3,7 @@
 import { AudioLines, Bookmark, Eye, Heart, Play } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { PostMark } from "@/components/studio/sample";
 import { tileWords } from "@/content/home";
 import { routes } from "@/content/site";
 import { cn } from "@/ui";
@@ -126,6 +127,8 @@ export function PostTile({ post, look, actions, className }: { post: Post; look:
           <Play className="size-3 fill-text-primary text-text-primary" strokeWidth={1.5} />
         </span>
       )}
+
+      <PostMark post={post} over className={cn("left-2", actions ? "top-11" : "top-2")} />
 
       {actions && (
         <div className="absolute top-2 left-2 z-[2] flex gap-1 opacity-100 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">

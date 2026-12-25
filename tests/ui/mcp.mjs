@@ -76,7 +76,7 @@ try {
       await b.click("button[aria-pressed]", "All tools");
       await b.click('[role="tab"]', "Audio");
       await b.until(`document.querySelectorAll('ul[aria-label="Example asks"] > li').length === 2`, 3000, "two audio asks");
-      await b.click('[role="tab"]', "Popular");
+      await b.click('[role="tab"]', "All");
     }],
     ["the console asks a visitor to sign in", async () => {
       await open(`${base}/developer`);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { communityWords as w } from "@/content/community";
 import { routes } from "@/content/site";
+import { useSite } from "@/lib/site";
 import { cn } from "@/ui";
 import type { Contest } from "./types";
 
@@ -57,7 +58,15 @@ export function timeLine(c: Contest, now: number | null): string {
   return w.contests.ended;
 }
 
+/** Whether a contest that is running by its dates takes no entries here, because publishing is closed. */
+export function useContestState() {
+  const { ready, publishing } = useSite();
+  return { closedHere: (c: Pick<Contest, "phase">) => ready && !publishing && c.phase !== "ended" };
+}
+
 export function PhaseTag({ phase, className }: { phase: Contest["phase"]; className?: string }) {
+  const { closedHere } = useContestState();
+  if (closedHere({ phase })) return null;
   return (
     <span
       className={cn(

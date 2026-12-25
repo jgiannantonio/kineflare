@@ -18,7 +18,7 @@ export interface AppSummary {
   tags: string[];
   status: "available" | "soon";
   note: string | null;
-  badge: "new" | "trending" | null;
+  badge: "new" | "pick" | null;
   result: "image" | "video" | "audio";
   modelId: string | null;
   modelName: string | null;

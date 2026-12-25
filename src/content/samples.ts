@@ -6,4 +6,11 @@ export const samples = {
   after: "Ready-made sample, not made from the prompt",
   /** On thumbnails, where only one word fits. */
   short: "Sample",
+  /** On the profile of a person the demo seed made up. */
+  person: "Sample profile, not a real person",
+  /** On a post the demo seed brought. */
+  seeded: "Sample post, made with AI",
+  /** On everything a real member shares. */
+  ai: "Made with AI",
+  aiShort: "AI",
 };

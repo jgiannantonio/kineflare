@@ -7,6 +7,7 @@ import { featureTiles, promoCard, type FeatureTile } from "@/content/home";
 import { promo, routes } from "@/content/site";
 import { useNow } from "@/lib/browser";
 import { useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { cn } from "@/ui";
 
 const ICONS: Record<FeatureTile["icon"], typeof Film> = {
@@ -66,6 +67,7 @@ function PromoCard() {
   const endsAt = Math.floor(Date.parse(promo.endsAt) / 1000);
   const live = promo.enabled && (now === null || now < endsAt);
   const { member } = useSession();
+  const byInvite = useSite().signup === "invite";
   // Someone with an account is not asked to make one: they go to the code field in their wallet.
   const words = live
     ? member
@@ -73,7 +75,7 @@ function PromoCard() {
       : { one: promoCard.lineOne, two: promoCard.lineTwo, body: promoCard.body(promo.code), cta: promo.cta.label, href: promo.cta.href }
     : member
       ? { one: promoCard.after.lineOne, two: promoCard.after.lineTwo, body: promoCard.after.memberBody, cta: promoCard.after.memberCta, href: routes.image }
-      : { one: promoCard.after.lineOne, two: promoCard.after.lineTwo, body: promoCard.after.body, cta: promoCard.after.cta, href: routes.join };
+      : { one: promoCard.after.lineOne, two: promoCard.after.lineTwo, body: byInvite ? promoCard.after.inviteBody : promoCard.after.body, cta: byInvite ? promoCard.after.inviteCta : promoCard.after.cta, href: routes.join };
 
   return (
     <div className="relative w-full lg:w-[640px] lg:shrink-0">

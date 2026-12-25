@@ -6,7 +6,7 @@
 export const communityWords = {
   wordmark: "Community",
   /** Said where a button to share would be, on a server that keeps publishing closed. */
-  closed: "Publishing is closed on this site. What you make stays private to you.",
+  closed: "Publishing is closed on this site. What you make stays private to you. The work shown is sample work.",
   featured: {
     label: "Featured this week",
     open: "Open post",
@@ -62,7 +62,7 @@ export const communityWords = {
     share: "Copy link",
     copied: "Link copied",
     report: "Report",
-    reported: "Thanks, a moderator will look at it.",
+    reported: "Thanks. Whoever runs this site can see your report.",
     recreate: "Recreate",
     recreateBusy: "Opening",
     droppedInputs: "The original used reference files that stay with the author. Add your own in the studio.",
@@ -108,7 +108,7 @@ export const communityWords = {
   },
   contests: {
     title: "Contests",
-    intro: "Themed challenges. Share a post, enter it, and let members vote.",
+    intro: "Themed challenges. Share a post, enter it, and let members vote. These are samples: there is nothing to win.",
     tabs: { overview: "Overview", rules: "Rules", entries: "Entries" },
     prize: "Prize",
     entries: "entries",
@@ -132,10 +132,12 @@ export const communityWords = {
     closes: "Entries close",
     ends: "Voting ends",
     ended: "Ended",
+    /** Where publishing is closed, so nothing can be entered. */
+    closed: "No entries on this site",
     anyKind: "Any kind",
   },
   phase: {
-    upcoming: "Coming soon",
+    upcoming: "Not open yet",
     open: "Open for entries",
     voting: "Voting",
     ended: "Ended",

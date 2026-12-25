@@ -75,7 +75,7 @@ function toContest(r: ContestRow, viewer: User | null): Contest {
     prize: r.prize,
     phase,
     canEnter: phase === "open" && publishingOn(),
-    canVote: phase === "open" || phase === "voting",
+    canVote: (phase === "open" || phase === "voting") && publishingOn(),
     opensAt: r.opens_at,
     closesAt: r.closes_at,
     endsAt: r.ends_at,

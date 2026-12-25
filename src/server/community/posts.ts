@@ -48,12 +48,14 @@ export interface PostRow {
   handle: string;
   name: string;
   avatar_asset_id: string | null;
+  author_sample: number;
+  asset_sample: number;
 }
 
 /** Every read of posts goes through this, so the visibility rule lives in one place. */
 export const postSelect = () => `
   SELECT p.*, a.mime, a.width, a.height, a.duration, a.poster_path, a.prompt, a.params, a.job_id,
-         u.handle, u.name, u.avatar_asset_id
+         u.handle, u.name, u.avatar_asset_id, u.is_sample AS author_sample, a.is_sample AS asset_sample
     FROM community_posts p
     JOIN assets a ON a.id = p.asset_id AND a.deleted_at IS NULL AND a.is_public = 1
     JOIN users u ON u.id = p.user_id AND ${shownMember("u")}`;
@@ -63,12 +65,16 @@ export interface Author {
   handle: string;
   name: string;
   avatarUrl: string | null;
+  /** A made-up person from the demo seed. */
+  isSample: boolean;
 }
 
 export interface Post {
   id: string;
   kind: MediaType;
   media: { assetId: string; url: string; posterUrl: string | null; mime: string; width: number | null; height: number | null; duration: number | null };
+  /** A ready-made file from demo (mock) mode. Seeded posts are known by `author.isSample`. */
+  isSample: boolean;
   title: string;
   description: string;
   tags: string[];
@@ -84,8 +90,8 @@ export interface Post {
   updatedAt: number;
 }
 
-export function authorOf(r: { user_id: string; handle: string; name: string; avatar_asset_id: string | null }): Author {
-  return { id: r.user_id, handle: r.handle, name: r.name, avatarUrl: r.avatar_asset_id ? `/api/assets/${r.avatar_asset_id}/file` : null };
+export function authorOf(r: { user_id: string; handle: string; name: string; avatar_asset_id: string | null; author_sample: number }): Author {
+  return { id: r.user_id, handle: r.handle, name: r.name, avatarUrl: r.avatar_asset_id ? `/api/assets/${r.avatar_asset_id}/file` : null, isSample: r.author_sample === 1 };
 }
 
 const marks = (n: number) => Array.from({ length: n }, () => "?").join(",");
@@ -125,6 +131,7 @@ export function decorate(rows: PostRow[], viewer: User | null): Post[] {
       id: r.id,
       kind: r.kind,
       media: { assetId: r.asset_id, url, posterUrl: r.poster_path ? `${url}?poster=1` : null, mime: r.mime, width: r.width, height: r.height, duration: r.duration },
+      isSample: r.asset_sample === 1,
       title: r.title,
       description: r.description,
       tags: tags.get(r.id) ?? [],

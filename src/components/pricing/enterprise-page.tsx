@@ -3,12 +3,14 @@
 import { ArrowRight } from "lucide-react";
 import { enterpriseCopy as t } from "@/content/pricing";
 import { routes } from "@/content/site";
+import { useSite } from "@/lib/site";
 import { ButtonLink } from "@/ui";
 
 const TITLE_GRAD = { backgroundImage: "linear-gradient(180deg, #FFFFFF 0%, #FFFFFFB2 100%)" };
 
-/** What a team gets. No contact form: no API route backs one yet. */
+/** What a team gets today: no team plan, and what each person has. */
 export function EnterprisePage() {
+  const { contact } = useSite();
   return (
     <div className="flex w-full flex-col px-4 pt-20 pb-20">
       <section className="mx-auto flex w-full max-w-[1088px] flex-col gap-3 pl-1">
@@ -45,7 +47,18 @@ export function EnterprisePage() {
 
       <section className="mx-auto mt-16 flex w-full max-w-[1088px] flex-col gap-2 rounded-3xl border border-[#FFFFFF0F] bg-page p-6">
         <h2 className="text-xl leading-7 font-bold text-text-primary">{t.contactTitle}</h2>
-        <p className="max-w-[640px] text-sm leading-5 text-text-muted">{t.contactBody}</p>
+        <p className="max-w-[640px] text-sm leading-5 text-text-muted">
+          {contact ? (
+            <>
+              {t.contactBody}{" "}
+              <a href={`mailto:${contact}`} className="text-text-primary underline underline-offset-2">
+                {contact}
+              </a>
+            </>
+          ) : (
+            t.contactNone
+          )}
+        </p>
       </section>
     </div>
   );

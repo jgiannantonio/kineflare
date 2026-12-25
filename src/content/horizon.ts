@@ -9,15 +9,15 @@ import { routes } from "@/content/site";
 export const horizonCopy = {
   meta: {
     title: "Horizon",
-    description: "Horizon is coming: long-form video from one brief.",
+    description: "Horizon is a plan for long-form video from one brief. It is not open yet.",
   },
 
   hero: {
     art: "horizon/hero",
     badges: ["One brief", "One whole film"],
-    title: `${brand.name} Horizon is coming soon`,
-    lead: "Long-form video from one brief. Write the story once, watch it play.",
-    leadStrong: "Be first to hear when it opens.",
+    title: `${brand.name} Horizon is not open yet`,
+    lead: "The plan: long-form video from one brief. Write the story once, watch it play.",
+    leadStrong: "Hear when it opens.",
     secondary: { label: "Make a short clip today", href: routes.video },
   },
 
@@ -25,7 +25,7 @@ export const horizonCopy = {
   news: {
     cta: "Get launch news",
     working: "Saving…",
-    on: "You'll hear first",
+    on: "You'll hear",
     onHint: "Product news is on. Turn it off any time in settings.",
     turnOff: "Turn off",
     guestHint: "Create a free account so we know where to send the news.",
@@ -91,7 +91,7 @@ export const horizonCopy = {
 
   get: {
     title: "What you get",
-    sub: "What Horizon is being built to do",
+    sub: "What Horizon is meant to do",
     big: "Minutes, not seconds",
     bigText: "A film with a beginning, a middle and an end, made from a single brief.",
     listTitle: "Planned for the first version",

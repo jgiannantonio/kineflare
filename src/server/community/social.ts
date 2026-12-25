@@ -71,6 +71,7 @@ interface CommentRow {
   handle: string;
   name: string;
   avatar_asset_id: string | null;
+  author_sample: number;
   post_owner: string;
 }
 
@@ -85,7 +86,7 @@ export interface Comment {
 }
 
 const COMMENT_SELECT = `
-  SELECT c.*, u.handle, u.name, u.avatar_asset_id, p.user_id AS post_owner
+  SELECT c.*, u.handle, u.name, u.avatar_asset_id, u.is_sample AS author_sample, p.user_id AS post_owner
     FROM community_comments c
     JOIN users u ON u.id = c.user_id
     JOIN community_posts p ON p.id = c.post_id`;

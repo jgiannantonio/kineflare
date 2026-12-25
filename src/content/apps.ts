@@ -10,7 +10,7 @@ export const appsCopy = {
   allLabel: "All",
   seeAll: "See all",
   tryNow: "Try now",
-  featured: { title: "Featured", sub: "Trending tools and the newest ones in the catalog" },
+  featured: { title: "Featured", sub: "A few to start with, and the newest ones" },
   pinned: { title: "Pinned", sub: "The apps you keep close" },
   recent: { title: "Recently used", sub: "Pick up where you left off" },
   results: (n: number) => (n === 1 ? "1 app" : `${n} apps`),
@@ -22,7 +22,7 @@ export const appsCopy = {
   pin: (name: string) => `Pin ${name}`,
   unpin: (name: string) => `Unpin ${name}`,
   pinSignIn: "Sign in to pin apps",
-  badge: { new: "New", trending: "Trending" } as Record<string, string>,
+  badge: { new: "New", pick: "Pick" } as Record<string, string>,
 } as const;
 
 /** One line under each category heading. Keys are the API's category ids. */

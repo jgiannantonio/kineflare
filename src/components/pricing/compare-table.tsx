@@ -18,6 +18,7 @@ export function CompareTable({
   actionFor,
   onChoose,
   maxSaving,
+  onSale,
 }: {
   plans: PlanCard[];
   interval: Interval;
@@ -25,6 +26,7 @@ export function CompareTable({
   actionFor: (p: PlanCard) => Action;
   onChoose: (p: PlanCard) => void;
   maxSaving: number;
+  onSale: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const yearly = interval === "year";
@@ -87,7 +89,7 @@ export function CompareTable({
                           <button
                             type="button"
                             onClick={() => onChoose(p)}
-                            disabled={action.kind === "current"}
+                            disabled={!onSale || action.kind === "current"}
                             className={cn(
                               "flex h-10 w-full max-w-[183px] items-center justify-center rounded-xl text-sm leading-5 font-semibold transition-colors duration-150 disabled:opacity-60",
                               i === lastPaid
@@ -95,9 +97,9 @@ export function CompareTable({
                                 : "border border-[#0000000F] bg-surface-tertiary text-text-primary backdrop-blur-[12px] hover:bg-surface-elevated",
                             )}
                             style={i === lastPaid ? { backgroundImage: "radial-gradient(circle farthest-corner at 50% 50%, #EFFE17 40%, #D1FE17 100%)" } : undefined}
-                            aria-label={`${action.kind === "current" ? t.button.current : t.compare.get}: ${p.name}`}
+                            aria-label={`${onSale ? (action.kind === "current" ? t.button.current : t.compare.get) : t.card.closedButton}: ${p.name}`}
                           >
-                            {action.kind === "current" ? t.button.current : t.compare.get}
+                            {onSale ? (action.kind === "current" ? t.button.current : t.compare.get) : t.card.closedButton}
                           </button>
                         ) : null}
                       </th>

@@ -96,19 +96,21 @@ export function PlanCard({
   interval: Interval;
   action: Action;
   busy?: boolean;
+  /** Whether the demo billing is open. Closed, nobody can take a plan. */
   demo: boolean;
   onChoose: () => void;
 }) {
   const s = TONES[tone];
   const yearly = interval === "year";
   const price = yearly ? plan.priceYearPerMonthCents : plan.priceMonthCents;
-  const saving = yearlySaving(plan);
-  const struck = yearly && plan.priceMonthCents > price;
+  const saving = demo ? yearlySaving(plan) : 0;
+  const struck = demo && yearly && plan.priceMonthCents > price;
   // Long amounts ("$129 $107.50") get a smaller size so the row stays on one line.
   const long = (struck ? money(plan.priceMonthCents).length : 0) + money(price).length > 10;
   const big = long ? "text-[28px] leading-[40px]" : "text-4xl leading-[40px]";
-  const label =
-    action.kind === "signin"
+  const label = !demo
+    ? t.card.closedButton
+    : action.kind === "signin"
       ? fill(t.card.get, { plan: plan.name })
       : action.kind === "current"
         ? t.button.current
@@ -153,12 +155,12 @@ export function PlanCard({
         <button
           type="button"
           onClick={onChoose}
-          disabled={action.kind === "current" || busy}
-          aria-label={action.kind === "signin" ? fill(t.button.signIn, { plan: plan.name }) : undefined}
+          disabled={!demo || action.kind === "current" || busy}
+          aria-label={demo && action.kind === "signin" ? fill(t.button.signIn, { plan: plan.name }) : undefined}
           className="mt-3 flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-text-primary text-sm leading-4 font-semibold text-text-inverse transition-colors duration-150 [box-shadow:#00000033_-1px_-2px_6px_inset,#0000001F_0px_4px_16px] hover:bg-text-soft disabled:cursor-default disabled:bg-[#FFFFFFB2]"
         >
           <span className="truncate">{label}</span>
-          {yearly && saving > 0 && action.kind !== "current" ? (
+          {demo && yearly && saving > 0 && action.kind !== "current" ? (
             <span
               className="flex h-5 shrink-0 items-center gap-[6px] rounded-full bg-[#FF0040] px-2 text-xs leading-4 font-semibold text-text-primary [box-shadow:#FFFFFF66_0px_-2px_2px_inset,#FFFFFF66_0px_2px_2px_inset]"
               style={SAVE_PILL}
@@ -169,12 +171,10 @@ export function PlanCard({
             </span>
           ) : null}
         </button>
-        {demo ? (
-          <p className="mt-auto mb-[7px] flex items-center gap-1 pl-2 text-xs leading-4 text-text-tab">
-            <Info className="size-[14px] shrink-0" strokeWidth={1.5} aria-hidden />
-            {t.card.demoNote}
-          </p>
-        ) : null}
+        <p className={cn("mt-auto mb-[7px] flex items-center gap-1 pl-2 text-xs leading-4", demo ? "text-text-tab" : "text-text-primary")}>
+          <Info className="size-[14px] shrink-0" strokeWidth={1.5} aria-hidden />
+          {demo ? t.card.demoNote : t.card.closedNote}
+        </p>
       </div>
 
       {/* Credits each month. */}

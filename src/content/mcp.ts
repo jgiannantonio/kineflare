@@ -199,7 +199,7 @@ export const ideas: { id: string; title: string; kind: IdeaKind; tools: [string,
 ];
 
 export const ideaTabs: { id: IdeaKind | "all"; label: string }[] = [
-  { id: "all", label: "Popular" },
+  { id: "all", label: "All" },
   { id: "image", label: "Image" },
   { id: "video", label: "Video" },
   { id: "audio", label: "Audio" },

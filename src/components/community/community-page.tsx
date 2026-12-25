@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { PersonMark } from "@/components/studio/sample";
 import { communityWords as w, communityViews, type CommunityView } from "@/content/community";
 import { routes } from "@/content/site";
 import { useQueryParam } from "@/lib/browser";
@@ -127,6 +128,7 @@ function Creators() {
                 <span className="flex w-full min-w-0 flex-col">
                   <span className="truncate text-sm leading-5 font-semibold text-text-primary">{author.name || author.handle}</span>
                   <span className="truncate text-xs leading-4 text-text-secondary">@{author.handle}</span>
+                  <PersonMark who={author} className="mx-auto mt-1" />
                 </span>
               </Link>
             </li>

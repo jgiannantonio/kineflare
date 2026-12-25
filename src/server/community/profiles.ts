@@ -16,6 +16,7 @@ interface ProfileRow {
   bio: string;
   avatar_asset_id: string | null;
   created_at: number;
+  is_sample: number;
 }
 
 export interface Profile {
@@ -24,6 +25,8 @@ export interface Profile {
   name: string;
   bio: string;
   avatarUrl: string | null;
+  /** A made-up person from the demo seed. */
+  isSample: boolean;
   joinedAt: number;
   counts: { posts: number; followers: number; following: number; likes: number; views: number };
   /** Null when signed out. */
@@ -54,6 +57,7 @@ export function getProfile(viewer: User | null, handle: string): Profile {
     name: u.name,
     bio: u.bio,
     avatarUrl: u.avatar_asset_id ? `/api/assets/${u.avatar_asset_id}/file` : null,
+    isSample: u.is_sample === 1,
     joinedAt: u.created_at,
     counts: { posts: stats.posts, followers, following, likes: stats.likes, views: stats.views },
     viewer: viewer
@@ -100,8 +104,8 @@ export function listFollows(viewer: User | null, handle: string, which: "followe
   const u = memberByHandle(handle, viewer);
   const c = decodeCursor(cursor);
   const [me, them] = FOLLOW_COLUMNS[which];
-  const rows = all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null; created_at: number }>(
-    `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id, f.created_at
+  const rows = all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null; author_sample: number; created_at: number }>(
+    `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id, u.is_sample AS author_sample, f.created_at
        FROM community_follows f JOIN users u ON u.id = f.${them} AND u.is_guest = 0 AND ${shownMember("u")}
       WHERE f.${me} = ? AND f.created_at < ?
       ORDER BY f.created_at DESC LIMIT ?`,
@@ -125,8 +129,8 @@ export function setHidden(user: User, handle: string, on: boolean): { hidden: bo
 }
 
 export function listHidden(user: User): Author[] {
-  return all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null }>(
-    `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id
+  return all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null; author_sample: number }>(
+    `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id, u.is_sample AS author_sample
        FROM community_hides h JOIN users u ON u.id = h.hidden_user_id AND ${shownMember("u")}
       WHERE h.user_id = ? ORDER BY h.created_at DESC`,
     user.id,

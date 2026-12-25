@@ -88,7 +88,7 @@ export const navMenus: Record<MenuId, MenuSpec> = {
 
 /** Small labels on a model row. */
 export const modelFlags = {
-  featured: "Top",
+  featured: "Pick",
   soon: "Soon",
   offline: "Offline",
 } as const;
@@ -97,9 +97,9 @@ export const navWords = {
   home: `${brand.name} home`,
   search: "Search",
   language: "Language",
-  languageNote: "More languages are on the way.",
+  languageNote: "English is the only language.",
   english: "English",
-  enterprise: "Enterprise",
+  enterprise: "For teams",
   pricing: "Pricing",
   upgrade: "Upgrade",
   login: "Login",
@@ -145,12 +145,12 @@ export const accountWords = {
 
 export const footerWords = {
   legal: `© 2026 ${brand.name}.`,
-  rights: "All rights reserved.",
+  rights: "Open source, MIT licence.",
   links: [
     { label: "Guide", href: routes.guide },
     { label: "What's new", href: routes.whatsNew },
     { label: "API", href: routes.developer },
-    { label: "Enterprise", href: routes.enterprise },
+    { label: "For teams", href: routes.enterprise },
     { label: "Pricing", href: routes.pricing },
   ],
 } as const;

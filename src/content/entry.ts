@@ -64,7 +64,7 @@ export const searchCopy = {
   recentSubtitle: "Searched before",
   clearRecents: "Clear all",
   removeRecent: (q: string) => `Remove “${q}” from recent searches`,
-  popular: "Popular models",
+  popular: "Models to try",
   seeAll: "See all",
   yourFiles: "Your latest files",
   jumpTo: "Jump to",

@@ -172,7 +172,8 @@ export function ContestBanner() {
     { revalidateOnFocus: false },
   );
   const now = useNow();
-  const contest = data?.contests.find((c) => c.phase === "open");
+  // Closed for entries on a server that keeps publishing closed.
+  const contest = data?.contests.find((c) => c.canEnter);
   if (!contest) return null;
   const closes =
     now === null

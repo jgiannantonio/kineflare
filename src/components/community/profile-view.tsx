@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
+import { PersonMark } from "@/components/studio/sample";
 import { communityWords as w } from "@/content/community";
 import { routes } from "@/content/site";
 import { api, errorMessage, fetcher } from "@/lib/api";
@@ -46,6 +47,7 @@ function Members({ handle, which }: { handle: string; which: "followers" | "foll
                 <span className="truncate text-sm leading-5 font-semibold text-text-primary">{m.name || m.handle}</span>
                 <span className="truncate text-xs leading-4 text-text-secondary">@{m.handle}</span>
               </span>
+              <PersonMark who={m} className="ml-auto" />
             </Link>
           </li>
         ))}
@@ -118,6 +120,7 @@ function Loaded({ initial }: { initial: Profile }) {
                   · {w.profile.joined} {day(p.joinedAt)}
                 </span>
               </p>
+              <PersonMark who={p} long />
               {p.bio ? <p className="max-w-[560px] text-sm leading-5 text-text-nav">{p.bio}</p> : null}
             </div>
           </div>
