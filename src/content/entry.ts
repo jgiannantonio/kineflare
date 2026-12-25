@@ -78,7 +78,7 @@ export const loginCopy = {
   guestLose: "Logging in to another account leaves your guest work behind, and you cannot open it again. To keep it, create an account instead.",
   /** Shown to everyone else on the join side. */
   joinPerk: `A new account starts with ${SIGNUP_CREDITS} credits`,
-  smallPrint: `By continuing, you agree to the ${brand.name} terms and confirm that you are at least 18 years old.`,
+  smallPrint: { before: "By continuing, you agree to the", terms: "terms", between: "and the", privacy: "privacy page", after: ", and confirm that you are at least 18 years old." },
   signedInAs: (name: string) => `You are signed in as ${name}.`,
   pageDone: "Continue",
 };

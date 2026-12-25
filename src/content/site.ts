@@ -34,6 +34,8 @@ export const routes = {
   login: "/login",
   join: "/join",
   forgot: "/forgot",
+  terms: "/terms",
+  privacy: "/privacy",
   wallet: "/wallet",
   settings: "/settings",
   notifications: "/notifications",

@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { LegalFacts } from "@/content/legal";
+
 /**
  * Deployment settings that decide how open the app is. Read from the environment on every
  * call, so a test or a restart with new settings never sees a stale value.
@@ -104,6 +106,27 @@ function publishingUnclear(): boolean {
 /** Where people can write to whoever runs this server, or null when it is not set. */
 export function contactEmail(): string | null {
   return process.env.KINEFLARE_CONTACT_EMAIL?.trim() || null;
+}
+
+/** The person or company that runs this server, or null when it is not set. Named on /terms and /privacy. */
+export function operatorName(): string | null {
+  return process.env.KINEFLARE_OPERATOR?.trim() || null;
+}
+
+/** Supercomputer's chat, computers and connected apps are real. A public server refuses to start like that. */
+const superLive = () => process.env.SUPER_MODE === "live" || word(process.env.SUPER_ENGINE) === "hermes";
+
+/** What /terms and /privacy need to know about this server. */
+export function legalFacts(): LegalFacts {
+  return {
+    operator: operatorName(),
+    contact: contactEmail(),
+    live: liveGenerations(),
+    chatLive: superLive(),
+    publishing: publishingOn(),
+    inviteOnly: signupMode() === "invite",
+    mail: mailOn(),
+  };
 }
 
 const RESEND = "https://api.resend.com/emails";
@@ -266,6 +289,8 @@ export function publicConfigProblems(): string[] {
   if (!origin) problems.push("KINEFLARE_ORIGIN must be the public https address, for example https://kineflare.example.com.");
   else if (origin.protocol !== "https:") problems.push("KINEFLARE_ORIGIN must start with https:// on a public server.");
   if (!cookieSecure()) problems.push("COOKIE_SECURE must be 1 on a public server, so the session cookie only travels over https.");
+  if (!operatorName()) problems.push("KINEFLARE_OPERATOR must name the person or company that runs this server. The terms and the privacy page show it.");
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contactEmail() ?? "")) problems.push("KINEFLARE_CONTACT_EMAIL must be the address people can write to, for example help@example.com.");
   if (liveGenerations()) {
     if (signupMode() === "open") problems.push("KINEFLARE_SIGNUP must be invite, or unset, when a public server makes real generations. Open sign-up would let anyone spend the budget.");
     const budget = Number(process.env.TREG_DAILY_BUDGET_USD);
@@ -275,7 +300,7 @@ export function publicConfigProblems(): string[] {
     if (accountDailyUsd() === null) problems.push("KINEFLARE_ACCOUNT_DAILY_USD must be set to a positive number of dollars when real generations are on: the most one account may spend in 24 hours.");
   }
   // These charge by the token or by the hour, outside the two caps, so nothing here could stop them.
-  if (process.env.SUPER_MODE === "live" || word(process.env.SUPER_ENGINE) === "hermes") {
+  if (superLive()) {
     problems.push("SUPER_MODE=live and SUPER_ENGINE=hermes must be off on a public server. The chat model, cloud computers and connected apps cost money that the daily caps do not count. Supercomputer still makes pictures, video and sound without them.");
   }
   return problems;

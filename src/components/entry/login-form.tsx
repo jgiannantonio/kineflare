@@ -413,5 +413,17 @@ export function LoginForm({
 }
 
 export function SmallPrint({ className }: { className?: string }) {
-  return <p className={cn("text-center text-xs leading-4 text-text-secondary", className)}>{c.smallPrint}</p>;
+  const w = c.smallPrint;
+  // In a new tab, so that nothing typed in the form is lost.
+  const link = (href: string, words: string) => (
+    <a href={href} target="_blank" className="text-text-primary underline underline-offset-2">
+      {words}
+    </a>
+  );
+  return (
+    <p className={cn("text-center text-xs leading-4 text-text-secondary", className)}>
+      {w.before} {link(routes.terms, w.terms)} {w.between} {link(routes.privacy, w.privacy)}
+      {w.after}
+    </p>
+  );
 }

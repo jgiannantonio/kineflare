@@ -142,5 +142,7 @@ export const footerWords = {
     { label: "What's new", href: routes.whatsNew },
     { label: "API", href: routes.developer },
     { label: "Pricing", href: routes.pricing },
+    { label: "Terms", href: routes.terms },
+    { label: "Privacy", href: routes.privacy },
   ],
 } as const;

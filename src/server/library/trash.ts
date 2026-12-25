@@ -108,7 +108,7 @@ export function emptyTrash(userId: string): { deleted: number } {
   return { deleted: rows.length };
 }
 
-/** Deletes trash older than 30 days. Called lazily whenever the member's trash or library summary is read. */
+/** Deletes trash older than 30 days. Called when the member's trash or library summary is read, and for everybody every hour (`expiry.ts`). */
 export function expireTrash(userId: string, now = Date.now()): number {
   const rows = tx(() =>
     forget(
