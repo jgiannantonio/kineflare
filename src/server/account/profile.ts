@@ -3,7 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { ownedAsset } from "@/server/assets";
+import { ownedAsset, requireNotTakenDown } from "@/server/assets";
 import { hashPassword, hashToken, userById, verifyPassword, type User } from "@/server/auth";
 import { all, dataDir, get, run, tx } from "@/server/db";
 import { ApiError, badRequest, notFound } from "@/server/errors";
@@ -63,6 +63,7 @@ export function updateProfile(user: User, patch: ProfilePatch): User {
       if (typeof patch.avatarAssetId !== "string" || patch.avatarAssetId.length > 64) throw badRequest("Pick one of your images.");
       const asset = ownedAsset(user.id, patch.avatarAssetId);
       if (asset.deleted_at) throw notFound("That file does not exist.");
+      requireNotTakenDown(asset);
       if (asset.kind !== "image") throw badRequest("Your picture has to be an image.");
       values.push(asset.id);
     }

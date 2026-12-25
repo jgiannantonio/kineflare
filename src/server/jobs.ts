@@ -236,6 +236,8 @@ export function submitJobs(user: User, input: SubmitInput): Job[] {
   const ids: string[] = [];
 
   tx(() => {
+    // The person may have been suspended after this request, or this batch, had begun.
+    if (get("SELECT 1 FROM users WHERE id = ? AND suspended_at IS NOT NULL", user.id)) throw new ApiError(403, "suspended", "This account is suspended.");
     // Read and written under one lock, so requests that arrive together cannot all fit under a cap.
     if (tregMode() === "live") {
       const usd = quote.usdPerJob * quote.jobs;

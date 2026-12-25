@@ -8,10 +8,12 @@ export interface Site {
   publishing: boolean;
   /** `invite` means an account needs an invitation code and there are no guests. */
   signup: "open" | "invite";
+  /** Where to write to whoever runs this server, when they have said. */
+  contact: string | null;
 }
 
 /** Until the answer arrives, nothing that the server might refuse is offered. */
-const UNKNOWN: Site = { publishing: false, signup: "open" };
+const UNKNOWN: Site = { publishing: false, signup: "open", contact: null };
 
 /** How this server is run. It only changes when the server restarts, so one read is enough. */
 export function useSite(): Site & { ready: boolean } {

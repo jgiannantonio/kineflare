@@ -3,9 +3,10 @@ import "server-only";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { GUEST_CREDITS, MILLI, SIGNUP_CREDITS } from "@/config/economy";
-import { cookieSecure, signupMode } from "./config";
+import { contactEmail, cookieSecure, signupMode } from "./config";
 import { grant } from "./credits";
 import { get, newId, run, tx } from "./db";
+import { ApiError } from "./errors";
 import { checkInvite, requireOpenSignup, spendInvite } from "./invites";
 
 export const SESSION_COOKIE = "px_session";
@@ -33,6 +34,7 @@ interface UserRow {
   is_guest: number;
   plan: string;
   avatar_asset_id: string | null;
+  suspended_at: number | null;
   bio: string;
   created_at: number;
 }
@@ -116,8 +118,9 @@ function freeHandle(seed: string): string {
   return `${base}-${randomBytes(5).toString("hex")}`;
 }
 
+/** Null for a suspended member too, so work that runs without a request (schedules, batches, API keys) stops. */
 export function userById(id: string): User | null {
-  const row = get<UserRow>("SELECT * FROM users WHERE id = ?", id);
+  const row = get<UserRow>("SELECT * FROM users WHERE id = ? AND suspended_at IS NULL", id);
   return row ? toUser(row) : null;
 }
 
@@ -164,7 +167,27 @@ export function logIn(input: { email: unknown; password: unknown }): User {
   if (!verifyPassword(String(input.password ?? ""), row?.password_hash ?? null) || !row) {
     throw new AccountError("That email and password do not match.");
   }
+  if (row.suspended_at !== null) {
+    const to = contactEmail();
+    throw new ApiError(403, "suspended", `This account is suspended.${to ? ` Write to ${to} about it.` : ""}`);
+  }
   return toUser(row);
+}
+
+/**
+ * Sets a new password with a code from `node scripts/admin.mjs reset-password`. The code works
+ * once, for an hour, and every session of the account ends with it.
+ */
+export function resetPassword(input: { code: unknown; password: unknown }) {
+  const password = cleanPassword(input.password);
+  const code = typeof input.code === "string" ? hashToken(input.code.trim().slice(0, 200)) : "";
+  tx(() => {
+    const row = get<{ user_id: string }>("SELECT user_id FROM password_resets WHERE code_hash = ? AND expires_at > ?", code, Date.now());
+    if (!row) throw new AccountError("This link does not work any more. It may have been used already, or be older than an hour. Ask for a new one.");
+    run("DELETE FROM password_resets WHERE user_id = ?", row.user_id);
+    run("UPDATE users SET password_hash = ? WHERE id = ?", hashPassword(password), row.user_id);
+    run("DELETE FROM sessions WHERE user_id = ?", row.user_id);
+  });
 }
 
 /* -------------------------------- sessions -------------------------------- */
@@ -178,7 +201,7 @@ export function userFromToken(token: string): User | null {
   const hash = hashToken(token);
   const now = Date.now();
   const row = get<UserRow & { seen_at: number | null }>(
-    "SELECT u.*, s.last_seen_at AS seen_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+    "SELECT u.*, s.last_seen_at AS seen_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.suspended_at IS NULL",
     hash,
     now,
   );

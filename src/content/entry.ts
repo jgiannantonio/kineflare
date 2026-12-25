@@ -21,10 +21,22 @@ export const loginCopy = {
     switchPrompt: "New here?",
     switchLabel: "Create an account",
   },
-  withWord: { join: "with", login: "to" },
+  withWord: { join: "with", login: "to", reset: "for" },
   brandName: brand.name,
   email: "Email",
   password: "Password",
+  /** Under the log-in form. There is no email delivery, so a person sends the link. */
+  lost: "Lost your password? Write to",
+  reset: {
+    title: "Set a new password",
+    headline: "New password",
+    submit: "Save password",
+    busy: "Saving…",
+    password: "New password (8+ characters)",
+    done: "Your password is changed, and every device is logged out.",
+    logIn: "Log in",
+    noCode: "Open this page with the whole link you were sent.",
+  },
   inviteCode: "Invitation code",
   /** Above the form on a server by invitation. */
   inviteOnly: `${brand.name} is by invitation for now. An invitation link fills in the code for you.`,

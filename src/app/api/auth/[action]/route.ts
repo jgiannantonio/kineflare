@@ -1,4 +1,4 @@
-import { AccountError, createGuest, endSession, logIn, publicUser, signUp, startSession, type User } from "@/server/auth";
+import { AccountError, createGuest, endSession, logIn, publicUser, resetPassword, signUp, startSession, type User } from "@/server/auth";
 import { balance } from "@/server/credits";
 import { badRequest, clientKey, notFound, publicRoute, rateLimit, readJson } from "@/server/http";
 
@@ -10,6 +10,7 @@ const HOUR = 3_600_000;
  * POST /api/auth/guest                                 a throwaway account, so people can try first
  * On a server by invitation, signup needs `invite` and guest is refused: 403 invite_required.
  * POST /api/auth/logout
+ * POST /api/auth/reset   { code, password }   a new password, with a link from the operator
  */
 export const POST = publicRoute<{ action: string }>(async ({ req, user, params }) => {
   const who = clientKey(req);
@@ -30,6 +31,13 @@ export const POST = publicRoute<{ action: string }>(async ({ req, user, params }
       case "guest":
         if (!user) rateLimit(`guest:${who}`, 10, HOUR);
         next = user ?? createGuest();
+        break;
+      case "reset":
+        rateLimit(`reset:${who}`, 10, HOUR);
+        body = await readJson(req);
+        resetPassword({ code: body.code, password: body.password });
+        await endSession();
+        next = null;
         break;
       case "logout":
         await endSession();

@@ -165,7 +165,7 @@ export function reportPost(user: User, postId: string, reason: unknown, rawNote:
   if (post.user_id === user.id) throw badRequest("You cannot report your own post.");
   run(
     `INSERT INTO community_reports (id, post_id, reporter_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (post_id, reporter_id) DO UPDATE SET reason = excluded.reason, note = excluded.note`,
+     ON CONFLICT (post_id, reporter_id) DO UPDATE SET reason = excluded.reason, note = excluded.note, status = 'open'`,
     newId("rpt"),
     post.id,
     user.id,

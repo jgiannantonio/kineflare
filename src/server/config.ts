@@ -101,6 +101,11 @@ function publishingUnclear(): boolean {
   return word(v) !== "" && !on(v) && !off(v);
 }
 
+/** Where people can write to whoever runs this server, or null when it is not set. */
+export function contactEmail(): string | null {
+  return process.env.KINEFLARE_CONTACT_EMAIL?.trim() || null;
+}
+
 /**
  * Who may make an account. `KINEFLARE_SIGNUP` is open (anyone, guests too) or invite (one
  * account per invitation code, no guests). Left unset, a server that is public and makes real

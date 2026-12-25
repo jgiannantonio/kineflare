@@ -42,6 +42,8 @@ export interface AssetRow {
   remote_expires_at: number | null;
   created_at: number;
   deleted_at: number | null;
+  /** Set by the operator: this file is never shown to anyone but its owner again. */
+  taken_down_at: number | null;
 }
 
 /** What the browser gets. No disk paths, no provider URLs. */
@@ -195,7 +197,7 @@ export function ownedAsset(userId: string, id: string): AssetRow {
 export function visibleAsset(viewerId: string | null, id: string): AssetRow {
   const row = assetById(id);
   if (row && row.user_id === viewerId) return row;
-  if (!row || !isShown(row.user_id)) throw notFound("That file does not exist.");
+  if (!row || row.taken_down_at || !isShown(row.user_id)) throw notFound("That file does not exist.");
   if (row.is_public === 1) return row;
   // A profile picture is shown to everyone, for as long as its owner keeps it as their picture.
   if (row.kind === "image" && get("SELECT 1 FROM users WHERE id = ? AND avatar_asset_id = ?", row.user_id, id)) return row;
@@ -247,9 +249,15 @@ export interface AssetPatch {
   isPublic?: boolean;
 }
 
+/** Call before showing a file to others: what the operator took down stays down. */
+export function requireNotTakenDown(row: AssetRow) {
+  if (row.taken_down_at) throw new ApiError(403, "taken_down", "This file was taken down by the people who run this site. It stays private to you.");
+}
+
 export function patchAsset(userId: string, id: string, patch: AssetPatch): AssetRow {
   if (patch.isPublic) requirePublishing();
   const row = ownedAsset(userId, id);
+  if (patch.isPublic) requireNotTakenDown(row);
   if (patch.title !== undefined) run("UPDATE assets SET title = ? WHERE id = ?", patch.title.trim().slice(0, 200), id);
   if (patch.favorite !== undefined) run("UPDATE assets SET favorite = ? WHERE id = ?", patch.favorite ? 1 : 0, id);
   if (patch.folderId !== undefined) {

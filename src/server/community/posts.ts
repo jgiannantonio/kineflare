@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ownedAsset } from "@/server/assets";
+import { ownedAsset, requireNotTakenDown } from "@/server/assets";
 import type { User } from "@/server/auth";
 import { all, get, newId, parseJson, run, tx, type Param } from "@/server/db";
 import { ApiError, badRequest, notFound } from "@/server/errors";
@@ -177,6 +177,7 @@ export function publish(user: User, input: PublishInput): Post {
   const tags = cleanTags(input.tags) ?? [];
   if (input.allowRecreate !== undefined && typeof input.allowRecreate !== "boolean") throw badRequest("Allow recreate must be true or false.");
   const asset = ownedAsset(user.id, input.assetId);
+  requireNotTakenDown(asset);
   if (asset.source !== "generated") throw badRequest("Only files you generated on Kineflare can be published.");
 
   const id = newId("pst");

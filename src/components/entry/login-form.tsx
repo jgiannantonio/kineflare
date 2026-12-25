@@ -1,13 +1,15 @@
 "use client";
 
 import { AtSign, Eye, EyeOff, Gift, Info, LockKeyhole, Ticket } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { LogoMark } from "@/components/brand/logo";
 import { loginCopy as c } from "@/content/entry";
-import { errorMessage } from "@/lib/api";
+import { routes } from "@/content/site";
+import { api, errorMessage } from "@/lib/api";
 import { useQueryParam } from "@/lib/browser";
-import { logIn, signUp, useSession } from "@/lib/session";
+import { logIn, setSession, signUp, useSession, type Session } from "@/lib/session";
 import { useSite } from "@/lib/site";
 import { Spinner, cn } from "@/ui";
 
@@ -25,7 +27,7 @@ const row = "flex h-12 w-full items-center rounded-xl text-base leading-5 font-s
 const field = cn(row, "gap-[6px] bg-border-subtle px-3 font-medium focus-within:bg-border-default hover:bg-border-default");
 
 /** The two-line heading: "Start making / with ▣ Kineflare". */
-export function LoginHeading({ mode, as: Tag = "h2", id }: { mode: LoginMode; as?: "h1" | "h2"; id?: string }) {
+export function LoginHeading({ mode, as: Tag = "h2", id }: { mode: LoginMode | "reset"; as?: "h1" | "h2"; id?: string }) {
   return (
     <Tag id={id} className="flex flex-col items-center text-center font-sans text-[32px] leading-9 font-semibold tracking-[-0.0375em] text-text-primary">
       <span>{c[mode].headline}</span>
@@ -37,6 +39,86 @@ export function LoginHeading({ mode, as: Tag = "h2", id }: { mode: LoginMode; as
         </span>
       </span>
     </Tag>
+  );
+}
+
+/** A password with a button to read it back. `fresh` is for choosing a new one. */
+function PasswordField({ value, onChange, label, hint, fresh }: { value: string; onChange: (v: string) => void; label: string; hint: string; fresh: boolean }) {
+  const [show, setShow] = useState(false);
+  return (
+    <label className={field}>
+      <LockKeyhole className="size-5 shrink-0 text-text-tab" strokeWidth={1.5} aria-hidden />
+      <span className="sr-only">{label}</span>
+      <input
+        type={show ? "text" : "password"}
+        name="password"
+        autoComplete={fresh ? "new-password" : "current-password"}
+        required
+        minLength={fresh ? 8 : undefined}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={hint}
+        className="h-6 min-w-0 flex-1 bg-transparent text-text-primary outline-none placeholder:text-text-tab"
+      />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        aria-label={show ? c.hidePassword : c.showPassword}
+        aria-pressed={show}
+        className="flex size-5 shrink-0 items-center justify-center rounded-xs text-text-tab transition-colors duration-150 hover:text-text-primary"
+      >
+        {show ? <EyeOff className="size-4" strokeWidth={1.5} aria-hidden /> : <Eye className="size-4" strokeWidth={1.5} aria-hidden />}
+      </button>
+    </label>
+  );
+}
+
+/** Sets a new password with the link an operator sent: /reset?code=… */
+export function ResetForm({ code }: { code: string | null }) {
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const words = c.reset;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await setSession(await api<Session>("/api/auth/reset", { method: "POST", body: { code, password } }));
+      setDone(true);
+    } catch (err) {
+      setProblem(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done || !code) {
+    return (
+      <div className="flex flex-col items-center gap-4 text-center">
+        <p role="status" className="text-sm leading-5 text-text-secondary">{done ? words.done : words.noCode}</p>
+        <Link href={routes.login} className={cn(row, "justify-center bg-text-primary text-text-inverse hover:bg-text-soft")}>
+          {words.logIn}
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={submit} noValidate className="flex w-full flex-col gap-3">
+      <PasswordField value={password} onChange={setPassword} label={words.password} hint={words.password} fresh />
+      {problem ? (
+        <p role="alert" className="-mt-1 px-1 text-sm leading-4 font-medium text-danger">
+          {problem}
+        </p>
+      ) : null}
+      <button type="submit" disabled={busy} className={cn(row, "justify-center gap-2 bg-text-primary text-text-inverse hover:bg-text-soft disabled:opacity-60")}>
+        {busy ? <Spinner label={words.busy} /> : null}
+        {busy ? words.busy : words.submit}
+      </button>
+    </form>
   );
 }
 
@@ -60,14 +142,14 @@ export function LoginForm({
   const router = useRouter();
   const { user } = useSession();
   const guest = !!user?.isGuest;
-  const byInvite = useSite().signup === "invite" && mode === "join";
+  const site = useSite();
+  const byInvite = site.signup === "invite" && mode === "join";
   // The link `/join?invite=CODE` fills the code in; typing replaces it.
   const linked = useQueryParam("invite");
   const [typed, setInvite] = useState<string | null>(null);
   const invite = typed ?? linked ?? "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const ids = useId();
@@ -131,30 +213,7 @@ export function LoginForm({
           />
           <span className="size-5 shrink-0" aria-hidden />
         </label>
-        <label className={field}>
-          <LockKeyhole className="size-5 shrink-0 text-text-tab" strokeWidth={1.5} aria-hidden />
-          <span className="sr-only">{c.password}</span>
-          <input
-            type={show ? "text" : "password"}
-            name="password"
-            autoComplete={mode === "join" ? "new-password" : "current-password"}
-            required
-            minLength={mode === "join" ? 8 : undefined}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={mode === "join" ? c.passwordHintJoin : c.password}
-            className="h-6 min-w-0 flex-1 bg-transparent text-text-primary outline-none placeholder:text-text-tab"
-          />
-          <button
-            type="button"
-            onClick={() => setShow((s) => !s)}
-            aria-label={show ? c.hidePassword : c.showPassword}
-            aria-pressed={show}
-            className="flex size-5 shrink-0 items-center justify-center rounded-xs text-text-tab transition-colors duration-150 hover:text-text-primary"
-          >
-            {show ? <EyeOff className="size-4" strokeWidth={1.5} aria-hidden /> : <Eye className="size-4" strokeWidth={1.5} aria-hidden />}
-          </button>
-        </label>
+        <PasswordField value={password} onChange={setPassword} label={c.password} hint={mode === "join" ? c.passwordHintJoin : c.password} fresh={mode === "join"} />
 
         {problem ? (
           <p id={`${ids}-err`} role="alert" className="-mt-1 px-1 text-sm leading-4 font-medium text-danger">
@@ -199,6 +258,15 @@ export function LoginForm({
         <p className="flex h-12 items-center justify-center gap-2 text-sm leading-4 font-medium text-brand">
           <Gift className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
           {c.joinPerk}
+        </p>
+      ) : null}
+
+      {mode === "login" && site.contact ? (
+        <p className="mt-4 text-center text-sm leading-5 text-text-secondary">
+          {c.lost}{" "}
+          <a href={`mailto:${site.contact}`} className="text-text-primary underline underline-offset-2">
+            {site.contact}
+          </a>
         </p>
       ) : null}
     </form>
