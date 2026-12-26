@@ -170,7 +170,12 @@ export function publish(user: User, input: PublishInput): Post {
 
   const id = newId("pst");
   tx(() => {
-    if (get("SELECT 1 FROM community_posts WHERE asset_id = ?", asset.id)) throw new ApiError(409, "already_published", "That file is already published.");
+    if (get("SELECT 1 FROM community_posts WHERE asset_id = ?", asset.id)) {
+      if (asset.is_public === 1) throw new ApiError(409, "already_published", "That file is already published.");
+      // The file went to the trash and came back, or was made private in the library. Its old post is
+      // down for everyone, so replace it, as unpublishing and publishing again would.
+      run("DELETE FROM community_posts WHERE asset_id = ? AND user_id = ?", asset.id, user.id);
+    }
     const now = Date.now();
     run(
       `INSERT INTO community_posts (id, asset_id, user_id, kind, model_id, title, description, allow_recreate, published_at, updated_at)

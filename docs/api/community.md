@@ -205,6 +205,10 @@ Full members only. Publishes one of the member's own **generated** files (upload
 Answer: `200 { "post": Post }`. The file becomes public (`assets.isPublic` true), so its
 `/api/assets/<id>/file` link now works for everyone.
 
+A file whose post was taken down from the library (moved to the trash and restored, or made private)
+can be published again. That makes a new post with counts at zero and removes the old one, the same
+as unpublishing first.
+
 Errors: `401`; `403 account_required` (guest); `400` bad field or an uploaded file;
 `404` file not found or not the member's; `409 already_published`; `429`.
 

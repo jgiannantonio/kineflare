@@ -346,6 +346,24 @@ alice.call("DELETE", f"/api/assets/{a2}")
 s, _ = anon.call("GET", f"/api/community/posts/{p2['id']}")
 check("deleting the file in the library hides the post", s == 404, f"{s}")
 
+# --- trash, restore, publish again ----------------------------------------------------------------
+s, out = alice.call("POST", "/api/community/posts", {"assetId": a4, "title": "Before the trash"})
+old = out.get("post", {})
+bob.call("POST", f"/api/community/posts/{old.get('id')}/like")
+s, _ = alice.call("POST", "/api/library/bulk", {"action": "trash", "ids": [a4]})
+s2, _ = alice.call("POST", "/api/library/trash/restore", {"ids": [a4]})
+s3, own = alice.call("GET", f"/api/assets/{a4}")
+s4, _ = anon.call("GET", f"/api/community/posts/{old.get('id')}")
+check("restored file: back in the library, private, post still down", s == 200 and s2 == 200 and s3 == 200 and own["asset"]["isPublic"] is False and s4 == 404, f"{s} {s2} {s3} {s4}")
+s, out = alice.call("POST", "/api/community/posts", {"assetId": a4, "title": "After the trash"})
+new = out.get("post", {})
+check("restored file: can be published again, as a new post", s == 200 and new.get("id") != old.get("id") and new.get("title") == "After the trash" and new.get("counts", {}).get("likes") == 0, f"{s} {str(out)[:160]}")
+s, out = alice.call("POST", "/api/community/posts", {"assetId": a4})
+check("restored file: publishing twice is still 409", s == 409 and err(out) == "already_published", f"{s} {err(out)}")
+s, _ = alice.call("PATCH", f"/api/assets/{a4}", {"isPublic": False})
+s2, out = alice.call("POST", "/api/community/posts", {"assetId": a4})
+check("file made private in the library: can be published again", s == 200 and s2 == 200, f"{s} {s2} {err(out)}")
+
 # --- abuse limits -------------------------------------------------------------------------------
 codes = [carol.call("POST", f"/api/community/posts/{p1['id']}/report", {"reason": "other"})[0] for _ in range(22)]
 check("rate limit: reports", codes[0] == 200 and codes[-1] == 429, f"{codes[:2]}...{codes[-2:]}")
