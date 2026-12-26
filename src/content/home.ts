@@ -6,6 +6,13 @@
 import { brand } from "@/config/brand";
 import { routes } from "@/content/site";
 
+/** The first words on the page: what this is. The line under them depends on how the server is run. */
+export const homeIntro = {
+  title: "Make pictures, videos, voices and music from a line of text.",
+  live: "Pick a model, set the shot, see the price before you press Generate.",
+  invited: "Accounts here are by invitation.",
+};
+
 export interface HomeSlide {
   id: string;
   title: string;

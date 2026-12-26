@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { feedSections, modelSection, type FeedSectionDef } from "@/content/home";
+import { feedSections, homeIntro, modelSection, type FeedSectionDef } from "@/content/home";
+import { samples } from "@/content/samples";
 import { routes } from "@/content/site";
+import { useSite } from "@/lib/site";
 import { cn } from "@/ui";
 import { useExploreModels, type ExploreModel } from "./feed";
 import { FeedSection } from "./feed-section";
@@ -56,12 +58,25 @@ function ModelSection({ model, className }: { model: ExploreModel | undefined; c
   );
 }
 
+/** What this site is, in one line, and whether what it makes is real. */
+function Intro() {
+  const { ready, demo, signup } = useSite();
+  const line = demo ? samples.before : signup === "invite" ? `${homeIntro.live} ${homeIntro.invited}` : homeIntro.live;
+  return (
+    <header className={cn(WRAP, "flex flex-col gap-1 pt-4 pb-3")}>
+      <h1 className="text-xl leading-7 font-semibold tracking-[-0.02em] text-balance text-text-primary">{homeIntro.title}</h1>
+      <p className="min-h-10 text-sm leading-5 text-text-secondary sm:min-h-5">{ready ? line : ""}</p>
+    </header>
+  );
+}
+
 /** The front door: featured studios, the open contest and the community's work. */
 export function HomePage() {
   const { data } = useExploreModels();
   const top = data?.models ?? [];
   return (
     <div className="flex flex-col pb-16">
+      <Intro />
       <HeroCarousel />
 
       <div className={cn(WRAP, "mt-8 flex flex-col gap-6 pt-2")}>

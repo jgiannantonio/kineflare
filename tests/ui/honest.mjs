@@ -10,7 +10,7 @@ const PAGES = ["/", "/explore", "/community", "/contests", "/contests/quiet-citi
 /** Claims that were on these pages and are not true. */
 const UNTRUE = [
   "Most chosen", "Early access", "Faster queue", "Commercial use", "Launch week", "All rights reserved", "moderator", "Trending in the community",
-  "under a minute", "Near-instant", "in a few seconds", "Be first", "shared boards", "Offer ends", "2,000 credits for first place", "Every image model", "coming soon", "on the way", "Best value", "Save up to", "be the first",
+  "under a minute", "Near-instant", "in a few seconds", "Be first", "shared boards", "Offer ends", "2,000 credits for first place", "Every image model", "coming soon", "on the way", "Best value", "Save up to", "be the first", "every generative model",
   // Promotion inside the product.
   "Upgrade", "Get credits", "Top up credits", "Promo code", "For teams", "free credits", "earn credits",
 ];
@@ -18,7 +18,8 @@ async function noSideways(where) {
   const wide = await b.evaluate(`document.documentElement.scrollWidth - window.innerWidth`);
   if (wide > 1) throw new Error(`${where} is ${wide}px wider than the window`);
 }
-const text = () => b.evaluate(`document.body.innerText.toLowerCase()`);
+/** What is on the page, and what the tab and a shared link say. */
+const text = () => b.evaluate(`[document.title, ...[...document.querySelectorAll("meta[content]")].map((m) => m.content), document.body.innerText].join("\\n").toLowerCase()`);
 
 let ok = false;
 try {
@@ -34,6 +35,15 @@ try {
         await noSideways(path);
       }
       if (wrong.length) throw new Error(wrong.join(", "));
+    }],
+    ["home: the first screen says what the site is, and that this one is a demo", async () => {
+      await b.goto(base);
+      await b.until(`document.querySelector("main")?.innerText.includes("This is a demo")`, 10000, "the demo said on the first screen");
+      const h = await b.evaluate(`[...document.querySelectorAll("main h1")].map((e) => ({ text: e.innerText, bottom: e.getBoundingClientRect().bottom }))`);
+      if (h.length !== 1 || !/pictures, videos/i.test(h[0].text)) throw new Error(`the heading is ${JSON.stringify(h)}`);
+      if (h[0].bottom > Number(H) / 2) throw new Error("a visitor has to scroll to learn what this is");
+      await noSideways("/");
+      await b.shot("00-first-screen");
     }],
     ["home: every post is marked a sample, and no contest is advertised", async () => {
       await b.goto(base);
