@@ -25,13 +25,15 @@ const sql = (text) => {
   db.exec(`PRAGMA busy_timeout = 5000; ${text}`);
   db.close();
 };
-const linkIn = async (to, words) => {
+/** The link in the newest such mail, once `n` of them came: a newer one makes the older link useless. */
+const linkIn = async (to, words, n = 1) => {
   for (let i = 0; i < 100; i++) {
-    const m = mails.findLast((x) => x.to[0] === to && x.subject.includes(words));
+    const all = mails.filter((x) => x.to[0] === to && x.subject.includes(words));
+    const m = all.length >= n && all.at(-1);
     if (m) return base + /http:\/\/127\.0\.0\.1:1(\/\S+)/.exec(m.text)[1];
     await b.sleep(100);
   }
-  throw new Error(`no mail "${words}" to ${to}`);
+  throw new Error(`no mail "${words}" to ${to}, or fewer than ${n}`);
 };
 const says = (text, what = text) => b.until(`document.body.innerText.includes(${JSON.stringify(text)})`, 15000, what);
 const put = async (selector, text) => {
@@ -105,7 +107,8 @@ try {
       await b.until(`location.pathname === "/wallet"`, 15000, "the wallet");
       await b.until(`document.querySelector("[data-confirm-bar]")?.innerText.includes(${JSON.stringify(email)})`, 15000, "the bar");
       await b.shot("flow-01-confirm-bar");
-      await b.click("[data-confirm-bar] button");
+      await linkIn(email, "Confirm");
+      await b.click("[data-confirm-bar] button"); // sends a second one
       await says("Look in your spam folder");
     }],
     ["the bar fits on a studio too", async () => {
@@ -118,7 +121,7 @@ try {
       if (!box) throw new Error("Generate is pushed off the screen");
     }],
     ["the link in the mail confirms the address", async () => {
-      await b.goto(await linkIn(email, "Confirm"));
+      await b.goto(await linkIn(email, "Confirm", 2));
       await b.shot("flow-03-confirm");
       await b.click("main button", "Confirm my email");
       await says("Your email is confirmed.");

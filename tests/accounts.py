@@ -369,6 +369,7 @@ check("new address: the old one is told", "dora.new@example.com" in mail("dora@e
 s2, out2 = call("POST", "/api/account/email", {"email": "ben@example.com", "password": "a-new-password"}, dora)
 check("new address: a taken one gives the same answer", s2 == 200 and shape(out2) == shape(out) and mail("ben@example.com", "already have", 1)["text"], (s2, out2))
 check("new address: can be called off", call("DELETE", "/api/account/email", cookie=dora)[1]["user"]["pendingEmail"] is None)
+mail("dora.new@example.com", "Confirm")  # the first one, called off: the next must not be taken for it
 call("POST", "/api/account/email", {"email": "dora.new@example.com", "password": "a-new-password"}, dora)
 link = link_code(mail("dora.new@example.com", "Confirm", 1)["text"])
 s, out = call("POST", "/api/auth/confirm", {"code": link}, dora)

@@ -243,8 +243,9 @@ def mailed(to, words, n=1):
 
 
 def mail_for(to, cookie):
-    """The confirmation that names the account of this session."""
-    return next((t for t in mailed(to, "Confirm") if f"@{me(cookie)['handle']}" in t), "")
+    """Waits for the confirmation that names the account of this session. Another account's may be there already."""
+    name = f"@{me(cookie)['handle']} "
+    return until(lambda: next((t for t in mailed(to, "Confirm", 0) if name in t), ""), 4)
 
 
 # An address with an account whose handle was made from it, as sign-up used to do; another whose owner chose hers.
@@ -344,9 +345,9 @@ check("reset link: and is dead once the address it went to is given up", s == 40
 waiting = join("operator-case@example.com", THIEF, "the-thiefs-password")[1]
 link = link_code(admin("reset-password", f"@{waiting['user']['handle']}")[1])
 send("/api/auth/forgot", {"email": "operator-case@example.com"}, client=PHONE)
-mailed("operator-case@example.com", "Set a new")
+asked = mailed("operator-case@example.com", "Set a new")
 s, out = send("/api/auth/reset", {"code": link, "password": PASSWORD}, client=PHONE)
-check("operator's link: a stranger who asks for a mail does not cancel it", s == 200, (s, out))
+check("operator's link: a stranger who asks for a mail does not cancel it", asked and s == 200, (len(asked), s, out))
 check("operator's link: went to no address, so it proves none", sql("SELECT email, pending_email FROM users WHERE id = ?", waiting["user"]["id"]) == [(None, "operator-case@example.com")] and login("operator-case")[0] == 400)
 s, out = confirm(mailed("operator-case@example.com", "Confirm")[0], password=PASSWORD)
 check("operator's link: the address is then proved by its own link", s == 200 and login("operator-case")[0] == 200, (s, out))

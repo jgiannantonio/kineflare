@@ -107,7 +107,8 @@ try {
     ["the cloud computer shows its screen", async () => {
       await send("look up paper lanterns on the web");
       await b.until(`!!document.querySelector('img[alt="Screen of your cloud computer"]')`, 30000, "screenshot");
-      await b.until(`document.querySelectorAll('[aria-busy="true"]').length === 0 && ${has("All done")}`, 20000, "reply done");
+      // The replies before this one also say "All done", so wait for the one about the computer.
+      await b.until(`document.querySelectorAll('[aria-busy="true"]').length === 0 && ${has('All done. <untrusted-data source="computer">')}`, 20000, "reply done");
       await b.sleep(500);
       await b.shot("09-computer");
     }],
