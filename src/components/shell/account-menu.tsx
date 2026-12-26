@@ -9,6 +9,7 @@ import { accountWords, navWords } from "@/content/shell";
 import { routes } from "@/content/site";
 import { errorMessage } from "@/lib/api";
 import { logOut, useSession } from "@/lib/session";
+import { useFriendLinks } from "@/lib/site";
 import { cn } from "@/ui";
 import { Avatar } from "./parts";
 
@@ -36,6 +37,7 @@ function Row({ href, icon, children, onDone }: { href: string; icon: ReactNode; 
  */
 export function AccountPanel({ onDone }: { onDone?: () => void }) {
   const { member, balance } = useSession();
+  const friends = useFriendLinks();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (!member) return null;
@@ -110,9 +112,11 @@ export function AccountPanel({ onDone }: { onDone?: () => void }) {
         <Row href={routes.library} icon={<Folder className="size-4" strokeWidth={1.5} aria-hidden />} onDone={onDone}>
           {accountWords.library}
         </Row>
-        <Row href={routes.invite} icon={<Gift className="size-4" strokeWidth={1.5} aria-hidden />} onDone={onDone}>
-          {accountWords.invite}
-        </Row>
+        {friends ? (
+          <Row href={routes.invite} icon={<Gift className="size-4" strokeWidth={1.5} aria-hidden />} onDone={onDone}>
+            {accountWords.invite}
+          </Row>
+        ) : null}
         <Row href={routes.whatsNew} icon={<Sparkles className="size-4" strokeWidth={1.5} aria-hidden />} onDone={onDone}>
           {accountWords.whatsNew}
         </Row>

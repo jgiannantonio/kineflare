@@ -9,6 +9,7 @@ import { routes } from "@/content/site";
 import { api, errorMessage, fetcher } from "@/lib/api";
 import { useLive } from "@/lib/browser";
 import { refreshSession, setBalance, useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { Button, ButtonLink, cn } from "@/ui";
 import { AccountFrame } from "./frame";
 import { Card, FIELD, GuestBanner, LoadError, LoadingCard, ROW_LINE, SignInCard, Status } from "./parts";
@@ -173,10 +174,28 @@ function ClaimCard({ r, guest, onDone }: { r: Referral; guest: boolean; onDone: 
 
 export function InvitePage() {
   const { user, loading } = useSession();
-  const { data, error, isLoading, mutate } = useSWR<Referral>(user ? KEY : null, fetcher);
+  const { ready, signup, contact } = useSite();
+  const closed = signup === "invite";
+  const { data, error, isLoading, mutate } = useSWR<Referral>(user && ready && !closed ? KEY : null, fetcher);
 
   let body;
-  if (loading || (user && isLoading)) {
+  if (closed) {
+    body = (
+      <Card title={c.title}>
+        <p className="py-3 text-sm leading-5 text-text-secondary">
+          {c.closed}
+          {contact ? (
+            <>
+              {" "}
+              <a href={`mailto:${contact}`} className="text-text-primary underline">
+                {contact}
+              </a>
+            </>
+          ) : null}
+        </p>
+      </Card>
+    );
+  } else if (loading || !ready || (user && isLoading)) {
     body = (
       <>
         <LoadingCard rows={1} />

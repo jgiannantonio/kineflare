@@ -24,3 +24,9 @@ export function useSite(): Site & { ready: boolean } {
   const { data } = useSWR<Site>("/api/site", fetcher, { revalidateOnFocus: false, revalidateIfStale: false });
   return { ...(data ?? UNKNOWN), ready: !!data };
 }
+
+/** True when a member's own link can bring a friend in. Where accounts need an invitation code it cannot. */
+export function useFriendLinks(): boolean {
+  const { ready, signup } = useSite();
+  return ready && signup === "open";
+}

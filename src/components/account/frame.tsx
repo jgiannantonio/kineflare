@@ -10,6 +10,7 @@ import { accountNav, walletCopy } from "@/content/account";
 import { routes } from "@/content/site";
 import { errorMessage } from "@/lib/api";
 import { logOut, useSession } from "@/lib/session";
+import { useFriendLinks } from "@/lib/site";
 import { cn } from "@/ui";
 import { PANEL, ROW_LINE, Skeleton, Status, dots } from "./parts";
 
@@ -49,6 +50,12 @@ const pageItems: Item[] = [
 /** Settings rows first, but Delete account goes last, under the pages. */
 const allItems: Item[] = [...settingsItems.filter((i) => i.key !== "delete"), ...pageItems, ...settingsItems.filter((i) => i.key === "delete")];
 
+/** Without the row for friends where a friend's link lets nobody in. */
+function useItems(): Item[] {
+  const friends = useFriendLinks();
+  return friends ? allItems : allItems.filter((i) => i.key !== "invite");
+}
+
 function isCurrent(item: Item, page: AccountPage) {
   return item.page === page && (page !== "settings" || item.key === "profile");
 }
@@ -74,6 +81,7 @@ function Row({ item, page }: { item: Item; page: AccountPage }) {
 
 function CreditsCard() {
   const { member, user, balance } = useSession();
+  const friends = useFriendLinks();
   const plan = planOf(user?.plan);
   const allowance = (plan.monthlyCredits > 0 ? plan.monthlyCredits : SIGNUP_CREDITS) * 1000;
   const pct = Math.max(0, Math.min(100, Math.round((balance / allowance) * 100)));
@@ -94,7 +102,7 @@ function CreditsCard() {
         <div className="h-[5px] rounded-full" style={{ width: `${pct}%`, background: dots("#D1FE17") }} />
         <div className="h-[5px] grow rounded-full" style={{ background: dots("#FFFFFF1A") }} />
       </div>
-      {member ? (
+      {member && friends ? (
         <Link href={routes.invite} className={cn("group flex h-[41px] shrink-0 items-center gap-[10px] text-sm leading-5 font-medium text-text-primary", ROW_LINE)}>
           <Gift className="size-4 shrink-0 text-brand" strokeWidth={1.5} aria-hidden />
           <span className="min-w-0 grow truncate">{accountNav.invite}</span>
@@ -108,6 +116,7 @@ function CreditsCard() {
 }
 
 function SidePanel({ page }: { page: AccountPage }) {
+  const items = useItems();
   const { user, loading } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -152,7 +161,7 @@ function SidePanel({ page }: { page: AccountPage }) {
       ) : null}
       {user ? <CreditsCard /> : null}
       <nav aria-label={accountNav.label} className="flex flex-col pt-[2px]">
-        {allItems.map((item) => (
+        {items.map((item) => (
           <Row key={item.key} item={item} page={page} />
         ))}
       </nav>
@@ -183,9 +192,10 @@ function SidePanel({ page }: { page: AccountPage }) {
 
 /** On a phone the side list becomes one row of chips that scrolls inside itself. */
 function ChipNav({ page }: { page: AccountPage }) {
+  const items = useItems();
   return (
     <nav aria-label={accountNav.label} className="scroll-none -mx-4 flex gap-2 overflow-x-auto px-4">
-      {allItems.map((item) => {
+      {items.map((item) => {
         const Icon = item.icon;
         const on = isCurrent(item, page);
         return (

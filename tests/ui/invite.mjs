@@ -48,11 +48,25 @@ try {
       await b.click('form button[type="submit"]');
       await b.until(`fetch("/api/auth/me").then((r) => r.json()).then((d) => d.user?.isGuest === false)`, 15000, "the account");
     }],
+    ["a member is not offered a friend's link that lets nobody in", async () => {
+      await b.goto(`${base}/invite`);
+      await b.until(`document.querySelector("main")?.innerText.includes("Only the person who runs this site can invite")`, 15000, "who can invite");
+      const words = await b.evaluate(`document.body.innerText`);
+      if (/each get|your invite link/i.test(words)) throw new Error("promises credits for a link nobody can join with");
+      await b.shot("03-invite-page");
+      await noSideways("/invite");
+      for (const path of ["/settings", "/"]) {
+        await b.goto(base + path);
+        await b.until(`fetch("/api/auth/me").then((r) => r.json()).then((d) => !!d.user) && !!document.querySelector("main h1")`, 15000, path);
+        await b.sleep(1500);
+        if (await b.evaluate(`!!document.querySelector('a[href="/invite"]')`)) throw new Error(`${path} leads to the invite page`);
+      }
+    }],
     ["/login says where to write after a lost password", async () => {
       await b.evaluate(`fetch("/api/auth/logout", { method: "POST" })`);
       await b.goto(`${base}/login`);
       await b.until(`document.querySelector('form a[href="mailto:help@example.com"]')?.getClientRects().length > 0`, 15000, "the address");
-      await b.shot("03-login");
+      await b.shot("04-login");
       await noSideways("/login");
     }],
     ["a reset link sets a new password", async () => {
@@ -60,7 +74,7 @@ try {
       await b.goto(link);
       await b.click('input[name="password"]');
       await b.type("a-new-password");
-      await b.shot("04-reset");
+      await b.shot("05-reset");
       await noSideways("/reset");
       await b.click('form button[type="submit"]');
       await b.until(`document.body.innerText.includes("Your password is changed")`, 15000, "the confirmation");

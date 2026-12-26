@@ -210,6 +210,7 @@ export const walletCopy = {
 
 export const inviteCopy = {
   title: "Invite friends",
+  closed: "Accounts here are by invitation. Only the person who runs this site can invite somebody.",
   lead: (n: string) => `Share your link. When a friend creates an account with it, you each get ${n} credits.`,
   link: "Your invite link",
   copy: "Copy",
