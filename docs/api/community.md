@@ -403,7 +403,9 @@ public and not deleted, so the library's own delete and "make private" also hide
 ## Open improvements
 
 Status: 1 and 2 are done. Profile editing is `PATCH /api/account/profile` (see `account.md`), and
-`/api/assets/<id>/file` now serves a member's current profile picture to everyone. 3 and 4 are open.
+`/api/assets/<id>/file` now serves a member's current profile picture to everyone. 3 is answered
+by `node scripts/admin.mjs reports`, `takedown` and `resolve`, run on the server; there is no
+moderation screen. 4 is open.
 
 1. **Profile editing.** `users.name`, `bio` and `avatar_asset_id` exist but no route changes them,
    and this feature may not write core tables. Request: `PATCH /api/auth/me { name?, bio?, avatarAssetId? }`

@@ -18,7 +18,7 @@ See also: `account.md`, `library.md`, `community.md`, `developer.md`, `apps.md`,
   Scripts cannot read it. Ask `GET /api/auth/me` who is signed in.
 - The cookie is set by `POST /api/auth/guest`, `POST /api/auth/signup` and
   `POST /api/auth/login`, and cleared by `POST /api/auth/logout`. A session ends 30 days after
-  it was started. Using it does not extend it.
+  it was started, or after 14 days without use. Using it does not extend the 30 days.
 - A **guest** is a real account with `isGuest: true`, no email and no password. It is made
   on demand so a visitor can generate before signing up. A **member** is an account with an
   email and a password (`isGuest: false`).
