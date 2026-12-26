@@ -14,10 +14,12 @@ export interface Site {
   mail: boolean;
   /** True when nothing real is generated: every result is a ready-made sample. */
   demo: boolean;
+  /** True when Supercomputer is a scripted stand-in. Always so on a public server, also when `demo` is false. */
+  superDemo: boolean;
 }
 
 /** Until the answer arrives, nothing that the server might refuse is offered. */
-const UNKNOWN: Site = { publishing: false, signup: "open", contact: null, mail: false, demo: false };
+const UNKNOWN: Site = { publishing: false, signup: "open", contact: null, mail: false, demo: false, superDemo: false };
 
 /** How this server is run. It only changes when the server restarts, so one read is enough. */
 export function useSite(): Site & { ready: boolean } {

@@ -22,7 +22,9 @@ export const copy = {
   placeholder: "Describe what you want made, planned or found…",
   chatPlaceholder: "Reply, or ask for something new…",
   demo: "Demo",
-  demoHint: "Running on stand-in services: replies are scripted and nothing leaves this machine.",
+  demoHint: "Running on stand-in services: replies are scripted.",
+  /** On every Supercomputer page, for everybody, where all of it is a stand-in. */
+  allDemo: "This chat is a demo. The replies are scripted: no AI model reads what you write, and its computer and apps are stand-ins.",
   /** The assistant is live but a service beside it is not. */
   demoParts: {
     both: "The assistant is live. Its cloud computer and app connectors are stand-ins here.",

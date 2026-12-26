@@ -156,8 +156,9 @@ const LOOPBACK = /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)$/i;
  * nobody vouches for the header, so it is not read and everyone shares one bucket.
  *
  * Where no proxy wrote the header, Next fills in the socket's own address. This machine is not
- * a visitor either: "local" means "we cannot tell people apart", and a guesser there must not
- * use up everybody's tries.
+ * a visitor either: "local" means "we cannot tell people apart". Tries at a password or a code are
+ * then not counted per visitor (`fromVisitor` in attempts.ts), so a guesser cannot use up
+ * everybody's. The limits against floods (`rateLimit`) are shared by all there.
  */
 export function clientKey(req: NextRequest): string {
   if (!isPublicDeployment()) return "local";

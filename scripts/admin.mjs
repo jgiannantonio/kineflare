@@ -127,7 +127,8 @@ const commands = {
           id,
         );
       }
-      const did = `ended ${sessions} sessions, ${keys} API keys, ${webhooks} webhooks, ${queued.length} queued jobs`;
+      const messages = run("UPDATE super_turns SET status = 'stopped', finished_at = ? WHERE user_id = ? AND status = 'queued'", now, u.id);
+      const did = `ended ${sessions} sessions, ${keys} API keys, ${webhooks} webhooks, ${queued.length} queued jobs, ${messages} waiting messages`;
       log("suspend", u.id, did);
       return [`Suspended ${u.email}: ${did}. What they published is hidden.`];
     },

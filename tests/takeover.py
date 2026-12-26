@@ -331,6 +331,26 @@ named = f"@{me(stranger)['handle']}" in text
 send("/api/auth/reset", {"code": link_code(text), "password": PASSWORD}, client=PHONE)
 check("lost password: the mail names the account, and only its owner is left in", named and me(stranger) is None and login("lost")[0] == 200 and login("lost", "the-thiefs-password")[0] == 400, text)
 
+# A link proves the address it was mailed to, and no other.
+bank = "bank-victim@example.com"
+evil = join("evil@example.com", THIEF, "the-thiefs-password")[1]["_cookie"]
+send("/api/auth/forgot", {"email": "evil@example.com"}, client=THIEF)
+text = mailed("evil@example.com", "Set a new")[0]
+s, out = send("/api/account/email", {"email": bank, "password": "the-thiefs-password"}, evil, THIEF)
+check("reset link: the address can be changed meanwhile", s == 200 and out["user"]["pendingEmail"] == bank, (s, out))
+s, out = send("/api/auth/reset", {"code": link_code(text), "password": "the-thiefs-password"}, client=THIEF)
+check("reset link: sent to one address, it does not prove another", sql("SELECT COUNT(*) FROM users WHERE email = ?", bank)[0][0] == 0 and login("bank-victim", "the-thiefs-password")[0] == 400, (s, out))
+check("reset link: and is dead once the address it went to is given up", s == 400, (s, out))
+waiting = join("operator-case@example.com", THIEF, "the-thiefs-password")[1]
+link = link_code(admin("reset-password", f"@{waiting['user']['handle']}")[1])
+send("/api/auth/forgot", {"email": "operator-case@example.com"}, client=PHONE)
+mailed("operator-case@example.com", "Set a new")
+s, out = send("/api/auth/reset", {"code": link, "password": PASSWORD}, client=PHONE)
+check("operator's link: a stranger who asks for a mail does not cancel it", s == 200, (s, out))
+check("operator's link: went to no address, so it proves none", sql("SELECT email, pending_email FROM users WHERE id = ?", waiting["user"]["id"]) == [(None, "operator-case@example.com")] and login("operator-case")[0] == 400)
+s, out = confirm(mailed("operator-case@example.com", "Confirm")[0], password=PASSWORD)
+check("operator's link: the address is then proved by its own link", s == 200 and login("operator-case")[0] == 200, (s, out))
+
 # The same through settings, from an account that has an address already.
 mallory = join("mallory@example.com", "203.0.113.60", "the-thiefs-password")[1]["_cookie"]
 confirm(mailed("mallory@example.com", "Confirm")[0], mallory)
@@ -358,5 +378,24 @@ for _ in range(5):
     join("third@example.com", None, "the-thiefs-password")
 owner = join("third@example.com", None)[1]["_cookie"]
 check("no proxy: the owner still gets a mail", len(mailed("third@example.com", "Confirm", 6)) == 6)
+# A stranger's bad codes must not shut the doors that everybody uses.
+for i in range(11):
+    send("/api/auth/reset", {"code": f"made-up-{i}", "password": PASSWORD})
+    send("/api/auth/confirm", {"code": f"made-up-{i}"})
+    send("/api/auth/forgot", {"email": f"nobody{i}@example.com"})
+s, out = confirm(mail_for("third@example.com", owner), owner, None)
+check("no proxy: after a stranger's bad codes, a good confirmation link works", s == 200 and out["user"]["email"] == "third@example.com", (s, out))
+s, out = send("/api/auth/forgot", {"email": "third@example.com"})
+text = (mailed("third@example.com", "Set a new") or [""])[0]
+check("no proxy: a lost password can be asked for", s == 200 and "code=" in text, (s, out))
+s, out = send("/api/auth/reset", {"code": link_code(text) if text else "none", "password": "a-second-password"})
+check("no proxy: and a good reset link works", s == 200 and login("third", "a-second-password")[0] == 200, (s, out))
+left = join("left-over@example.com", None)[1]["user"]["handle"]
+stop(server)
+
+# A server that sends no mail proves no address, so there the operator's link lets such an account in.
+server = started(boot())
+s, out = send("/api/auth/reset", {"code": link_code(admin("reset-password", f"@{left}")[1]), "password": "a-second-password"})
+check("mail switched off: the operator's link opens an account that never confirmed", s == 200 and login("left-over", "a-second-password")[0] == 200, (s, out))
 stop(server)
 finish()

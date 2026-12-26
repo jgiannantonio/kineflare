@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { attempt } from "@/server/attempts";
+import { attempt, fromVisitor } from "@/server/attempts";
 import { AccountError, cleanEmail, hashToken, requirePassword, userById, type User } from "@/server/auth";
 import { mailOn } from "@/server/config";
 import { get, run, tx } from "@/server/db";
@@ -67,7 +67,7 @@ export function sendConfirmation(userId: string) {
  * with the password of that account. It logs nobody in.
  */
 export async function confirmEmail(input: { code: unknown; password?: unknown }, by: User | null, client: string): Promise<User> {
-  const tried = attempt([`confirm-from:${client}`]);
+  const tried = attempt(fromVisitor("confirm", client));
   const hash = typeof input.code === "string" ? hashToken(input.code.trim().slice(0, 200)) : "";
   const find = () => {
     const row = get<{ id: string; email: string; handle: string; before: string | null }>(
@@ -107,7 +107,7 @@ export async function confirmEmail(input: { code: unknown; password?: unknown },
  */
 export function forgotPassword(raw: unknown, client: string) {
   const email = cleanEmail(raw);
-  attempt([`forgot-from:${client}`], { windowMs: HOUR });
+  attempt(fromVisitor("forgot", client), { windowMs: HOUR });
   if (!mailOn()) return;
   afterAnswer(async () => {
     // An account that never confirmed can still be reached: using the link proves the address.
@@ -118,8 +118,9 @@ export function forgotPassword(raw: unknown, client: string) {
     const code = newCode();
     const now = Date.now();
     tx(() => {
-      run("DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?", row.id, now); // only the newest link works
-      run("INSERT INTO password_resets (code_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hashToken(code), row.id, now, now + HOUR);
+      // Only the newest mailed link works. The operator's stays: anybody can ask for a mail.
+      run("DELETE FROM password_resets WHERE (user_id = ? AND email IS NOT NULL) OR expires_at < ?", row.id, now);
+      run("INSERT INTO password_resets (code_hash, user_id, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", hashToken(code), row.id, email, now, now + HOUR);
     });
     await sendMail(mails.reset(email, code, row.handle));
   });

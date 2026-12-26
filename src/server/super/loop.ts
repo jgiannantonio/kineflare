@@ -190,6 +190,9 @@ function kick(chatId: string) {
   void runTurn(next, abort).finally(() => {
     state.running.delete(chatId);
     state.origins.delete(next.id);
+    // Whatever happened, this turn is over. One left `queued` (its member was suspended, or the chat
+    // deleted) would be picked again at once, for ever, and the server would do nothing else.
+    run("UPDATE super_turns SET status = 'stopped', finished_at = ? WHERE id = ? AND status IN ('queued', 'running', 'waiting')", Date.now(), next.id);
     kick(chatId);
   });
 }
@@ -328,6 +331,7 @@ async function builtInTurn(turn: TurnRow, user: User, ctx: ToolCtx): Promise<voi
     run("UPDATE super_turns SET steps = ? WHERE id = ?", steps, turn.id);
     const chat = chatById(chatId);
     if (!chat) throw new StopTurn("deleted");
+    if (!userById(user.id)) throw new StopTurn("suspended");
     const tools = await toolsFor(user.id);
 
     // The reply row is made on the first text and rewritten as text streams in.

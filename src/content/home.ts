@@ -52,7 +52,7 @@ export interface FeatureTile {
 export const featureTiles: FeatureTile[] = [
   { id: "remix", title: `${brand.name} Remix`, sub: "One clip, many takes", href: routes.remix, icon: "remix" },
   { id: "video", title: `${brand.name} Video`, sub: "Text and stills into motion", href: routes.video, icon: "video" },
-  { id: "supercomputer", title: "Supercomputer", sub: "An agent that runs whole projects", href: routes.supercomputer, icon: "supercomputer" },
+  { id: "supercomputer", title: "Supercomputer", sub: "Pictures, video and sound from one chat", href: routes.supercomputer, icon: "supercomputer" },
   { id: "cinema", title: "Cinema Studio", sub: "Shots with real camera moves", href: routes.cinema, icon: "cinema" },
   { id: "mcp", title: `${brand.name} MCP`, sub: "Generate from the assistant you already use", href: routes.mcp, icon: "mcp" },
   { id: "horizon", title: `${brand.name} Horizon`, sub: "Long-form video, not open yet", href: routes.horizon, icon: "horizon", tag: { label: "Soon", tone: "neutral" } },

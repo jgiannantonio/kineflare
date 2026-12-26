@@ -204,7 +204,7 @@ export function InvitePage() {
     );
   } else if (!user) {
     body = <SignInCard {...gate.signedOut.invite} next={routes.invite} />;
-  } else if (error || !data) {
+  } else if (!data) {
     body = <LoadError message={errorMessage(error)} onRetry={() => mutate()} />;
   } else {
     body = (

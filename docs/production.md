@@ -165,9 +165,9 @@ KINEFLARE_DATA_DIR=deploy/run/data KINEFLARE_ORIGIN=https://kineflare.example.co
 |---|---|
 | `invite` | Prints a link that makes one account and works for 14 days |
 | `accounts` | Everyone with an account, when they were last here, and what they made today |
-| `suspend <email>` | Ends sessions, open live streams, API keys, webhooks and queued jobs, blocks log-in, hides what they published |
+| `suspend <email>` | Ends sessions, open live streams, API keys, webhooks, queued jobs and waiting Supercomputer messages, blocks log-in, hides what they published |
 | `unsuspend <email>` | Lets them log in again. Their API keys stay off, and they switch their webhooks on themselves |
-| `reset-password <email>` | Prints a link that sets a new password: once, for one hour. Using it also ends their sessions, API keys and webhooks. Send it only to the owner of the account |
+| `reset-password <email>` | Prints a link that sets a new password: once, for one hour. Using it also ends their sessions, API keys and webhooks. Where the server sends mail it does not confirm an address that still waits. Send it only to the owner of the account |
 | `takedown <post or asset id>` | Nobody but its owner sees it again, and it cannot be published again |
 | `reports` | Posts that members reported, oldest first |
 | `resolve <report id>` | Closes a report without taking anything down |

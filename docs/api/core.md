@@ -372,7 +372,9 @@ that works once, for one hour. Otherwise the operator makes one with `scripts/ad
 ### `POST /api/auth/reset`
 
 Auth: public. Body: `{ "code": string, "password": string }`. Sets the password and ends
-everything that was open: every session, every API key (for good), and webhooks are switched off. `400` when the code is used, old or unknown.
+everything that was open: every session, every API key (for good), and webhooks are switched off. `400` when the code is used, old or unknown,
+or was mailed to an address the account has given up since. A mailed link also confirms the address
+it was sent to, when that one is still waiting; a link the operator made does not.
 
 ### `POST /api/auth/confirm`
 
@@ -386,7 +388,9 @@ account it is for: with its session, or with its password. Otherwise the answer 
 in 15 minutes give `429`.
 
 These three answer `429 too_many_attempts` after 10 tries: wrong codes in 15 minutes, or
-`forgot` calls in an hour, from one client address.
+`forgot` calls in an hour, from one client address. A server that cannot tell visitors apart (no
+proxy writes `X-Forwarded-For`) does not count these, nor invitation codes, or one stranger would
+stop everybody.
 
 ### `POST /api/auth/logout`
 

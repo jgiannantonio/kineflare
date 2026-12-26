@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { loginCopy } from "@/content/entry";
 import { SIGNED_OUT } from "@/lib/api";
-import { ASK_SIGN_IN, refreshSession, useSession } from "@/lib/session";
+import { ASK_SIGN_IN, leaveEnded, useSession } from "@/lib/session";
 
 /**
  * Opens the sign-in window when a page needs an account and this server has no guests, and when
@@ -30,7 +30,7 @@ export function AskSignIn() {
       open={open !== null}
       onOpenChange={(o) => {
         if (o) return;
-        if (open === "ended") void refreshSession();
+        if (open === "ended") void leaveEnded().catch(() => {});
         setOpen(null);
       }}
       mode={open === "ended" ? "login" : "join"}

@@ -3,7 +3,7 @@ import "server-only";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { GUEST_CREDITS, MILLI, SIGNUP_CREDITS } from "@/config/economy";
-import { attempt, countConfirmation } from "./attempts";
+import { attempt, countConfirmation, fromVisitor } from "./attempts";
 import { contactEmail, cookieSecure, mailOn, signupMode } from "./config";
 import { grant } from "./credits";
 import { get, newId, run, tx } from "./db";
@@ -211,7 +211,7 @@ export async function logIn(input: { email: unknown; password: unknown }, client
   const row = get<UserRow>("SELECT * FROM users WHERE email = ?", email);
   const device = (await cookies()).get(DEVICE_COOKIE)?.value;
   const known = row && device && get("SELECT 1 FROM login_devices WHERE user_id = ? AND device_hash = ?", row.id, hashToken(device));
-  const tried = attempt(known ? [`login-device:${row.id}:${hashToken(device)}`] : [`login:${email}`, ...(client === "local" ? [] : [`login-from:${client}`])]);
+  const tried = attempt(known ? [`login-device:${row.id}:${hashToken(device)}`] : [`login:${email}`, ...fromVisitor("login", client)]);
   const password = String(input.password ?? "");
   if (!(await verifyPassword(password, row?.password_hash ?? null)) || !row) throw wrong();
   tried.right();
@@ -244,13 +244,15 @@ export async function requirePassword(userId: string, password: unknown) {
 export async function resetPassword(input: { code: unknown; password: unknown }, client: string): Promise<User> {
   const code = typeof input.code === "string" ? hashToken(input.code.trim().slice(0, 200)) : "";
   const find = () =>
-    get<{ id: string; email: string | null; pending_email: string | null }>(
-      "SELECT u.id, u.email, u.pending_email FROM password_resets r JOIN users u ON u.id = r.user_id WHERE r.code_hash = ? AND r.expires_at > ? AND u.suspended_at IS NULL",
+    get<{ id: string; email: string | null; pending_email: string | null; mailed_to: string | null }>(
+      // A mailed link is dead once the account no longer goes by the address it was mailed to.
+      `SELECT u.id, u.email, u.pending_email, r.email AS mailed_to FROM password_resets r JOIN users u ON u.id = r.user_id
+        WHERE r.code_hash = ? AND r.expires_at > ? AND u.suspended_at IS NULL AND (r.email IS NULL OR r.email = COALESCE(u.email, u.pending_email))`,
       code,
       Date.now(),
     );
   const dead = () => new AccountError("This link does not work any more. It may have been used already, or be older than an hour. Ask for a new one.");
-  const tried = attempt([`reset-from:${client}`]);
+  const tried = attempt(fromVisitor("reset", client));
   const row = find();
   if (!row) throw dead();
   tried.right();
@@ -264,8 +266,9 @@ export async function resetPassword(input: { code: unknown; password: unknown },
     run("DELETE FROM login_devices WHERE user_id = ?", user.id);
     run("DELETE FROM account_links WHERE user_id = ? AND kind = 'export'", user.id);
     endAccess(user.id);
-    // The link went to the pending address of an account that never confirmed. Using it is the proof.
-    if (!user.email && user.pending_email && !get("SELECT 1 FROM users WHERE email = ?", user.pending_email)) {
+    // An account that never confirmed: a link mailed to its address is the proof. The operator's link
+    // went to nobody's address and proves none, except where no mail is sent and none is asked for.
+    if (!user.email && user.pending_email && (user.mailed_to || !mailOn()) && !get("SELECT 1 FROM users WHERE email = ?", user.pending_email)) {
       run("UPDATE users SET email = pending_email, pending_email = NULL WHERE id = ?", user.id);
       run("DELETE FROM account_links WHERE user_id = ?", user.id);
       return user.pending_email;

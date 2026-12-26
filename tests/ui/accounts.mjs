@@ -154,6 +154,7 @@ try {
       await b.until(`!!document.querySelector("section#profile textarea")`);
       await put("section#profile textarea", "I make quiet harbours.");
       sql("DELETE FROM sessions WHERE 1");
+      await b.sleep(4000); // as a person does: within two seconds of the last read the page would not look again
       await b.click("section#profile form button", "Save");
       await b.until(`document.querySelector('[role="dialog"]')?.innerText.includes("You were signed out")`, 15000, "the window");
       await b.shot("flow-04-ended");
@@ -162,9 +163,38 @@ try {
       await put('[role="dialog"] input[name="password"]', first);
       await b.click('[role="dialog"] form button[type="submit"]');
       await b.until(`!document.querySelector('[role="dialog"]')`, 15000, "the window to close");
-      if ((await b.evaluate(`document.querySelector("section#profile textarea").value`)) !== "I make quiet harbours.") throw new Error("the text is gone");
+      if ((await b.evaluate(`document.querySelector("section#profile textarea")?.value`)) !== "I make quiet harbours.") throw new Error("the text is gone");
       await b.click("section#profile form button", "Save");
       await b.until(`document.querySelector("section#profile").innerText.includes("Saved.")`, 15000, "the save");
+    }],
+    ["nor when it ended while the person was in another window", async () => {
+      await b.goto(`${base}/settings`);
+      await b.until(`!!document.querySelector("section#profile textarea")`);
+      await put("section#profile textarea", "I make loud harbours.");
+      sql("DELETE FROM sessions WHERE 1");
+      await b.sleep(6000); // pages look again on return, at most every five seconds
+      await b.evaluate(`window.dispatchEvent(new Event("focus"))`);
+      await b.until(`document.querySelector('[role="dialog"]')?.innerText.includes("You were signed out")`, 15000, "the window");
+      await b.sleep(6000); // to fetch the password from somewhere else, and back
+      await b.evaluate(`window.dispatchEvent(new Event("focus"))`);
+      await b.sleep(1500);
+      await enter('[role="dialog"]', email, first);
+      await b.until(`!document.querySelector('[role="dialog"]')`, 15000, "the window to close");
+      if ((await b.evaluate(`document.querySelector("section#profile textarea")?.value`)) !== "I make loud harbours.") throw new Error("the text is gone");
+    }],
+    ["nor in a studio, where nobody becomes a guest without being asked", async () => {
+      await b.goto(`${base}/image`);
+      await b.until(`!!document.querySelector("main textarea") && ${signedIn}`, 15000, "the studio");
+      await put("main textarea", "a quiet harbour");
+      sql("DELETE FROM sessions WHERE 1");
+      await b.sleep(4000);
+      await b.click('main button[aria-label^="Generate"], main button', "Generate");
+      await b.until(`document.querySelector('[role="dialog"]')?.innerText.includes("You were signed out")`, 15000, "the window");
+      await enter('[role="dialog"]', email, first);
+      await b.until(`!document.querySelector('[role="dialog"]')`, 15000, "the window to close");
+      if ((await b.evaluate(`document.querySelector("main textarea")?.value`)) !== "a quiet harbour") throw new Error("the prompt is gone");
+      await b.goto(`${base}/settings`);
+      await b.until(`!!document.querySelector("section#profile textarea")`);
     }],
     ["closing that window shows the page signed out, with a way in", async () => {
       sql("DELETE FROM sessions WHERE 1");

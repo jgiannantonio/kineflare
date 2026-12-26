@@ -20,6 +20,13 @@ export interface Attempt {
   right(): void;
 }
 
+/**
+ * The key that counts one visitor's tries of a sort. None where visitors cannot be told apart
+ * (`clientKey` in http.ts): there, one stranger would use up everybody's. The codes are 24 random
+ * bytes, so nobody guesses one; passwords and mails are also counted per account or address.
+ */
+export const fromVisitor = (sort: string, client: string): string[] => (client === "local" ? [] : [`${sort}-from:${client}`]);
+
 export function attempt(keys: string[], { max = 10, windowMs = 15 * MINUTE } = {}): Attempt {
   const hashed = keys.map((k) => createHash("sha256").update(`attempt:${k}`).digest("hex"));
   const ids = tx(() => {
@@ -51,5 +58,5 @@ const HOUR = 3_600_000;
  * waiting for. The answer does not depend on whether the address has an account.
  */
 export function countConfirmation(email: string, userId: string, client: string) {
-  attempt([`confirm-mail:${userId}`, ...(client === "local" ? [] : [`confirm-mail-from:${client}:${email}`])], { max: 5, windowMs: HOUR });
+  attempt([`confirm-mail:${userId}`, ...fromVisitor(`confirm-mail:${email}`, client)], { max: 5, windowMs: HOUR });
 }

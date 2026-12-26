@@ -147,8 +147,6 @@ answers = [code(call("POST", "/api/account/export", {"password": f"guess-number-
 answers += [code(call("POST", "/api/account/email", {"email": "x@example.com", "password": f"guess-number-{i}"}, ada)) for i in range(5)]
 answers.append(code(call("DELETE", "/api/account", {"password": "a-second-password", "confirm": "DELETE"}, ada)))
 check("guessing: checks inside settings share one count", answers == [(403, "wrong_password")] * 10 + [(429, "too_many_attempts")], answers)
-answers = [code(call("POST", "/api/auth/reset", {"code": f"made-up-{i}", "password": "a-good-long-one"})) for i in range(11)]
-check("guessing: codes of reset links", answers[-1] == (429, "too_many_attempts") and answers[0][0] == 400, answers)
 sql("DELETE FROM auth_attempts WHERE 1")
 
 # --- sessions ------------------------------------------------------------------------
@@ -236,14 +234,30 @@ server = started(boot(**PUBLIC, KINEFLARE_SIGNUP="open"))
 answers = [login(f"spray{i}", "some-wrong-one", headers={"X-Forwarded-For": f"198.51.100.{i}, 203.0.113.1"})[0] for i in range(11)]
 check("address: ten wrong ones over ten accounts, whatever the client writes in front", answers == [400] * 10 + [429], answers)
 check("address: another address may still try", login("ben", "old-pass", headers={"X-Forwarded-For": "203.0.113.2"})[0] == 200)
+
+
+def guess(path, body, client="203.0.113.7"):
+    """One try from the address `client`. Answers (status, code)."""
+    s, _, raw = send("POST", path, body, headers={"X-Forwarded-For": client})
+    return s, (json.loads(raw).get("error") or {}).get("code")
+
+
+answers = [guess("/api/auth/reset", {"code": f"made-up-{i}", "password": "a-good-long-one"}) for i in range(11)]
+check("guessing: codes of reset links", answers[-1] == (429, "too_many_attempts") and answers[0][0] == 400, answers)
+answers = [guess("/api/auth/confirm", {"code": f"made-up-{i}"}) for i in range(11)]
+check("guessing: codes of confirmation links", answers[-1] == (429, "too_many_attempts") and answers[0][0] == 400, answers)
 # Next writes the socket's own address when no proxy did. That is this machine, not a visitor.
 answers = [login("somebody", f"no-proxy-{i}")[0] for i in range(11)]
 check("no address: ten wrong ones shut that account, not everybody", answers == [400] * 10 + [429] and login("ben", "old-pass")[0] == 200, answers)
 stop(server)
 
-server = started(boot(KINEFLARE_SIGNUP="invite"))
-answers = [code(call("POST", "/api/auth/signup", person(f"Guess{i}", invite=f"made-up-{i}"))) for i in range(11)]
+server = started(boot(**PUBLIC, KINEFLARE_SIGNUP="invite"))
+answers = [guess("/api/auth/signup", person(f"Guess{i}", invite=f"made-up-{i}")) for i in range(11)]
 check("guessing: invitation codes", answers[-1] == (429, "too_many_attempts") and answers[9][0] in (400, 403), answers)
+for i in range(11):
+    call("POST", "/api/auth/signup", person(f"Guess{i}", invite=f"made-up-{i}"))
+s, out = call("POST", "/api/auth/signup", person("Invited", invite=link_code(admin("invite")[1])))
+check("no address: a stranger's bad codes do not stop a good invitation", s == 200, (s, out))
 stop(server)
 
 # --- mail on, live -------------------------------------------------------------------

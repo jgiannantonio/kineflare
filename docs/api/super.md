@@ -264,6 +264,8 @@ The composer's options.
 ```
 `tier` (`standard|low|medium|high`) is a cost hint for the model picker. `services` shows
 `mock` while a service is not live. You may want to show a "demo" badge in that case.
+`GET /api/site` (public) has `superDemo: true` while all three are, so a page can say so to
+signed-out visitors too.
 `engine` says what runs the chat: `builtin`, or `hermes` with the agent's display name. On
 the Hermes engine `models` has one entry, `auto`, named after the agent, and `services.llm`
 is `live`.

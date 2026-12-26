@@ -6,8 +6,9 @@ import json
 import os
 import sqlite3
 import time
+import urllib.request
 
-from lib.own_server import DATA, admin, boot, call, check, code, finish, job_done, link_code, person, signup, started, stop
+from lib.own_server import BASE, DATA, admin, boot, call, check, code, finish, job_done, link_code, person, signup, started, stop
 
 IMAGE = {"modelId": "flux-schnell", "prompt": "a quiet harbour"}
 
@@ -97,6 +98,44 @@ check("takedown: cannot be made public again", code(call("PATCH", f"/api/assets/
 check("takedown: cannot be a profile picture", code(call("PATCH", "/api/account/profile", {"avatarAssetId": picture}, ben)) == taken)
 check("takedown: a profile picture", admin("takedown", face)[0] == 0 and call("GET", f"/api/assets/{face}/file")[0] == 404 and call("GET", ben_page)[1]["profile"]["avatarUrl"] is None)
 check("takedown: an unknown id", admin("takedown", "pst_none")[0] == 1)
+
+# --- suspend, while Supercomputer still has messages of theirs to answer ---------
+def alive():
+    try:
+        return urllib.request.urlopen(BASE + "/api/health", timeout=5).status == 200
+    except OSError:
+        return False
+
+
+def busy_chat(name):
+    """A member with one slow answer under way and two messages waiting. Answers (user id, chat id)."""
+    cookie = signup(name)
+    chat = call("POST", "/api/super/chats", {}, cookie)[1]["chat"]["id"]
+    for n in range(3):
+        call("POST", f"/api/super/chats/{chat}/messages", {"text": f"[slow] message {n}"}, cookie)
+    return user(name.lower()), chat
+
+
+turns = lambda chat: [r[0] for r in db.execute("SELECT status FROM super_turns WHERE chat_id = ? ORDER BY created_at, rowid", (chat,))]
+cara, chat = busy_chat("Cara")
+check("waiting messages: one is being answered, two wait", turns(chat) == ["running", "queued", "queued"], turns(chat))
+c, out = admin("suspend", "cara@example.com")
+check("waiting messages: suspend stops them and says so", c == 0 and "2 waiting messages" in out and turns(chat)[1:] == ["stopped"] * 2, (out, turns(chat)))
+time.sleep(5)  # the answer under way takes three seconds; the next message would come after it
+check("waiting messages: the site goes on for everybody", alive())
+if not alive():
+    stop(proc)
+    proc = started(boot(MOCK_DELAY_MS="300"))
+# Suspended by hand in the database, or between two looks at it: the server must cope by itself.
+dan, chat = busy_chat("Dan")
+db.execute("UPDATE users SET suspended_at = ? WHERE id = ?", (int(time.time() * 1000), dan))
+db.commit()
+time.sleep(5)
+check("waiting messages: also when nobody stopped them", alive())
+check("waiting messages: none is left waiting", not {"queued", "running", "waiting"} & set(turns(chat)), turns(chat))
+if not alive():
+    stop(proc)
+    proc = started(boot(MOCK_DELAY_MS="300"))
 
 # --- reset-password -----------------------------------------------------------
 c, out = admin("reset-password", "ben@example.com")

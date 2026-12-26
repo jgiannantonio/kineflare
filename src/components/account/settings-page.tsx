@@ -684,7 +684,8 @@ export function SettingsPage() {
     );
   } else if (!user) {
     body = <SignInCard {...gateFor("settings")} next={routes.settings} />;
-  } else if (error || !data) {
+  } else if (!data) {
+    // Only without anything to show: a later read that failed leaves the forms as they are.
     body = <LoadError message={errorMessage(error)} onRetry={() => mutate()} />;
   } else {
     const u = data.user;
