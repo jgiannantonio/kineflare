@@ -3,6 +3,7 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE, publicUser, userById, type User } from "@/server/auth";
 import { balance } from "@/server/credits";
+import { accessLeft } from "@/server/developer/access";
 import { getPreferences } from "./prefs";
 import { subscriptionView, syncSubscription } from "./subscription";
 
@@ -23,5 +24,7 @@ export function accountOverview(user: User) {
     subscription: subscriptionView(fresh.id, fresh.plan),
     preferences: getPreferences(fresh.id),
     hasPassword: !fresh.isGuest,
+    /** What works without the password. The password form offers to switch it off. */
+    access: accessLeft(fresh.id),
   };
 }

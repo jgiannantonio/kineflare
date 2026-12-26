@@ -47,6 +47,7 @@ const enter = async (scope, email, password) => {
 const email = "ada@example.com";
 const first = "a-long-password-1";
 const second = "a-long-password-2";
+const third = "a-long-password-3";
 const signedIn = `fetch("/api/auth/me").then((r) => r.json()).then((d) => d.user?.isGuest === false)`;
 
 /** What is wrong with the page on screen, for anybody, with or without a mouse or eyes. */
@@ -125,7 +126,29 @@ try {
       await b.click("main a", "Continue");
       await b.until(`location.pathname === "/"`, 15000, "the home page");
     }],
-    ["member: every account screen", () => walk("member")],
+    ["a link for another account names it, and wants its password", async () => {
+      // Made in another browser, by somebody who typed this address.
+      const bo = { email: "bo@example.com", password: first };
+      const made = await fetch(`${base}/api/auth/signup`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bo) }).then((r) => r.json());
+      await b.goto(await linkIn(bo.email, "Confirm"));
+      await b.click("main button", "Confirm my email");
+      await says(`@${made.user.handle}`, "whose link it is");
+      await b.until(`!!document.querySelector('main input[name="password"]')`, 5000, "the password field");
+      const bad = await faults();
+      if (bad.length) throw new Error(bad.join("; "));
+      await put('main input[name="password"]', second);
+      await b.click('main form button[type="submit"]');
+      await b.until(`document.querySelector('main form [role="alert"]')?.textContent.includes("not right")`, 15000, "the refusal");
+      await b.shot("flow-03b-other-account");
+      await put('main input[name="password"]', first);
+      await b.click('main form button[type="submit"]');
+      await says("Your email is confirmed.");
+      if ((await b.evaluate(`fetch("/api/auth/me").then((r) => r.json()).then((d) => d.user?.email)`)) !== email) throw new Error("this browser changed accounts");
+    }],
+    ["member: every account screen", async () => {
+      await b.evaluate(`fetch("/api/account/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: '{"handle":"ada"}' })`);
+      return walk("member");
+    }],
     ["a session that ends half way through a form loses nothing", async () => {
       await b.goto(`${base}/settings`);
       await b.until(`!!document.querySelector("section#profile textarea")`);
@@ -210,6 +233,25 @@ try {
       await b.until(`!!document.querySelector('main form [role="alert"] a[href="/forgot"]')`, 15000, "a way to a new link");
       await b.shot("flow-08-used-link");
     }],
+    ["a new password can switch the API keys off with it", async () => {
+      await b.goto(`${base}/login`);
+      await enter("main", email, second);
+      await b.until(signedIn, 15000, "the session");
+      await b.evaluate(`fetch("/api/developer/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"name":"Main"}' })`);
+      await b.goto(`${base}/settings#sign-in`);
+      const form = 'form[aria-label="Change password"]';
+      await b.until(`document.querySelector('${form}')?.innerText.includes("Also switch off 1 API key")`, 15000, "the offer");
+      await put(`${form} input[name="current-password"]`, second);
+      await put(`${form} input[name="new-password"]`, third);
+      await b.click(`${form} input[name="end-keys"]`);
+      await b.shot("flow-09-end-keys");
+      await b.click(`${form} button[type="submit"]`);
+      await b.until(`document.querySelector('${form}').innerText.includes("Password changed.")`, 15000, "the change");
+      await b.until(`!document.querySelector('${form} input[name="end-keys"]')`, 15000, "the offer to go");
+      const left = await b.evaluate(`fetch("/api/developer/keys").then((r) => r.json()).then((d) => d.keys.filter((k) => !k.revokedAt).length)`);
+      if (left !== 0) throw new Error(`${left} keys still work`);
+      await b.evaluate(`fetch("/api/auth/logout", { method: "POST" })`);
+    }],
     ["guest: every account screen", async () => {
       await b.evaluate(`fetch("/api/auth/guest", { method: "POST" })`);
       return walk("guest");
@@ -235,7 +277,7 @@ try {
     ["suspended: told so at the log-in, and every account screen", async () => {
       admin("suspend", email);
       await b.goto(`${base}/login`);
-      await enter("main", email, second);
+      await enter("main", email, third);
       await b.until(`document.querySelector('main form [role="alert"]')?.textContent.includes("suspended") && document.querySelector('main form [role="alert"]').textContent.includes("help@example.com")`, 15000, "the reason and the address");
       await b.shot("flow-10-suspended");
       return walk("suspended");

@@ -5,11 +5,10 @@ import { randomBytes } from "node:crypto";
 import { Readable } from "node:stream";
 import { brand } from "@/config/brand";
 import { assetFile, type AssetRow } from "@/server/assets";
-import { hashToken, type User } from "@/server/auth";
+import { hashToken, requirePassword, type User } from "@/server/auth";
 import { all, get, run, tx } from "@/server/db";
 import { ApiError } from "@/server/errors";
 import { zip, type ZipEntry } from "@/server/zip";
-import { requirePassword } from "./profile";
 
 /**
  * Everything the app holds about one member, as a zip: `data.json` with their rows from every
@@ -30,7 +29,7 @@ const PARTS: Record<string, [column: string, parent: string]> = {
 };
 /** Keys to the account, and our own bookkeeping about them. */
 const LEFT_OUT = new Set(["password_resets", "account_links", "login_devices", "dev_idempotency"]);
-const SECRET = /(_hash|secret|token)$|^(remote_|treg_|provider_|external_id|path$|poster_path$|est_usd$)/;
+const SECRET = /(_hash|secret|token)$|^(remote_|treg_|provider_|external_id|path$|poster_path$|est_usd$|cost_unknown$)/;
 
 type Row = Record<string, unknown>;
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -83,7 +82,7 @@ const TICKET_MS = 5 * 60_000;
 
 /** Checks the password and returns a code that opens the download once, in the next five minutes. */
 export async function exportTicket(user: User, password: unknown): Promise<string> {
-  if (!user.isGuest) await requirePassword(user, password);
+  if (!user.isGuest) await requirePassword(user.id, password);
   const code = randomBytes(24).toString("base64url");
   const now = Date.now();
   tx(() => {

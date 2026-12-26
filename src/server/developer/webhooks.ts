@@ -347,6 +347,7 @@ function scan() {
   const rows = all<JobRow & { wid: string; wevents: string }>(
     `SELECT j.*, w.id AS wid, w.events AS wevents
        FROM jobs j JOIN dev_webhooks w ON w.user_id = j.user_id AND w.enabled = 1
+       JOIN users u ON u.id = j.user_id AND u.suspended_at IS NULL
       WHERE j.finished_at >= ? AND j.finished_at >= w.enabled_at AND j.status IN ('succeeded', 'failed', 'canceled')
       ORDER BY j.finished_at LIMIT 500`,
     mark,
@@ -412,8 +413,10 @@ function tick() {
   try {
     scan();
     // Deliveries of a switched-off endpoint stay pending and go out when it is switched on again.
+    // Nothing goes to a suspended member, whatever the switch says.
     const due = all<DeliveryRow>(
       `SELECT d.* FROM dev_webhook_deliveries d JOIN dev_webhooks w ON w.id = d.webhook_id AND w.enabled = 1
+         JOIN users u ON u.id = d.user_id AND u.suspended_at IS NULL
         WHERE d.status = 'pending' AND d.next_attempt_at <= ? ORDER BY d.next_attempt_at LIMIT 20`,
       Date.now(),
     );

@@ -212,8 +212,8 @@ Query parameters (optional): `heartbeat` seconds between heartbeats (1 to 60, de
 | `bye` | `{ "reconnect": true }` | The server is closing the stream after `timeout`. `EventSource` reconnects after 3 s. |
 | `: ping <ms>` | (comment line) | Heartbeat. `EventSource` ignores it; it keeps proxies from cutting the connection. |
 
-The stream starts with `retry: 3000`. It closes cleanly when the browser disconnects or at
-`timeout`. Signed out: plain `401` JSON error (EventSource reports it as `error`; stop retrying
+The stream starts with `retry: 3000`. It closes cleanly when the browser disconnects, at
+`timeout`, or within a few seconds after the session ends; nothing is sent once it has. Signed out: plain `401` JSON error (EventSource reports it as `error`; stop retrying
 and fall back to no badge).
 
 ## GET /api/notifications/whats-new

@@ -19,7 +19,7 @@ refuses("a typo in KINEFLARE_PUBLISHING", "KINEFLARE_PUBLISHING must be", KINEFL
 proc = started(boot(KINEFLARE_DEMO_SEED="1"))
 check("private, unset: publishing is open", call("GET", "/api/site")[1].get("publishing") is True)
 ada, ben = signup("Ada"), signup("Ben")
-ada_handle = "ada"
+ada_handle = call("GET", "/api/auth/me", cookie=ada)[1]["user"]["handle"]
 seeded = call("GET", "/api/explore?tab=new&limit=60")[1]["posts"]
 sample = seeded[0]
 shared, face, loose = (picture(ada, p) for p in ("zanzibar lantern", "zanzibar face", "zanzibar loose file"))

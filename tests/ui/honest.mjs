@@ -6,11 +6,11 @@ import { launch, scenario } from "./browser.mjs";
 
 const [base, out, W = "1440", H = "900"] = process.argv.slice(2);
 const b = await launch({ width: Number(W), height: Number(H), out });
-const PAGES = ["/", "/explore", "/community", "/contests", "/contests/quiet-cities", "/pricing", "/mcp", "/developer", "/horizon", "/guide", "/whats-new", "/apps", "/audio", "/image", "/video", "/shorts", "/remix", "/join"];
+const PAGES = ["/", "/explore", "/community", "/contests", "/contests/quiet-cities", "/pricing", "/mcp", "/developer", "/horizon", "/guide", "/whats-new", "/apps", "/audio", "/image", "/video", "/shorts", "/remix", "/join", "/wallet"];
 /** Claims that were on these pages and are not true. */
 const UNTRUE = [
   "Most chosen", "Early access", "Faster queue", "Commercial use", "Launch week", "All rights reserved", "moderator", "Trending in the community",
-  "under a minute", "Near-instant", "in a few seconds", "Be first", "shared boards", "Offer ends", "2,000 credits for first place", "Every image model", "coming soon", "on the way", "Best value", "Save up to", "be the first", "every generative model",
+  "under a minute", "Near-instant", "in a few seconds", "Be first", "shared boards", "Offer ends", "2,000 credits for first place", "Every image model", "coming soon", "on the way", "Best value", "Save up to", "be the first", "every generative model", "enter it, and let members vote", "add credits",
   // Promotion inside the product.
   "Upgrade", "Get credits", "Top up credits", "Promo code", "For teams", "free credits", "earn credits",
 ];

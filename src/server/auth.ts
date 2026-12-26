@@ -1,13 +1,14 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { GUEST_CREDITS, MILLI, SIGNUP_CREDITS } from "@/config/economy";
-import { attempt } from "./attempts";
+import { attempt, countConfirmation } from "./attempts";
 import { contactEmail, cookieSecure, mailOn, signupMode } from "./config";
 import { grant } from "./credits";
 import { get, newId, run, tx } from "./db";
-import { ApiError } from "./errors";
+import { endAccess } from "./developer/access";
+import { ApiError, badRequest } from "./errors";
 import { checkInvite, requireOpenSignup, spendInvite } from "./invites";
 import { afterAnswer, mails, sendMail } from "./mail";
 import { hashPassword, needsRehash, passwordProblem, verifyPassword } from "./passwords";
@@ -100,18 +101,23 @@ function cleanPassword(raw: unknown, email?: string): string {
   return password;
 }
 
-function cleanName(raw: unknown, fallback: string): string {
-  const name = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-  return name || fallback;
+/** The name of an account whose owner gave none. Never the address: other people can see a name. */
+const NO_NAME = "Maker";
+
+function cleanName(raw: unknown): string {
+  return String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || NO_NAME;
 }
 
-function freeHandle(seed: string): string {
-  const base = seed.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20) || "maker";
-  for (let i = 0; i < 20; i++) {
-    const handle = i === 0 ? base : `${base}-${randomBytes(2).toString("hex")}`;
-    if (handle.length >= 3 && !get("SELECT 1 FROM users WHERE handle = ?", handle)) return handle;
+/**
+ * The first handle of an account. It is made from nothing the person typed: a handle that comes
+ * out different because another one is taken would say that the address, or the name, is in use.
+ */
+export function randomHandle(): string {
+  const letters = "abcdefghijklmnopqrstuvwxyz0123456789";
+  for (;;) {
+    const handle = `maker-${Array.from({ length: 8 }, () => letters[randomInt(letters.length)]).join("")}`;
+    if (!get("SELECT 1 FROM users WHERE handle = ?", handle)) return handle;
   }
-  return `${base}-${randomBytes(5).toString("hex")}`;
 }
 
 /** Null for a suspended member too, so work that runs without a request (schedules, batches, API keys) stops. */
@@ -144,13 +150,16 @@ export function requireConfirmed(user: User) {
  * so everything made as a guest is kept. On a server by invitation, `invite` must be a good code.
  *
  * On a server that sends mail the address stays pending until its link is used, and an address
- * that is taken gives exactly the same answer. Call `sendConfirmation` with the result.
+ * that is taken gives exactly the same answer. Call `sendConfirmation` with the result: its mail is
+ * counted here, before anything is written, so a mail that may not be sent is never promised.
  */
 export async function signUp(input: { email: unknown; password: unknown; name?: unknown; invite?: unknown; ref?: unknown }, guest: User | null, client: string): Promise<User> {
   const invite = checkInvite(input.invite, client);
   const email = cleanEmail(input.email);
   const password = cleanPassword(input.password, email);
-  const name = cleanName(input.name, email.split("@")[0]);
+  const name = cleanName(input.name);
+  const id = guest?.isGuest ? guest.id : newId("usr");
+  if (mailOn()) countConfirmation(email, id, client);
   const hash = await hashPassword(password);
   const ref = typeof input.ref === "string" ? input.ref.trim().slice(0, 40) || null : null;
   const [proven, pending] = mailOn() ? [null, email] : [email, null];
@@ -163,7 +172,7 @@ export async function signUp(input: { email: unknown; password: unknown; name?: 
         pending,
         ref,
         name,
-        freeHandle(name),
+        randomHandle(),
         hash,
         guest.id,
       ).changes;
@@ -173,14 +182,13 @@ export async function signUp(input: { email: unknown; password: unknown; name?: 
       run("DELETE FROM sessions WHERE user_id = ?", guest.id);
       return userById(guest.id)!;
     }
-    const id = newId("usr");
     run(
       "INSERT INTO users (id, email, pending_email, pending_ref, handle, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       id,
       proven,
       pending,
       ref,
-      freeHandle(name),
+      randomHandle(),
       name,
       hash,
       Date.now(),
@@ -219,9 +227,19 @@ export async function logIn(input: { email: unknown; password: unknown }, client
   return toUser(now);
 }
 
+/** Asks for the password of an account again before something that matters. Wrong ones are counted per account. */
+export async function requirePassword(userId: string, password: unknown) {
+  if (typeof password !== "string" || !password) throw badRequest("Enter your current password.");
+  const tried = attempt([`password:${userId}`]);
+  const hash = get<{ password_hash: string | null }>("SELECT password_hash FROM users WHERE id = ?", userId)?.password_hash ?? null;
+  if (!(await verifyPassword(password, hash))) throw new ApiError(403, "wrong_password", "That password is not right.");
+  tried.right();
+}
+
 /**
  * Sets a new password with a code from a mail or from `node scripts/admin.mjs reset-password`.
- * The code works once, for an hour, and every session of the account ends with it.
+ * The code works once, for an hour. People do this when somebody else is in their account, so
+ * everything that was open ends with it: sessions, API keys, webhooks and a waiting download.
  */
 export async function resetPassword(input: { code: unknown; password: unknown }, client: string): Promise<User> {
   const code = typeof input.code === "string" ? hashToken(input.code.trim().slice(0, 200)) : "";
@@ -244,6 +262,8 @@ export async function resetPassword(input: { code: unknown; password: unknown },
     run("UPDATE users SET password_hash = ? WHERE id = ?", hash, user.id);
     run("DELETE FROM sessions WHERE user_id = ?", user.id);
     run("DELETE FROM login_devices WHERE user_id = ?", user.id);
+    run("DELETE FROM account_links WHERE user_id = ? AND kind = 'export'", user.id);
+    endAccess(user.id);
     // The link went to the pending address of an account that never confirmed. Using it is the proof.
     if (!user.email && user.pending_email && !get("SELECT 1 FROM users WHERE email = ?", user.pending_email)) {
       run("UPDATE users SET email = pending_email, pending_email = NULL WHERE id = ?", user.id);
@@ -268,9 +288,8 @@ export const hashToken = (token: string) => createHash("sha256").update(token).d
 
 const SEEN_EVERY = 60_000;
 
-export function userFromToken(token: string): User | null {
-  const hash = hashToken(token);
-  const now = Date.now();
+/** The person behind a session that still counts, or null. Changes nothing. */
+function liveSession(hash: string, now: number) {
   const row = get<UserRow & { seen_at: number | null }>(
     "SELECT u.*, s.last_seen_at AS seen_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND COALESCE(s.last_seen_at, s.created_at) > ? AND u.suspended_at IS NULL",
     hash,
@@ -278,7 +297,17 @@ export function userFromToken(token: string): User | null {
     now - IDLE_DAYS * DAY,
   );
   // A guest made while the server was open has no way in once it is by invitation.
-  if (!row || (row.is_guest === 1 && signupMode() === "invite")) return null;
+  return !row || (row.is_guest === 1 && signupMode() === "invite") ? null : row;
+}
+
+/** For something that stays open longer than one request: is this session still good? */
+export const sessionAlive = (token: string) => liveSession(hashToken(token), Date.now()) !== null;
+
+export function userFromToken(token: string): User | null {
+  const hash = hashToken(token);
+  const now = Date.now();
+  const row = liveSession(hash, now);
+  if (!row) return null;
   // "Last active" for the sessions screen. One write a minute per session at most.
   if (now - (row.seen_at ?? 0) > SEEN_EVERY) run("UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?", now, hash);
   return toUser(row);

@@ -23,11 +23,18 @@ export interface Preferences {
   notices: Record<string, boolean>;
 }
 
+/** What works without the password. */
+interface Access {
+  keys: number;
+  webhooks: number;
+}
+
 interface AccountAnswer {
   user: SessionUser;
   balance: number;
   preferences: Preferences;
   hasPassword: boolean;
+  access: Access;
 }
 
 interface SessionRow {
@@ -312,17 +319,19 @@ function EmailForm({ user, onSaved }: { user: SessionUser; onSaved: () => void }
   );
 }
 
-function PasswordForm({ user, onSaved }: { user: SessionUser; onSaved: () => void }) {
+function PasswordForm({ user, access, onSaved }: { user: SessionUser; access: Access; onSaved: () => void }) {
   const ids = useId();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [endKeys, setEndKeys] = useState(false);
   const out = useOutcome();
   const save = (e: FormEvent) => {
     e.preventDefault();
     out.run(async () => {
-      const r = await api<{ changed: boolean; signedOut: number }>("/api/account/password", { method: "POST", body: { currentPassword: current, newPassword: next } });
+      const r = await api<{ changed: boolean; signedOut: number }>("/api/account/password", { method: "POST", body: { currentPassword: current, newPassword: next, endKeys } });
       setCurrent("");
       setNext("");
+      setEndKeys(false);
       onSaved();
       return signInCopy.passwordSaved(r.signedOut);
     });
@@ -346,6 +355,15 @@ function PasswordForm({ user, onSaved }: { user: SessionUser; onSaved: () => voi
           autoComplete="new-password"
           required
         />
+        {access.keys + access.webhooks > 0 ? (
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm leading-5 text-text-primary">
+            <input type="checkbox" name="end-keys" checked={endKeys} onChange={(e) => setEndKeys(e.target.checked)} className="mt-[2px] size-4 shrink-0 accent-[#D1FE17]" />
+            <span className="min-w-0">
+              {signInCopy.endKeys(access.keys, access.webhooks)}
+              <span className="block text-text-secondary">{signInCopy.endKeysHint}</span>
+            </span>
+          </label>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="soft" size="sm" disabled={out.busy}>
             {out.busy ? common.saving : signInCopy.changePassword}
@@ -357,13 +375,13 @@ function PasswordForm({ user, onSaved }: { user: SessionUser; onSaved: () => voi
   );
 }
 
-function SignInDetailsCard({ user, hasPassword, onSaved }: { user: SessionUser; hasPassword: boolean; onSaved: () => void }) {
+function SignInDetailsCard({ user, hasPassword, access, onSaved }: { user: SessionUser; hasPassword: boolean; access: Access; onSaved: () => void }) {
   return (
     <Card id="sign-in" title={signInCopy.title} hint={signInCopy.hint}>
       {hasPassword && !user.isGuest ? (
         <>
           <EmailForm user={user} onSaved={onSaved} />
-          <PasswordForm user={user} onSaved={onSaved} />
+          <PasswordForm user={user} access={access} onSaved={onSaved} />
         </>
       ) : (
         <div className={cn("flex flex-col items-start gap-3 py-3 sm:flex-row sm:items-center", ROW_LINE)}>
@@ -674,7 +692,7 @@ export function SettingsPage() {
       <>
         {u.isGuest ? <GuestBanner next={routes.settings} /> : null}
         <ProfileCard key={u.id} user={u} onSaved={onSaved} />
-        <SignInDetailsCard user={u} hasPassword={data.hasPassword} onSaved={onSaved} />
+        <SignInDetailsCard user={u} hasPassword={data.hasPassword} access={data.access} onSaved={onSaved} />
         <SessionsCard guest={u.isGuest} />
         <PreferencesCard prefs={data.preferences} />
         <DataCard hasPassword={data.hasPassword} />

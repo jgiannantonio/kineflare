@@ -104,6 +104,10 @@ EventSource("/api/super/events")`; the session cookie is sent automatically). Ea
 can have up to 4 open streams, for example several tabs. When a fifth opens, the oldest
 closes.
 
+The stream belongs to the session that opened it. When that ends (signed out, a new password,
+suspended) nothing more is sent and it closes within a few seconds. It also closes after
+`timeout` seconds (1 to 900, default 900) with a `bye` event; `EventSource` reconnects by itself.
+
 | `event:` | `data` | When |
 |---|---|---|
 | `ready` | `{ "at": 1794560000000 }` | Right after connecting |

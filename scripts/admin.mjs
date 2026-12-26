@@ -4,9 +4,10 @@
  *
  *   node scripts/admin.mjs invite                    a link that makes one account, good for 14 days
  *   node scripts/admin.mjs accounts                  everyone with an account
- *   node scripts/admin.mjs suspend <email>           ends sessions, API keys and queued jobs, blocks
- *                                                    log-in and hides everything they published
- *   node scripts/admin.mjs unsuspend <email>         undoes that; they log in again and make new keys
+ *   node scripts/admin.mjs suspend <email>           ends sessions, API keys, webhooks and queued jobs,
+ *                                                    blocks log-in and hides everything they published
+ *   node scripts/admin.mjs unsuspend <email>         undoes that; they log in again, make new keys
+ *                                                    and switch their webhooks on themselves
  *   node scripts/admin.mjs reset-password <email>    a link to set a new password, good for one hour
  *   node scripts/admin.mjs takedown <id>             a post or a file: nobody but its owner sees it again
  *   node scripts/admin.mjs reports                   posts that members reported, oldest first
@@ -113,6 +114,7 @@ const commands = {
       const sessions = run("DELETE FROM sessions WHERE user_id = ?", u.id);
       run("DELETE FROM password_resets WHERE user_id = ?", u.id);
       const keys = run("UPDATE dev_api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", now, u.id);
+      const webhooks = run("UPDATE dev_webhooks SET enabled = 0 WHERE user_id = ? AND enabled = 1", u.id);
       // As removeJob and release do in the app: the job ends and its credits go back.
       const queued = all("SELECT id FROM jobs WHERE user_id = ? AND status = 'queued'", u.id);
       for (const { id } of queued) {
@@ -125,7 +127,7 @@ const commands = {
           id,
         );
       }
-      const did = `ended ${sessions} sessions, ${keys} API keys, ${queued.length} queued jobs`;
+      const did = `ended ${sessions} sessions, ${keys} API keys, ${webhooks} webhooks, ${queued.length} queued jobs`;
       log("suspend", u.id, did);
       return [`Suspended ${u.email}: ${did}. What they published is hidden.`];
     },

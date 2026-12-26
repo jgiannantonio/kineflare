@@ -6,6 +6,7 @@ import { communityWords as w, feedKinds } from "@/content/community";
 import { routes } from "@/content/site";
 import { fetcher } from "@/lib/api";
 import { useNow } from "@/lib/browser";
+import { useSite } from "@/lib/site";
 import { Artwork } from "@/ui";
 import { EmptyState, ErrorLine, count } from "./bits";
 import { ContestBar, PhaseTag, timeLine, useContestState } from "./contest-bits";
@@ -15,6 +16,7 @@ import type { Contest } from "./types";
 export function ContestList() {
   const now = useNow();
   const { closedHere } = useContestState();
+  const { publishing } = useSite();
   const { data, error, isLoading, mutate } = useSWR<{ contests: Contest[] }>("/api/community/contests", fetcher);
   return (
     <div className="flex flex-1 flex-col bg-black">
@@ -22,7 +24,7 @@ export function ContestList() {
       <div className="mx-auto flex w-full max-w-[1408px] flex-col gap-8 px-4 pt-10 pb-16 desktop:px-0">
         <div className="flex flex-col gap-2">
           <h1 className="text-chrome font-display text-[40px] leading-[40px] font-bold tracking-[-0.0212em] uppercase md:text-[65.9px] md:leading-[52.7px]">{w.contests.title}</h1>
-          <p className="text-base leading-6 font-medium text-text-nav">{w.contests.intro}</p>
+          <p className="text-base leading-6 font-medium text-text-nav">{publishing ? w.contests.intro : w.contests.introClosed}</p>
         </div>
         {isLoading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" role="status" aria-label={w.feed.loading}>

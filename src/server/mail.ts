@@ -69,13 +69,13 @@ function letter(...parts: string[]): string {
 }
 
 export const mails = {
-  confirm: (to: string, code: string): Mail => ({
+  confirm: (to: string, code: string, handle: string): Mail => ({
     to,
     subject: `Confirm your email for ${brand.name}`,
     text: letter(
-      `Open this link to confirm that this address is yours:`,
+      `The ${brand.name} account @${handle} was made with this address, or wants to use it. If that account is yours, open this link to confirm:`,
       link(`/confirm?code=${code}`),
-      `It works once, for 24 hours. If you did not ask for this, do nothing: the address will not be used.`,
+      `It works once, for 24 hours, together with the password of that account. If the account is not yours, do nothing: your address will not be used.`,
     ),
   }),
   alreadyMember: (to: string): Mail => ({
@@ -87,10 +87,10 @@ export const mails = {
       `If this was not you, you can ignore this mail.`,
     ),
   }),
-  reset: (to: string, code: string): Mail => ({
+  reset: (to: string, code: string, handle: string): Mail => ({
     to,
     subject: `Set a new ${brand.name} password`,
-    text: letter(`Open this link to set a new password:`, link(`/reset?code=${code}`), `It works once, for one hour. If you did not ask for this, do nothing: your password stays as it is.`),
+    text: letter(`Open this link to set a new password for the account @${handle}:`, link(`/reset?code=${code}`), `It works once, for one hour, and also ends every session, API key and webhook of the account. If you did not ask for this, do nothing: your password stays as it is.`),
   }),
   passwordChanged: (to: string): Mail => ({
     to,

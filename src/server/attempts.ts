@@ -40,3 +40,16 @@ function tooMany(ms: number): ApiError {
   const minutes = Math.max(1, Math.ceil(ms / MINUTE));
   return new ApiError(429, "too_many_attempts", `Too many tries. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`, Math.max(1, Math.ceil(ms / 1000)));
 }
+
+const HOUR = 3_600_000;
+
+/**
+ * Counts one mail with a confirmation link: five an hour for each account, and five an hour from
+ * one visitor to one address. Throws before anything has changed, so "sent" is only said when it was.
+ *
+ * There is no limit on the address alone. It would let a stranger use up the mails its owner is
+ * waiting for. The answer does not depend on whether the address has an account.
+ */
+export function countConfirmation(email: string, userId: string, client: string) {
+  attempt([`confirm-mail:${userId}`, ...(client === "local" ? [] : [`confirm-mail-from:${client}:${email}`])], { max: 5, windowMs: HOUR });
+}

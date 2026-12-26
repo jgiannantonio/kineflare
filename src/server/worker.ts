@@ -164,6 +164,9 @@ async function start(job: JobRow) {
 
   const rule = catalogEndpoint(job.endpoint);
   let reply;
+  // Written down before the call, so a crash in the middle does not forget it either.
+  run("UPDATE jobs SET cost_unknown = 1 WHERE id = ?", job.id);
+  const costKnown = () => run("UPDATE jobs SET cost_unknown = 0 WHERE id = ?", job.id);
   try {
     reply = await tregCall(job.endpoint, {
       body,
@@ -177,7 +180,12 @@ async function start(job: JobRow) {
   } catch (err) {
     if (!(err instanceof TregUnreachable)) throw err;
     console.warn(`[worker] ${job.id} ${job.endpoint}: ${err.message}`);
-    // No answer. The call may have run, so only send it again where a replay is free.
+    if (!err.sent) {
+      if (!job.cost_unknown) costKnown();
+      return retryOrFail(job, attempts);
+    }
+    // No answer. The call may have run and been charged, so it counts at its price until an answer
+    // to the same call says otherwise. Only send it again where a replay is free.
     if (replayable(job.endpoint)) return retryOrFail(job, attempts);
     return fail(job.id, "interrupted", "The connection to the model dropped. Try again.");
   }
@@ -185,10 +193,13 @@ async function start(job: JobRow) {
   if (!reply.ok) {
     const f = classify(reply);
     console.warn(`[worker] ${job.id} ${job.endpoint} refused (${f.kind}): ${f.detail}`);
+    // "Busy" says that this try did not run. An earlier one that got no answer may have.
+    if (f.kind !== "retry" || !job.cost_unknown) costKnown();
     if (f.kind === "retry") return retryOrFail(job, attempts, f.message);
     return fail(job.id, f.code, f.message);
   }
 
+  if (reply.costMicro != null) costKnown();
   if (reply.isAsync || rule?.async) {
     if (!reply.callId) return fail(job.id, "provider_error", "The model did not accept this one. Try again.");
     run("UPDATE jobs SET treg_call_id = ?, provider_cost_micro = ?, next_poll_at = ? WHERE id = ?", reply.callId, reply.costMicro, Date.now() + pause(rule?.async?.interval), job.id);

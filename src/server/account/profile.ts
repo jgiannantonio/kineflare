@@ -2,14 +2,15 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { ownedAsset, requireNotTakenDown } from "@/server/assets";
-import { attempt } from "@/server/attempts";
-import { hashToken, tellPasswordChanged, userById, type User } from "@/server/auth";
+import { countConfirmation } from "@/server/attempts";
+import { hashToken, requirePassword, tellPasswordChanged, userById, type User } from "@/server/auth";
 import { mailOn } from "@/server/config";
 import { all, get, run, tx } from "@/server/db";
+import { accessLeft, endAccess } from "@/server/developer/access";
 import { ApiError, badRequest, notFound } from "@/server/errors";
 import { spentToday } from "@/server/jobs";
 import { afterAnswer, mails, sendMail } from "@/server/mail";
-import { hashPassword, passwordProblem, verifyPassword } from "@/server/passwords";
+import { hashPassword, passwordProblem } from "@/server/passwords";
 import { removeFilesLater } from "@/server/removals";
 import { rebuildSearch } from "@/server/notify/search";
 import { sendConfirmation } from "./email";
@@ -77,6 +78,7 @@ export function updateProfile(user: User, patch: ProfilePatch): User {
   let handle: string | null = null;
   if (patch.handle !== undefined) {
     handle = cleanHandle(patch.handle);
+    sets.push("handle_from_address = 0"); // chosen now, whatever it looks like
     if (handle !== user.handle) {
       sets.push("handle = ?");
       values.push(handle);
@@ -106,18 +108,6 @@ export function handleAvailable(user: User, raw: unknown): { handle: string; ava
 
 /* -------------------------------- sign-in --------------------------------- */
 
-function passwordHash(userId: string): string | null {
-  return get<{ password_hash: string | null }>("SELECT password_hash FROM users WHERE id = ?", userId)?.password_hash ?? null;
-}
-
-/** Asks for the password again before something that matters. Wrong ones are counted per account. */
-export async function requirePassword(user: User, password: unknown) {
-  if (typeof password !== "string" || !password) throw badRequest("Enter your current password.");
-  const tried = attempt([`password:${user.id}`]);
-  if (!(await verifyPassword(password, passwordHash(user.id)))) throw new ApiError(403, "wrong_password", "That password is not right.");
-  tried.right();
-}
-
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -125,14 +115,15 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * link sent to it was used, and the address in use now is told. Whether another account already
  * has the new address is never said here; its owner gets a mail.
  */
-export async function changeEmail(user: User, input: { email: unknown; password: unknown }): Promise<User> {
+export async function changeEmail(user: User, input: { email: unknown; password: unknown }, client: string): Promise<User> {
   if (user.isGuest) throw new ApiError(409, "guest_account", "Create an account first, then you can set an email.");
   if (typeof input.email !== "string") throw badRequest("Enter a valid email address.");
   const email = input.email.trim().toLowerCase();
   if (email.length > 254 || !EMAIL.test(email)) throw badRequest("Enter a valid email address.");
-  await requirePassword(user, input.password);
+  await requirePassword(user.id, input.password);
   if (email === user.email) throw new ApiError(409, "already_current", "That is already your email.");
   if (mailOn()) {
+    countConfirmation(email, user.id, client);
     run("UPDATE users SET pending_email = ? WHERE id = ?", email, user.id);
     sendConfirmation(user.id);
     const now = user.email;
@@ -147,9 +138,9 @@ export async function changeEmail(user: User, input: { email: unknown; password:
 }
 
 /** Sends the link for the pending address again. */
-export function resendConfirmation(user: User) {
+export function resendConfirmation(user: User, client: string) {
   if (!mailOn() || !user.pendingEmail) throw new ApiError(409, "nothing_pending", "There is no address waiting to be confirmed.");
-  attempt([`resend:${user.id}`], { max: 5, windowMs: 3_600_000 });
+  countConfirmation(user.pendingEmail, user.id, client);
   sendConfirmation(user.id);
 }
 
@@ -165,12 +156,14 @@ export function cancelEmailChange(user: User): User {
 }
 
 /**
- * Changes the password and signs out every other session. Returns how many were signed out.
+ * Changes the password and signs out every other session. API keys and webhooks go on working
+ * unless `endKeys` is true, because other programs may depend on them; the answer says how many are left.
  * The caller then starts a new session for this browser.
  */
-export async function changePassword(user: User, input: { currentPassword: unknown; newPassword: unknown }, currentToken: string | undefined): Promise<number> {
+export async function changePassword(user: User, input: { currentPassword: unknown; newPassword: unknown; endKeys?: unknown }, currentToken: string | undefined) {
   if (user.isGuest) throw new ApiError(409, "guest_account", "Create an account first, then you can set a password.");
-  await requirePassword(user, input.currentPassword);
+  if (input.endKeys !== undefined && typeof input.endKeys !== "boolean") throw badRequest("endKeys must be true or false.");
+  await requirePassword(user.id, input.currentPassword);
   const next = typeof input.newPassword === "string" ? input.newPassword : "";
   const problem = passwordProblem(next, user.email ?? user.pendingEmail);
   if (problem) throw badRequest(problem);
@@ -179,10 +172,13 @@ export async function changePassword(user: User, input: { currentPassword: unkno
   const signedOut = tx(() => {
     run("UPDATE users SET password_hash = ? WHERE id = ?", hash, user.id);
     run("DELETE FROM password_resets WHERE user_id = ?", user.id);
+    run("DELETE FROM account_links WHERE user_id = ? AND kind = 'export'", user.id);
+    if (input.endKeys) endAccess(user.id);
     return signOutOthers(user.id, currentToken);
   });
   if (user.email) tellPasswordChanged(user.email);
-  return signedOut;
+  const left = accessLeft(user.id);
+  return { signedOut, keysLeft: left.keys, webhooksLeft: left.webhooks };
 }
 
 /* -------------------------------- sessions -------------------------------- */
@@ -274,7 +270,7 @@ export function signOutEverywhere(userId: string): number {
  */
 export async function deleteAccount(user: User, input: { password: unknown; confirm: unknown }) {
   if (input.confirm !== "DELETE") throw badRequest('Type DELETE to confirm.');
-  if (!user.isGuest) await requirePassword(user, input.password);
+  if (!user.isGuest) await requirePassword(user.id, input.password);
   try {
     tx(() => {
       const usd = spentToday(user.id);

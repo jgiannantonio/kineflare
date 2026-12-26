@@ -90,9 +90,11 @@ Everything a settings screen needs, in one read.
 
 ```json
 { "user": { "...": "User" }, "balance": 549900, "subscription": { "...": "Subscription" },
-  "preferences": { "...": "Preferences" }, "hasPassword": true }
+  "preferences": { "...": "Preferences" }, "hasPassword": true,
+  "access": { "keys": 1, "webhooks": 0 } }
 ```
 
+`access` counts the API keys and webhooks that are on: they work without the password.
 `hasPassword` is `false` for guests: hide the password and email forms and show "Create an
 account" instead.
 
@@ -146,16 +148,22 @@ the owner of a taken address gets a mail instead.
 
 ### `POST /api/account/email/resend` and `DELETE /api/account/email`
 
-Send the link again (`{ "sent": true }`, 5 an hour), or forget the waiting address
+Send the link again (`{ "sent": true }`), or forget the waiting address
 (`{ "user": User }`).
+
+An account gets 5 confirmation mails an hour, the first one included, and so does one client
+address for one email address. After that both routes answer `429 too_many_attempts` and change nothing.
 
 ### `POST /api/account/password`
 
-`{ "currentPassword": "…", "newPassword": "…" }` → `200 { "changed": true, "signedOut": 1 }`
+`{ "currentPassword": "…", "newPassword": "…", "endKeys"?: true }`
+→ `200 { "changed": true, "signedOut": 1, "keysLeft": 0, "webhooksLeft": 0 }`
 
 The new password needs 10 to 200 characters, must not be a common one and must differ from the
 current one. Changing the password signs out every **other** session; `signedOut` says how many.
-This device stays signed in, with a new token. The owner is told by mail where mail is on.
+This device stays signed in, with a new token. API keys and webhooks go on working unless `endKeys`
+is `true`, which revokes the keys for good and switches the webhooks off; `keysLeft` and
+`webhooksLeft` say what still works. The owner is told by mail where mail is on.
 
 Errors: `400` (too short / same as before / missing), `403 wrong_password`,
 `409 guest_account`, `429 too_many_attempts`.

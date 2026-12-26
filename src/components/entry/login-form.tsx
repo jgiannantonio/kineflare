@@ -7,7 +7,7 @@ import { useId, useState, type FormEvent } from "react";
 import { LogoMark } from "@/components/brand/logo";
 import { loginCopy as c } from "@/content/entry";
 import { routes } from "@/content/site";
-import { api, errorMessage } from "@/lib/api";
+import { ApiError, api, errorMessage } from "@/lib/api";
 import { useQueryParam } from "@/lib/browser";
 import { logIn, setSession, signUp, useSession, type Session } from "@/lib/session";
 import { useSite } from "@/lib/site";
@@ -214,16 +214,21 @@ export function ConfirmForm({ code }: { code: string | null }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Why the password is needed: this browser is not logged in to the account that the link is for. */
+  const [asks, setAsks] = useState<string | null>(null);
+  const [password, setPassword] = useState("");
   const words = c.confirm;
 
-  async function press() {
+  async function press(e: FormEvent) {
+    e.preventDefault();
     setBusy(true);
     setProblem(null);
     try {
-      await setSession(await api<Session>("/api/auth/confirm", { method: "POST", body: { code } }));
+      await setSession(await api<Session>("/api/auth/confirm", { method: "POST", body: { code, ...(asks ? { password } : {}) } }));
       setDone(true);
     } catch (err) {
-      setProblem(errorMessage(err));
+      if (err instanceof ApiError && err.code === "password_needed") setAsks(err.message);
+      else setProblem(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -240,8 +245,16 @@ export function ConfirmForm({ code }: { code: string | null }) {
     );
   }
   return (
-    <div className="flex flex-col gap-3">
-      <button type="button" onClick={press} disabled={busy} className={button}>
+    <form onSubmit={press} className="flex flex-col gap-3">
+      {asks ? (
+        <>
+          <p role="status" className="px-1 text-center text-sm leading-5 break-words text-text-secondary">
+            {asks}
+          </p>
+          <PasswordField value={password} onChange={setPassword} label={words.password} hint={words.password} fresh={false} />
+        </>
+      ) : null}
+      <button type="submit" disabled={busy} className={button}>
         {busy ? <Spinner label={words.busy} /> : null}
         {busy ? words.busy : words.submit}
       </button>
@@ -250,7 +263,7 @@ export function ConfirmForm({ code }: { code: string | null }) {
           {problem}
         </p>
       ) : null}
-    </div>
+    </form>
   );
 }
 

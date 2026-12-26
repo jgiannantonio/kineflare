@@ -43,6 +43,8 @@ export interface JobRow {
   est_usd: number;
   treg_call_id: string | null;
   provider_cost_micro: number | null;
+  /** 1 while a call was sent and nobody knows what it cost. */
+  cost_unknown: number;
   error_code: string | null;
   error_message: string | null;
   batch_id: string | null;
@@ -158,8 +160,9 @@ export function spentToday(userId: string | null = null): number {
   const since = Date.now() - 86_400_000;
   const gone = userId === null ? get<{ usd: number }>("SELECT COALESCE(SUM(usd), 0) AS usd FROM spend_kept WHERE at > ?", since)!.usd : 0;
   return gone + get<{ usd: number }>(
-    // A job that failed after the provider ran still cost what the provider charged.
-    `SELECT COALESCE(SUM(CASE WHEN status IN ('failed', 'canceled') THEN COALESCE(provider_cost_micro, 0) / 1e6
+    // A job that failed after the provider ran still cost what the provider charged. When a call
+    // was sent and nobody knows what it cost, it counts at its price.
+    `SELECT COALESCE(SUM(CASE WHEN status IN ('failed', 'canceled') AND cost_unknown = 0 THEN COALESCE(provider_cost_micro, 0) / 1e6
                               ELSE MAX(est_usd, COALESCE(provider_cost_micro, 0) / 1e6) END), 0) AS usd
        FROM jobs
       WHERE created_at > ? AND (treg_call_id IS NULL OR treg_call_id != 'mock') AND (? IS NULL OR user_id = ?)`,

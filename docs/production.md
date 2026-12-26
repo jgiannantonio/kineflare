@@ -24,7 +24,7 @@ to read the reports (see "Running it day to day").
 |---|---|
 | Public start checks | The server refuses to start until the settings below are complete and readable. A typo in a setting stops the start; it is never read as "off". |
 | Accounts | Passwords of 10 characters or more, hashed with scrypt at OWASP's settings. Ten wrong ones in 15 minutes close the door for a while (counted in the database). Sessions end after 30 days, or 14 without use. People can download their data and delete their account by themselves. |
-| Mail | Optional, through Resend. Without it no address is confirmed and the operator hands out password links. Tested against a stand-in; **no mail has gone through Resend itself yet**. |
+| Mail | Optional, through Resend. Without it no address is confirmed, the operator hands out password links, and sign-up has to say "An account with that email already exists": a stranger can then find out who has an account. Set up mail where that matters. Tested against a stand-in; **no mail has gone through Resend itself yet**. |
 | Security headers | CSP (no framing, nothing loaded from other sites), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` on every page; HSTS when the proxy says the visitor came over https. |
 | Cross-site writes | A write whose `Origin` is another site gets `403`. |
 | Rate limits | By the address the proxy wrote (the last `X-Forwarded-For` entry), so a client cannot dodge them by sending made-up addresses. |
@@ -165,9 +165,9 @@ KINEFLARE_DATA_DIR=deploy/run/data KINEFLARE_ORIGIN=https://kineflare.example.co
 |---|---|
 | `invite` | Prints a link that makes one account and works for 14 days |
 | `accounts` | Everyone with an account, when they were last here, and what they made today |
-| `suspend <email>` | Ends sessions, API keys and queued jobs, blocks log-in, hides what they published |
-| `unsuspend <email>` | Lets them log in again. Their API keys stay off |
-| `reset-password <email>` | Prints a link that sets a new password: once, for one hour. Send it only to the owner of the account |
+| `suspend <email>` | Ends sessions, open live streams, API keys, webhooks and queued jobs, blocks log-in, hides what they published |
+| `unsuspend <email>` | Lets them log in again. Their API keys stay off, and they switch their webhooks on themselves |
+| `reset-password <email>` | Prints a link that sets a new password: once, for one hour. Using it also ends their sessions, API keys and webhooks. Send it only to the owner of the account |
 | `takedown <post or asset id>` | Nobody but its owner sees it again, and it cannot be published again |
 | `reports` | Posts that members reported, oldest first |
 | `resolve <report id>` | Closes a report without taking anything down |
@@ -227,6 +227,7 @@ provider spend, and a new account gets 150 (about $5.40).
   API, MCP, Cinema, Apps and Supercomputer. So the server
   stops at `TREG_DAILY_BUDGET_USD`, however many people come.
 - Only invited people have an account, so only they can spend at all.
+- A call that was sent and got no answer may have been charged, so it counts at its price.
 - The caps count the price in the catalogue, or what Treg says it charged when that is more. That
   is known only afterwards, so the last job before a cap can still pass it by the difference. Set
   a limit in the Treg account as well.

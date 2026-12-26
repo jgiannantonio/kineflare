@@ -109,6 +109,8 @@ export const communityWords = {
   contests: {
     title: "Contests",
     intro: "Themed challenges. Share a post, enter it, and let members vote. These are samples: there is nothing to win.",
+    /** On a server that keeps publishing closed. */
+    introClosed: "Themed challenges, shown as samples. Nobody can enter one on this site, and there is nothing to win.",
     tabs: { overview: "Overview", rules: "Rules", entries: "Entries" },
     prize: "Prize",
     entries: "entries",

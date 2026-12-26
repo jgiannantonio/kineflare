@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import { attempt } from "@/server/attempts";
-import { AccountError, cleanEmail, hashToken, userById, type User } from "@/server/auth";
+import { AccountError, cleanEmail, hashToken, requirePassword, userById, type User } from "@/server/auth";
 import { mailOn } from "@/server/config";
 import { get, run, tx } from "@/server/db";
 import { ApiError } from "@/server/errors";
@@ -15,14 +15,19 @@ import { afterAnswer, mails, sendMail } from "@/server/mail";
  * in `users.pending_email`, where several accounts may name the same one. So nobody can hold
  * somebody else's address, and no answer on the screen ever says that an address is taken: the
  * person who reads mail there is told instead.
+ *
+ * Opening the link is not enough either. A stranger can make an account with your address, and the
+ * mail comes to you. So a link counts only together with its own account: the browser that is
+ * logged in to it, or its password.
  */
 
 const HOUR = 3_600_000;
 const newCode = () => randomBytes(24).toString("base64url");
 
 /**
- * At most five mails of one sort an hour to one address, so nobody can fill a stranger's inbox.
+ * At most five mails of one sort an hour to one address, so nobody can fill a member's inbox.
  * The owner loses nothing: the last link sent is then less than an hour old and still works.
+ * Links that confirm an address are counted by `countConfirmation` instead.
  */
 function mayMail(sort: string, email: string): boolean {
   try {
@@ -34,33 +39,39 @@ function mayMail(sort: string, email: string): boolean {
   }
 }
 
-/** Sends the link for the member's pending address, or tells its owner that it is in use. After the answer. */
+/**
+ * Sends the link for the member's pending address, or tells its owner that it is in use. After the
+ * answer. Call `countConfirmation` first, before the address is written down.
+ */
 export function sendConfirmation(userId: string) {
   afterAnswer(async () => {
-    const email = get<{ pending_email: string | null }>("SELECT pending_email FROM users WHERE id = ?", userId)?.pending_email;
+    const who = get<{ pending_email: string | null; handle: string }>("SELECT pending_email, handle FROM users WHERE id = ?", userId);
+    const email = who?.pending_email;
     if (!email) return;
     if (get("SELECT 1 FROM users WHERE email = ?", email)) {
       if (mayMail("member", email)) await sendMail(mails.alreadyMember(email));
       return;
     }
-    if (!mayMail("confirm", email)) return;
     const code = newCode();
     const now = Date.now();
     tx(() => {
       run("DELETE FROM account_links WHERE expires_at < ? OR (user_id = ? AND kind = 'confirm')", now, userId);
       run("INSERT INTO account_links (code_hash, kind, user_id, email, created_at, expires_at) VALUES (?, 'confirm', ?, ?, ?, ?)", hashToken(code), userId, email, now, now + 24 * HOUR);
     });
-    await sendMail(mails.confirm(email, code));
+    await sendMail(mails.confirm(email, code, who.handle));
   });
 }
 
-/** Uses a link from a mail. It works on any device; it does not log anyone in. */
-export function confirmEmail(code: unknown, client: string): User {
+/**
+ * Uses a link from a mail, in the browser that is logged in to its account (`by`) or, anywhere else,
+ * with the password of that account. It logs nobody in.
+ */
+export async function confirmEmail(input: { code: unknown; password?: unknown }, by: User | null, client: string): Promise<User> {
   const tried = attempt([`confirm-from:${client}`]);
-  const hash = typeof code === "string" ? hashToken(code.trim().slice(0, 200)) : "";
-  const { user, before } = tx(() => {
-    const row = get<{ id: string; email: string; before: string | null }>(
-      `SELECT u.id, l.email, u.email AS before FROM account_links l JOIN users u ON u.id = l.user_id
+  const hash = typeof input.code === "string" ? hashToken(input.code.trim().slice(0, 200)) : "";
+  const find = () => {
+    const row = get<{ id: string; email: string; handle: string; before: string | null }>(
+      `SELECT u.id, l.email, u.handle, u.email AS before FROM account_links l JOIN users u ON u.id = l.user_id
         WHERE l.code_hash = ? AND l.kind = 'confirm' AND l.expires_at > ? AND u.pending_email = l.email AND u.suspended_at IS NULL`,
       hash,
       Date.now(),
@@ -68,13 +79,24 @@ export function confirmEmail(code: unknown, client: string): User {
     if (!row || get("SELECT 1 FROM users WHERE email = ?", row.email)) {
       throw new AccountError("This link does not work any more. It may have been used already, or be older than a day. Log in and ask for a new one.");
     }
+    return row;
+  };
+  const asked = find();
+  tried.right();
+  if (by?.id !== asked.id) {
+    if (!input.password) {
+      throw new ApiError(403, "password_needed", `This link is for the account @${asked.handle}. Enter the password of that account to confirm. If you did not make it, close this page: your address will not be used.`);
+    }
+    await requirePassword(asked.id, input.password);
+  }
+  const { user, before } = tx(() => {
+    const row = find(); // It may have been used while the password was checked.
     run("DELETE FROM account_links WHERE user_id = ? AND kind = 'confirm'", row.id);
     run("UPDATE users SET email = ?, pending_email = NULL WHERE id = ?", row.email, row.id);
     // A link to set a new password that went to the old address must not outlive it.
     run("DELETE FROM password_resets WHERE user_id = ?", row.id);
     return { user: userById(row.id)!, before: row.before };
   });
-  tried.right();
   if (before) afterAnswer(() => sendMail(mails.emailChanged(before, user.email!)));
   return user;
 }
@@ -90,8 +112,8 @@ export function forgotPassword(raw: unknown, client: string) {
   afterAnswer(async () => {
     // An account that never confirmed can still be reached: using the link proves the address.
     const row =
-      get<{ id: string }>("SELECT id FROM users WHERE email = ? AND suspended_at IS NULL", email) ??
-      get<{ id: string }>("SELECT id FROM users WHERE email IS NULL AND is_guest = 0 AND pending_email = ? AND suspended_at IS NULL AND NOT EXISTS (SELECT 1 FROM users WHERE email = ?) ORDER BY created_at DESC LIMIT 1", email, email);
+      get<{ id: string; handle: string }>("SELECT id, handle FROM users WHERE email = ? AND suspended_at IS NULL", email) ??
+      get<{ id: string; handle: string }>("SELECT id, handle FROM users WHERE email IS NULL AND is_guest = 0 AND pending_email = ? AND suspended_at IS NULL AND NOT EXISTS (SELECT 1 FROM users WHERE email = ?) ORDER BY created_at DESC LIMIT 1", email, email);
     if (!row || !mayMail("reset", email)) return;
     const code = newCode();
     const now = Date.now();
@@ -99,6 +121,6 @@ export function forgotPassword(raw: unknown, client: string) {
       run("DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?", row.id, now); // only the newest link works
       run("INSERT INTO password_resets (code_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hashToken(code), row.id, now, now + HOUR);
     });
-    await sendMail(mails.reset(email, code));
+    await sendMail(mails.reset(email, code, row.handle));
   });
 }

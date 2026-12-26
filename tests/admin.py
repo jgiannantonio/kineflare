@@ -20,6 +20,7 @@ proc = started(boot(KINEFLARE_DEMO_SEED="1", KINEFLARE_CONTACT_EMAIL="help@examp
 ada, ben = signup("Ada"), signup("Ben")
 db = sqlite3.connect(os.path.join(DATA, "kineflare.db"), timeout=10)
 user = lambda name: db.execute("SELECT id FROM users WHERE email = ?", (f"{name}@example.com",)).fetchone()[0]
+ben_page = f"/api/profiles/{call('GET', '/api/auth/me', cookie=ben)[1]['user']['handle']}"
 log = lambda: [r[0] for r in db.execute("SELECT action FROM admin_log ORDER BY id")]
 
 c, out = admin("suspend")
@@ -58,7 +59,7 @@ db.commit()
 balance = lambda: db.execute("SELECT SUM(amount) FROM ledger WHERE user_id = ?", (user("ben"),)).fetchone()[0]
 held = balance()
 c, out = admin("suspend", " Ben@Example.com ")
-check("suspend: says what it ended", c == 0 and "1 API keys, 1 queued jobs" in out, out)
+check("suspend: says what it ended", c == 0 and "1 API keys, 0 webhooks, 1 queued jobs" in out, out)
 check("suspend: the queued job is cancelled and its credits returned", db.execute("SELECT status FROM jobs WHERE id = 'job_waiting'").fetchone()[0] == "canceled" and balance() == held + 700, (held, balance()))
 check("suspend: twice is refused", admin("suspend", "ben@example.com")[0] == 1)
 proc = started(boot(KINEFLARE_CONTACT_EMAIL="help@example.com"))
@@ -69,13 +70,13 @@ check("suspend: a wrong password does not reveal it", code(call("POST", "/api/au
 check("suspend: the API key is dead", call("GET", "/api/v1/balance", key=key)[0] == 401)
 hidden = {
     "post": call("GET", f"/api/community/posts/{post}")[0],
-    "profile": call("GET", "/api/profiles/ben")[0],
+    "profile": call("GET", ben_page)[0],
     "file": call("GET", f"/api/assets/{picture}/file")[0],
     "public file": call("GET", f"/api/assets/{spare}/file")[0],
     "picture": call("GET", f"/api/assets/{face}/file")[0],
 }
 check("suspend: what they published is hidden", set(hidden.values()) == {404}, hidden)
-check("suspend: Ada is not touched", call("GET", "/api/auth/me", cookie=ada)[1]["user"]["handle"] == "ada")
+check("suspend: Ada is not touched", (call("GET", "/api/auth/me", cookie=ada)[1]["user"] or {}).get("email") == "ada@example.com")
 check("suspend: no password link for a suspended member", admin("reset-password", "ben@example.com")[0] == 1)
 
 check("unsuspend: works", admin("unsuspend", "ben@example.com")[0] == 0)
@@ -94,7 +95,7 @@ taken = (403, "taken_down")
 check("takedown: cannot be published again", code(call("POST", "/api/community/posts", {"assetId": picture}, ben)) == taken)
 check("takedown: cannot be made public again", code(call("PATCH", f"/api/assets/{picture}", {"isPublic": True}, ben)) == taken)
 check("takedown: cannot be a profile picture", code(call("PATCH", "/api/account/profile", {"avatarAssetId": picture}, ben)) == taken)
-check("takedown: a profile picture", admin("takedown", face)[0] == 0 and call("GET", f"/api/assets/{face}/file")[0] == 404 and call("GET", "/api/profiles/ben")[1]["profile"]["avatarUrl"] is None)
+check("takedown: a profile picture", admin("takedown", face)[0] == 0 and call("GET", f"/api/assets/{face}/file")[0] == 404 and call("GET", ben_page)[1]["profile"]["avatarUrl"] is None)
 check("takedown: an unknown id", admin("takedown", "pst_none")[0] == 1)
 
 # --- reset-password -----------------------------------------------------------

@@ -318,12 +318,14 @@ Auth: public. Body (JSON):
 | `password` | string, required | 10 to 200 characters, and not one of the most common ones. |
 | `invite` | string | Needed on a server by invitation (`signup: "invite"` in `GET /api/site`). |
 | `ref` | string, optional | A friend's invite code, from `/join?ref=CODE`. Both get their credits once the address counts. A code that does not work is ignored. |
-| `name` | string, optional | Runs of spaces become one, trimmed, cut to 60 characters. Default: the part of the email before `@`. |
+| `name` | string, optional | Runs of spaces become one, trimmed, cut to 60 characters. Default: `Maker`. |
 
 - Called **with a guest session**: that guest account is upgraded in place. The `id` stays the
   same, so its jobs, files and balance are kept. `isGuest` becomes `false`, the `handle`
-  changes (made from the name), and 90 credits are added (150 in total with the guest's 60).
+  changes, and 90 credits are added (150 in total with the guest's 60).
   A new session starts and the guest's old ones end.
+- The `handle` is always random (`maker-` and eight characters), so it never tells whether an
+  address or a name is in use. The member can choose another one.
 - Called **signed out**: creates a new account with 150 credits and sets the cookie.
 - Called with a member session: creates a new, separate account and switches the cookie to it.
 - **Where the server sends mail** (`mail: true` in `GET /api/site`) the answer has `email: null`
@@ -337,7 +339,7 @@ Response `200`: the session answer for the new member.
 | Status | `code` | When (message) |
 |---|---|---|
 | 429 | `rate_limited` | More than 10 signup calls in one hour from one client address, where sign-up is open. Counted before validation. |
-| 429 | `too_many_attempts` | 10 wrong invitation codes in 15 minutes from one client address. |
+| 429 | `too_many_attempts` | 10 wrong invitation codes in 15 minutes from one client address. Where mail is sent also: 5 confirmation mails in an hour from one client address to one email address. No account is made then. |
 | 400 | `invalid_request` | "Enter a valid email address." |
 | 400 | `invalid_request` | "Use at least 10 characters for the password." |
 | 400 | `invalid_request` | "That password is too long." (over 200) |
@@ -369,13 +371,19 @@ that works once, for one hour. Otherwise the operator makes one with `scripts/ad
 
 ### `POST /api/auth/reset`
 
-Auth: public. Body: `{ "code": string, "password": string }`. Sets the password and ends every
-session of the account. `400` when the code is used, old or unknown.
+Auth: public. Body: `{ "code": string, "password": string }`. Sets the password and ends
+everything that was open: every session, every API key (for good), and webhooks are switched off. `400` when the code is used, old or unknown.
 
 ### `POST /api/auth/confirm`
 
-Auth: public. Body: `{ "code": string }`, from a mail; it works once, for 24 hours. Proves the
-address. Response `200`: the session answer of this browser. It logs nobody in.
+Auth: public. Body: `{ "code": string, "password"?: string }`. The code comes from a mail and works
+once, for 24 hours. Proves the address. Response `200`: the session answer of this browser. It logs
+nobody in.
+
+Anybody can make an account with somebody else's address, so the link counts only together with the
+account it is for: with its session, or with its password. Otherwise the answer is
+`403 password_needed`, whose message names the account, or `403 wrong_password`. Ten wrong passwords
+in 15 minutes give `429`.
 
 These three answer `429 too_many_attempts` after 10 tries: wrong codes in 15 minutes, or
 `forgot` calls in an hour, from one client address.

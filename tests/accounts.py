@@ -154,7 +154,8 @@ sql("DELETE FROM auth_attempts WHERE 1")
 # --- sessions ------------------------------------------------------------------------
 guest = call("POST", "/api/auth/guest")[1]["_cookie"]
 s, out = call("POST", "/api/auth/signup", person("Cleo"), guest)
-check("session: signing up gives a new one", s == 200 and me(guest) is None and me(out["_cookie"])["handle"] == "cleo", (s, out))
+check("session: signing up gives a new one", s == 200 and me(guest) is None and me(out["_cookie"])["name"] == "Cleo", (s, out))
+cleo_handle = out["user"]["handle"]
 cleo = out["_cookie"]
 s, out = login("cleo", cookie=cleo)
 check("session: logging in ends the one this browser had", s == 200 and me(cleo) is None and me(out["_cookie"]) is not None)
@@ -166,9 +167,9 @@ cleo, other = out["_cookie"], login("cleo", "a-third-password")[1]["_cookie"]
 s, out = call("DELETE", "/api/account/sessions?all=1", cookie=cleo)
 check("session: sign out everywhere", s == 200 and out["signedOut"] == 2 and me(cleo) is None and me(other) is None, (s, out))
 cleo = login("cleo", "a-third-password")[1]["_cookie"]
-sql("UPDATE sessions SET created_at = ?, last_seen_at = ? WHERE user_id = (SELECT id FROM users WHERE handle = 'cleo')", now() - 20 * DAY, now() - 13 * DAY)
+sql("UPDATE sessions SET created_at = ?, last_seen_at = ? WHERE user_id = (SELECT id FROM users WHERE handle = ?)", now() - 20 * DAY, now() - 13 * DAY, cleo_handle)
 check("session: 13 days without use is fine", me(cleo) is not None)
-sql("UPDATE sessions SET last_seen_at = ? WHERE user_id = (SELECT id FROM users WHERE handle = 'cleo')", now() - 14 * DAY - MINUTE)
+sql("UPDATE sessions SET last_seen_at = ? WHERE user_id = (SELECT id FROM users WHERE handle = ?)", now() - 14 * DAY - MINUTE, cleo_handle)
 check("session: 14 days without use ends it", me(cleo) is None)
 cleo = login("cleo", "a-third-password")[1]["_cookie"]
 life = sql("SELECT MAX(expires_at - created_at) FROM sessions")[0][0]
@@ -216,7 +217,7 @@ stats = call("GET", "/api/account/referral", cookie=cleo)[1]
 check("invite: a friend's link pays both at sign-up", s == 200 and out["balance"] == 150_000 + stats["creditsEach"] and stats["invited"] == 1, (out["balance"], stats))
 s, out = call("POST", "/api/auth/signup", person("Hal", ref="NOSUCHCODE"))
 check("invite: a code that does not work changes nothing", s == 200 and out["balance"] == 150_000, (s, out))
-who = sql("SELECT id FROM users WHERE handle = 'cleo'")[0][0]
+who = sql("SELECT id FROM users WHERE handle = ?", cleo_handle)[0][0]
 folder = pathlib.Path(DATA, "assets", who)
 os.chmod(folder, 0o500)  # the disk refuses to let go of the files
 s, out = call("DELETE", "/api/account", {"password": "a-third-password", "confirm": "DELETE"}, cleo)
@@ -309,7 +310,7 @@ dora = new["_cookie"]
 friend = call("GET", "/api/account/referral", cookie=login("ben", "old-pass")[1]["_cookie"])[1]["code"]
 s, ivy = call("POST", "/api/auth/signup", person("Ivy", ref=friend))
 before = call("GET", "/api/auth/me", cookie=ivy["_cookie"])[1]["balance"]
-call("POST", "/api/auth/confirm", {"code": link_code(mail("ivy@example.com", "Confirm")["text"])})
+call("POST", "/api/auth/confirm", {"code": link_code(mail("ivy@example.com", "Confirm")["text"])}, ivy["_cookie"])
 check("invite: with mail on, the credits come with the confirmed address", before == 150_000 and call("GET", "/api/auth/me", cookie=ivy["_cookie"])[1]["balance"] == 200_000, before)
 check("unconfirmed: may look around", me(dora)["name"] == "Dora" and call("GET", "/api/assets", cookie=dora)[0] == 200)
 picture = {"modelId": "flux-schnell", "prompt": "A lighthouse", "count": 1}
@@ -318,8 +319,9 @@ check("unconfirmed: may not make an API key", code(call("POST", "/api/developer/
 check("unconfirmed: may not log in with the password yet", login("dora")[0] == 400)
 link = link_code(hello["text"])
 check("confirm: a made-up code is refused", call("POST", "/api/auth/confirm", {"code": "made-up"})[0] == 400)
-s, out = call("POST", "/api/auth/confirm", {"code": link})
-check("confirm: works in any browser and logs nobody in", s == 200 and out["user"] is None and me(dora)["email"] == "dora@example.com" and me(dora)["pendingEmail"] is None, (s, out))
+check("confirm: in another browser, not without the password", code(call("POST", "/api/auth/confirm", {"code": link})) == (403, "password_needed"))
+s, out = call("POST", "/api/auth/confirm", {"code": link, "password": person("Dora")["password"]})
+check("confirm: works in any browser with it, and logs nobody in", s == 200 and out["user"] is None and me(dora)["email"] == "dora@example.com" and me(dora)["pendingEmail"] is None, (s, out))
 check("confirm: works once", call("POST", "/api/auth/confirm", {"code": link})[0] == 400)
 check("confirm: now they may generate and log in", call("POST", "/api/jobs", picture, dora)[0] == 200 and login("dora")[0] == 200)
 s, out = call("POST", "/api/auth/signup", person("Emil"))

@@ -15,7 +15,8 @@ const HOUR = 3_600_000;
  * POST /api/auth/logout
  * POST /api/auth/forgot  { email }            always the same answer; sends a link when this server sends mail
  * POST /api/auth/reset   { code, password }   a new password, with a link from a mail or the operator
- * POST /api/auth/confirm { code }             proves an address, with the link sent to it
+ * POST /api/auth/confirm { code, password? }  proves an address, with the link sent to it. Needs the session of
+ *                                      the account the link is for, or its password
  *
  * Signing up and logging in always start a new session.
  */
@@ -59,7 +60,7 @@ export const POST = publicRoute<{ action: string }>(async ({ req, user, params }
         return { ok: true };
       case "confirm":
         body = await readJson(req);
-        settleReferral(confirmEmail(body.code, who));
+        settleReferral(await confirmEmail({ code: body.code, password: body.password }, user, who));
         next = (user && userById(user.id)) ?? null;
         break;
       case "logout":

@@ -116,4 +116,86 @@ s, out = call("DELETE", "/api/account", {"password": "long-password-123", "confi
 check("Ben deletes his account", s == 200, out)
 check("what a deleted account spent still counts", code(call("POST", "/api/jobs", IMAGE, cat)) == (503, "model_unavailable"))
 stop(proc)
+
+# --- calls that get no answer --------------------------------------------------------
+# A gateway that takes the request and then drops the line, or says no, or is not there at all.
+# The first may have been charged for, so it counts at its price. The other two cost nothing.
+GOOGLE = {"modelId": "nano-banana-2", "prompt": "a quiet harbour"}  # never sent twice, so it fails at once
+how = "drop"
+taken = []
+
+
+class Rude(Gateway):
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        taken.append(self.path)
+        if how == "refuse":
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"error":{"message":"No."}}')
+        self.close_connection = True
+
+    do_GET = do_POST
+
+
+rude = ThreadingHTTPServer(("127.0.0.1", 0), Rude)
+rude.daemon_threads = True
+threading.Thread(target=rude.serve_forever, daemon=True).start()
+
+proc = started(boot())
+dan, eve, gil = signup("Dan"), signup("Eve"), signup("Gil")
+job_done(dan, GOOGLE)
+usd = db.execute("SELECT est_usd FROM jobs WHERE model_id = 'nano-banana-2'").fetchone()[0]
+stop(proc)
+ROOM = {**LIVE, "KINEFLARE_ACCOUNT_DAILY_USD": f"{usd * 2.5:.8f}", "TREG_BASE_URL": f"http://127.0.0.1:{rude.server_port}"}
+
+
+def one_by_one(n, cookie, body=GOOGLE):
+    """Sends a request, waits until its job has ended, and sends the next. Answers what each got."""
+    answers = []
+    for _ in range(n):
+        s, out = call("POST", "/api/jobs", body, cookie)
+        answers.append(code((s, out)))
+        for _ in range(80):
+            if s != 200 or call("GET", f"/api/jobs/{out['jobs'][0]['id']}", cookie=cookie)[1]["job"]["status"] == "failed":
+                break
+            time.sleep(0.25)
+    return answers
+
+
+proc = started(boot(**ROOM))
+got = one_by_one(4, dan)
+check("no answer: counts at its price, so two fit", got == [(200, None)] * 2 + [refused] * 2, got)
+check("no answer: the calls did reach the gateway", len([t for t in taken if "google" in t]) == 2, taken)
+how = "refuse"
+got = one_by_one(4, eve)
+check("refused by the model: costs nothing", got == [(200, None)] * 4, got)
+how = "drop"
+stop(proc)
+
+# The same call is sent again later where that is free. Canceled in between, it may still have run.
+proc = started(boot(**ROOM))
+s, out = call("POST", "/api/jobs", {**IMAGE, "prompt": "try again"}, gil)
+again = out["jobs"][0]["id"]
+for _ in range(80):
+    if db.execute("SELECT attempts, status FROM jobs WHERE id = ?", (again,)).fetchone() in ((1, "queued"), (2, "queued")):
+        break
+    time.sleep(0.1)
+db.execute("UPDATE jobs SET est_usd = ? WHERE id = ?", (usd * 2, again))
+db.commit()
+s, out = call("DELETE", f"/api/jobs/{again}", cookie=gil)
+check("no answer, then canceled: still counts", db.execute("SELECT status FROM jobs WHERE id = ?", (again,)).fetchone()[0] == "canceled" and one_by_one(1, gil) == [refused], (s, out))
+stop(proc)
+
+rude.shutdown()
+rude.server_close()  # nobody listens there now
+proc = started(boot(**ROOM))
+s, out = call("POST", "/api/jobs", GOOGLE, cat)
+never = out["jobs"][0]["id"]
+time.sleep(3)
+db.execute("UPDATE jobs SET est_usd = ?, status = 'canceled' WHERE id = ?", (usd * 2, never))
+db.commit()
+check("never sent: costs nothing", code(call("POST", "/api/jobs", GOOGLE, cat)) == (200, None))
+stop(proc)
 finish()

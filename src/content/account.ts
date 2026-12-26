@@ -25,7 +25,7 @@ export const gate = {
   signedOut: {
     settings: { title: "Your settings live here", body: "Sign in to change your profile, password, devices and preferences." },
     notifications: { title: "Choose what you hear about", body: "Sign in to pick which notices reach you." },
-    wallet: { title: "Your credits, in one place", body: "Sign in to see your balance, add credits and read your history." },
+    wallet: { title: "Your credits, in one place", body: "Sign in to see your balance and read your history." },
     invite: { title: "Bring a friend, both get credits", body: "Sign in to get your own invite link." },
   },
   signIn: "Log in",
@@ -85,6 +85,10 @@ export const signInCopy = {
   resent: "Sent.",
   cancelChange: "Keep my current address",
   canceled: "Your address stays as it is.",
+  /** Offered when something still opens the account without the password. */
+  endKeys: (keys: number, webhooks: number) =>
+    `Also switch off ${[keys ? `${keys} API ${keys === 1 ? "key" : "keys"}` : "", webhooks ? `${webhooks} ${webhooks === 1 ? "webhook" : "webhooks"}` : ""].filter(Boolean).join(" and ")}`,
+  endKeysHint: "They go on working with a new password. Switch them off if somebody else may have been in your account.",
   passwordSaved: (n: number) =>
     n > 0 ? `Password changed. ${n} other ${n === 1 ? "device was" : "devices were"} signed out.` : "Password changed.",
   guest: "Guests have no email or password. Create an account to add them.",

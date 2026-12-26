@@ -33,14 +33,19 @@ Follow [`docs/production.md`](docs/production.md). In short:
 - Sessions are random tokens stored only as hashes, in an `HttpOnly`, `SameSite=Lax` cookie
   (`Secure` with `COOKIE_SECURE=1`). They end after 30 days, or 14 without use. Logging in,
   signing up and changing the password start a new one; a new password ends all others.
+  A live stream ends with the session that opened it.
+- A link to set a new password also ends API keys and webhooks. Changing the password in settings
+  offers to.
 - Passwords have 10 characters or more, the most common ones are refused, and they are hashed
   with scrypt (N=2^15, r=8, p=3). Older hashes are renewed at the next log-in.
 - Ten wrong passwords in 15 minutes, for one account or from one address, give `429`. The count
   is in the database, so a restart does not clear it. A browser that has logged in to the account
   before has a count of its own, so a stranger cannot lock the owner out.
 - Links for invitations, new passwords and confirming an address are random, work once, end by
-  themselves and are stored only as hashes.
-- Logging in and asking for a new password never say whether an address has an account. Signing
+  themselves and are stored only as hashes. The link that confirms an address also needs the session
+  or the password of its account, so nobody can get a stranger to confirm an account for them.
+- Logging in and asking for a new password never say whether an address has an account, and a new
+  account's handle and name say nothing of its address. Signing
   up does not either where the server sends mail; without mail it has to say that an address is taken.
 - Writes that come from another site's page are refused (`403`).
 - Sign-up, guest accounts and other sensitive endpoints are rate limited per client address (the

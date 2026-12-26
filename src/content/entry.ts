@@ -47,6 +47,8 @@ export const loginCopy = {
     submit: "Confirm my email",
     busy: "Confirming…",
     done: "Your email is confirmed.",
+    /** When this browser is not logged in to the account that the link is for. */
+    password: "Password of that account",
     go: "Continue",
     noCode: "Open this page with the whole link from the mail.",
     /** The bar on every page until the link is used. */
@@ -61,7 +63,7 @@ export const loginCopy = {
     submit: "Save password",
     busy: "Saving…",
     password: "New password (10+ characters)",
-    done: "Your password is changed, and every device is logged out.",
+    done: "Your password is changed and every device is logged out. API keys no longer work, and webhooks are off.",
     logIn: "Log in",
     noCode: "Open this page with the whole link you were sent.",
     again: "Get a new link",
