@@ -20,7 +20,8 @@ try {
       const bad = await b.evaluate(`(() => {
         const bad = [];
         if (document.documentElement.scrollWidth - innerWidth > 1) bad.push("sideways");
-        if (document.querySelectorAll("main h1").length !== 1) bad.push("h1");
+        // Next keeps the page before this one in the document, hidden. Only what is shown counts.
+        if ([...document.querySelectorAll("main h1")].filter((h) => h.checkVisibility()).length !== 1) bad.push("h1");
         if (!document.querySelector('main a[href="mailto:help@example.com"]')) bad.push("no contact link");
         if (/draft/i.test(document.querySelector("main").innerText)) bad.push("says draft");
         for (const s of document.querySelectorAll("main article section")) if (!s.querySelector("h2") || s.innerText.length < 40) bad.push("empty " + s.id);
