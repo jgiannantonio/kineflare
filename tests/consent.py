@@ -23,7 +23,7 @@ def sql(query, *args):
 
 server = started(boot())
 ada = signup("Ada")
-sql("INSERT INTO ledger (user_id, kind, amount, created_at) SELECT id, 'grant', 100000000, 0 FROM users WHERE handle = 'ada'")
+sql("INSERT INTO ledger (user_id, kind, amount, created_at) SELECT id, 'grant', 100000000, 0 FROM users WHERE email = 'ada@example.com'")
 s, out = call("POST", "/api/developer/keys", {"name": "test", "scopes": ["read", "generate"]}, ada)
 key = out.get("token") or out.get("secret") or (out.get("key") or {}).get("token")
 check("setup: an API key", s in (200, 201) and key, (s, list(out)))

@@ -58,7 +58,7 @@ server = started(boot(KINEFLARE_DEMO_SEED="1"))
 ada = signup("Ada")
 files = [job_done(ada, {"modelId": "flux-schnell", "prompt": f"Harbour {i}", "count": 1})["assets"][0]["id"] for i in range(2)]
 moved = call("POST", "/api/library/bulk", {"action": "trash", "ids": files}, ada)
-who = sql("SELECT id FROM users WHERE handle = 'ada'")[0][0]
+who = sql("SELECT id FROM users WHERE email = 'ada@example.com'")[0][0]
 post = sql("SELECT id FROM community_posts LIMIT 1")[0][0]
 stop(server)
 day = 86_400_000
