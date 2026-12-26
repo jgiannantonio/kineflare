@@ -9,6 +9,7 @@ import { accountDailyUsd, dailyBudgetUsd } from "./config";
 import { balance, hold, release } from "./credits";
 import { all, get, newId, parseJson, run, tx, type Param } from "./db";
 import { ApiError, badRequest, notFound } from "./errors";
+import { recheck } from "./recheck";
 import { tregMode } from "./treg";
 import { kick, outputOf } from "./worker";
 
@@ -256,6 +257,7 @@ export function submitJobs(user: User, input: SubmitInput): Job[] {
   const ids: string[] = [];
 
   tx(() => {
+    recheck(user);
     // The person may have been suspended after this request, or this batch, had begun.
     if (get("SELECT 1 FROM users WHERE id = ? AND suspended_at IS NOT NULL", user.id)) throw new ApiError(403, "suspended", "This account is suspended.");
     // Read and written under one lock, so requests that arrive together cannot all fit under a cap.

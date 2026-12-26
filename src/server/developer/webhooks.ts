@@ -8,6 +8,7 @@ import { assetsOfJobs } from "../assets";
 import { all, get, newId, parseJson, run, tx } from "../db";
 import { ApiError, badRequest, notFound } from "../errors";
 import { toJob, type JobRow } from "../jobs";
+import { recheck } from "../recheck";
 import { checkResolves, guardedLookup, isAllowedLocal, parseWebhookUrl, UrlRefused } from "./netguard";
 import { generationOut } from "./service";
 
@@ -140,6 +141,7 @@ export async function createWebhook(user: User, body: Record<string, unknown>): 
   const id = newId("whk");
   const secret = newSecret();
   tx(() => {
+    recheck(user); // the address was looked up meanwhile
     const n = get<{ n: number }>("SELECT COUNT(*) AS n FROM dev_webhooks WHERE user_id = ?", user.id)!.n;
     if (n >= MAX_WEBHOOKS) throw new ApiError(409, "limit_reached", `You can have ${MAX_WEBHOOKS} endpoints. Delete one first.`);
     const now = Date.now();
@@ -159,19 +161,22 @@ export async function createWebhook(user: User, body: Record<string, unknown>): 
   return { webhook: getWebhook(user.id, id), secret };
 }
 
-export async function updateWebhook(userId: string, id: string, body: Record<string, unknown>): Promise<Webhook> {
-  ownedWebhook(userId, id);
+export async function updateWebhook(user: User, id: string, body: Record<string, unknown>): Promise<Webhook> {
+  ownedWebhook(user.id, id);
   const url = body.url !== undefined ? await checkedUrl(body.url) : undefined;
   const events = body.events !== undefined ? cleanEvents(body.events) : undefined;
   const description = body.description !== undefined ? cleanDescription(body.description) : undefined;
   if (body.enabled !== undefined && typeof body.enabled !== "boolean") throw badRequest("enabled must be true or false.");
-  if (url !== undefined) run("UPDATE dev_webhooks SET url = ? WHERE id = ?", url, id);
-  if (events !== undefined) run("UPDATE dev_webhooks SET events = ? WHERE id = ?", JSON.stringify(events), id);
-  if (description !== undefined) run("UPDATE dev_webhooks SET description = ? WHERE id = ?", description, id);
-  // `enabled = 0` in the WHERE: switching on an endpoint that is already on must not move its start.
-  if (body.enabled === true) run("UPDATE dev_webhooks SET enabled = 1, enabled_at = ? WHERE id = ? AND enabled = 0", Date.now(), id);
-  if (body.enabled === false) run("UPDATE dev_webhooks SET enabled = 0 WHERE id = ?", id);
-  return getWebhook(userId, id);
+  tx(() => {
+    recheck(user); // the address was looked up meanwhile
+    if (url !== undefined) run("UPDATE dev_webhooks SET url = ? WHERE id = ?", url, id);
+    if (events !== undefined) run("UPDATE dev_webhooks SET events = ? WHERE id = ?", JSON.stringify(events), id);
+    if (description !== undefined) run("UPDATE dev_webhooks SET description = ? WHERE id = ?", description, id);
+    // `enabled = 0` in the WHERE: switching on an endpoint that is already on must not move its start.
+    if (body.enabled === true) run("UPDATE dev_webhooks SET enabled = 1, enabled_at = ? WHERE id = ? AND enabled = 0", Date.now(), id);
+    if (body.enabled === false) run("UPDATE dev_webhooks SET enabled = 0 WHERE id = ?", id);
+  });
+  return getWebhook(user.id, id);
 }
 
 export function deleteWebhook(userId: string, id: string) {

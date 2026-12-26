@@ -6,6 +6,7 @@ import { CREDIT_USD, formatCredits, GUEST_CREDITS, MAX_BATCH, MILLI, SIGNUP_CRED
 import { guideCopy } from "@/content/horizon";
 import { routes } from "@/content/site";
 import { useSession } from "@/lib/session";
+import { useOpenToAll, useSite } from "@/lib/site";
 import { defaultModel } from "@/registry";
 import { Artwork, cn, Tag } from "@/ui";
 import { Display, headlineFill } from "./parts";
@@ -55,9 +56,10 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
 
 function Credits() {
   const c = copy.credits;
+  const open = useOpenToAll();
   const facts = [
     { value: formatCredits(SIGNUP_CREDITS * MILLI), text: c.facts.signup },
-    { value: formatCredits(GUEST_CREDITS * MILLI), text: c.facts.guest },
+    ...(open ? [{ value: formatCredits(GUEST_CREDITS * MILLI), text: c.facts.guest }] : []),
     { value: `$${CREDIT_USD.toFixed(2)}`, text: c.facts.value },
     { value: String(MAX_BATCH), text: c.facts.batch },
   ];
@@ -68,9 +70,9 @@ function Credits() {
         <p className="max-w-[560px] text-sm leading-5 font-medium text-text-idle">{c.lead}</p>
       </div>
 
-      <ul className="grid grid-cols-2 gap-4 desktop:grid-cols-4">
+      <ul className={cn("grid grid-cols-2 gap-4", open ? "desktop:grid-cols-4" : "desktop:grid-cols-3")}>
         {facts.map((f) => (
-          <li key={f.text} className={cn(card, "flex flex-col gap-2 p-6")}>
+          <li key={f.text} className={cn(card, "flex flex-col gap-2 p-6", !open && "last:col-span-2 desktop:last:col-span-1")}>
             <span className="font-display text-3xl leading-9 font-bold text-text-primary desktop:text-[40px] desktop:leading-[48px]">{f.value}</span>
             <span className="text-sm leading-5 text-text-tab">{f.text}</span>
           </li>
@@ -97,7 +99,8 @@ function Credits() {
 function Balance() {
   const c = copy.credits;
   const { user, member, balance, loading } = useSession();
-  if (loading) return <div aria-hidden className="mt-auto h-12 shimmer rounded-xl bg-border-subtle" />;
+  const { ready, signup } = useSite();
+  if (loading || !ready) return <div aria-hidden className="mt-auto h-12 shimmer rounded-xl bg-border-subtle" />;
   return (
     <div className="mt-auto flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-black/30 px-4 py-3">
       {user ? (
@@ -105,7 +108,7 @@ function Balance() {
           {c.balanceLabel}: <span className="font-mono font-semibold text-text-primary">{formatCredits(balance)}</span>
         </p>
       ) : (
-        <p className="text-sm leading-5 text-text-tab">{c.signedOut}</p>
+        <p className="text-sm leading-5 text-text-tab">{signup === "invite" ? c.invited : c.signedOut}</p>
       )}
       {member ? null : (
         <Link

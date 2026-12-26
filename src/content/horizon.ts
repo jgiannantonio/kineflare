@@ -137,6 +137,7 @@ export const guideCopy = {
     ],
     balanceLabel: "Your balance",
     signedOut: "Create a free account to get your starting credits.",
+    invited: "Accounts here are by invitation. Create yours with the link you were sent to get your starting credits.",
     join: "Create account",
   },
   studios: {

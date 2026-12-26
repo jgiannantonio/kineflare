@@ -119,7 +119,8 @@ export const shortsCopy = {
     loading: "Loading your shorts",
     emptyTitle: "Your shorts will appear here.",
     emptyBody: "Start from one idea. Each short is tall and a few seconds long.",
-    signedOut: "Make your first short in a minute. No account needed to try.",
+    signedOut: "Make your first short in a minute.",
+    tryIt: "No account needed to try.",
     start: "Start generating",
   },
   tile: {

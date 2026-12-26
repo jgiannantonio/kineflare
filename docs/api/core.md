@@ -27,7 +27,8 @@ See also: `account.md`, `library.md`, `community.md`, `developer.md`, `apps.md`,
   The differences: a guest starts with 60 credits, a new member with 150; a guest cannot log
   back in, so a guest who logs out (or loses the cookie) loses access to that account's work.
 - With no session, or an expired or unknown cookie, a protected endpoint answers
-  `401 unauthorized`. The auth endpoints and the file endpoint work signed out.
+  `401 unauthorized`. The auth endpoints and the file endpoint work signed out. A session that ends
+  while the body of a request is still on its way gives the same answer, and nothing is written.
 - Before the first write a signed-out visitor makes (Generate, upload), call
   `POST /api/auth/guest`. It is safe to call at any time: with a session it returns the
   current account and creates nothing.
@@ -193,6 +194,7 @@ Notes on fields:
 | `model_unavailable` | The model stayed busy or unreachable after 6 tries, or cannot be used right now. |
 | `timeout` | No result within 10 minutes (30 minutes for video). |
 | `interrupted` | The connection or the server dropped while sending, and sending again was not safe. |
+| `suspended` | The account was suspended before the job could be sent, or sent again. The credits are back. |
 | `invalid_request` | A reference file the job uses was removed before it started. |
 | `request_refused` | The request could not be sent with these settings. |
 | `account_paused`, `spend_cap` | Generation is blocked or capped for this account. |

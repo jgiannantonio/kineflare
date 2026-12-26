@@ -15,11 +15,23 @@ import { Spinner, cn } from "@/ui";
 
 export type LoginMode = "login" | "join";
 
-/** Only a path on this site: "/x", never "//host" or "https://…". */
+/**
+ * Only a path on this site: "/x", never "//host" or "https://…". It is read the way a browser reads
+ * it, which drops tabs and line breaks, takes "\\" for "/" and resolves "/.", and what was read is
+ * what is used.
+ */
 export function safeNext(next: string | null | undefined): string | null {
   if (!next || typeof next !== "string") return null;
-  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
-  return next;
+  if (!next.startsWith("/")) return null;
+  const here = "http://this-site.invalid"; // also runs on the server, where there is no `location`
+  let url: URL;
+  try {
+    url = new URL(next, here);
+  } catch {
+    return null;
+  }
+  const path = url.pathname + url.search + url.hash;
+  return url.origin === here && !path.startsWith("//") ? path : null;
 }
 
 /* Sizes from the design: a 48-high row, 12 radius, the faint white fill. */

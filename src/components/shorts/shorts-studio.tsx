@@ -8,6 +8,7 @@ import { shortIdeas, shortsCopy, SHORTS_SURFACE, type ShortIdea } from "@/conten
 import { ApiError, api, errorMessage, type Asset, type Job } from "@/lib/api";
 import { useQueryParam } from "@/lib/browser";
 import { setBalance, useSession } from "@/lib/session";
+import { useOpenToAll } from "@/lib/site";
 import { isActive, jobsKey, useJobs } from "@/lib/studio";
 import { Dialog, DialogContent, cn } from "@/ui";
 import { CreateDialog } from "./create-dialog";
@@ -62,11 +63,12 @@ function HowDialog({ open, onOpenChange, onStart }: { open: boolean; onOpenChang
 }
 
 function EmptyMine({ signedIn, onStart }: { signedIn: boolean; onStart: () => void }) {
+  const open = useOpenToAll();
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-border-subtle bg-surface-primary px-6 py-16 text-center">
       <Clapperboard className="size-6 text-text-tab" strokeWidth={1.5} aria-hidden />
       <p className="text-sm leading-5 font-semibold text-text-primary">{copy.mine.emptyTitle}</p>
-      <p className="max-w-[360px] text-sm leading-5 text-text-secondary">{signedIn ? copy.mine.emptyBody : copy.mine.signedOut}</p>
+      <p className="max-w-[360px] text-sm leading-5 text-text-secondary">{signedIn ? copy.mine.emptyBody : open ? `${copy.mine.signedOut} ${copy.mine.tryIt}` : copy.mine.signedOut}</p>
       <button type="button" onClick={onStart} className={cn(LIME_BUTTON, "mt-2")}>
         {copy.mine.start}
       </button>

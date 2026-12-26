@@ -227,12 +227,14 @@ export async function logIn(input: { email: unknown; password: unknown }, client
   return toUser(now);
 }
 
-/** Asks for the password of an account again before something that matters. Wrong ones are counted per account. */
+/** Asks for the password of an account again before something that matters. Wrong ones are counted per account. It takes a moment: `recheck` the person before writing. */
 export async function requirePassword(userId: string, password: unknown) {
   if (typeof password !== "string" || !password) throw badRequest("Enter your current password.");
   const tried = attempt([`password:${userId}`]);
   const hash = get<{ password_hash: string | null }>("SELECT password_hash FROM users WHERE id = ?", userId)?.password_hash ?? null;
-  if (!(await verifyPassword(password, hash))) throw new ApiError(403, "wrong_password", "That password is not right.");
+  const right = await verifyPassword(password, hash);
+  // It may have been changed while this ran. The old one opens nothing then.
+  if (!right || !get("SELECT 1 FROM users WHERE id = ? AND password_hash = ?", userId, hash)) throw new ApiError(403, "wrong_password", "That password is not right.");
   tried.right();
 }
 

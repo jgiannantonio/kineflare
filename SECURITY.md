@@ -33,7 +33,8 @@ Follow [`docs/production.md`](docs/production.md). In short:
 - Sessions are random tokens stored only as hashes, in an `HttpOnly`, `SameSite=Lax` cookie
   (`Secure` with `COOKIE_SECURE=1`). They end after 30 days, or 14 without use. Logging in,
   signing up and changing the password start a new one; a new password ends all others.
-  A live stream ends with the session that opened it.
+  A live stream ends with the session that opened it, and a request whose session or API key ends
+  while its body is still on the way is refused.
 - A link to set a new password also ends API keys and webhooks. Changing the password in settings
   offers to.
 - Passwords have 10 characters or more, the most common ones are refused, and they are hashed

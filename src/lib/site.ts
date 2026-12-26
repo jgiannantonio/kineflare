@@ -27,8 +27,11 @@ export function useSite(): Site & { ready: boolean } {
   return { ...(data ?? UNKNOWN), ready: !!data };
 }
 
-/** True when a member's own link can bring a friend in. Where accounts need an invitation code it cannot. */
-export function useFriendLinks(): boolean {
+/** True when anybody can start here, as a guest too. False by invitation, and until the answer arrives. */
+export function useOpenToAll(): boolean {
   const { ready, signup } = useSite();
   return ready && signup === "open";
 }
+
+/** True when a member's own link can bring a friend in. Where accounts need an invitation code it cannot. */
+export const useFriendLinks = useOpenToAll;

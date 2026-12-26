@@ -8,6 +8,7 @@ import { assetFile, type AssetRow } from "@/server/assets";
 import { hashToken, requirePassword, type User } from "@/server/auth";
 import { all, get, run, tx } from "@/server/db";
 import { ApiError } from "@/server/errors";
+import { recheck } from "@/server/recheck";
 import { zip, type ZipEntry } from "@/server/zip";
 
 /**
@@ -86,6 +87,7 @@ export async function exportTicket(user: User, password: unknown): Promise<strin
   const code = randomBytes(24).toString("base64url");
   const now = Date.now();
   tx(() => {
+    recheck(user);
     run("DELETE FROM account_links WHERE expires_at < ? OR (user_id = ? AND kind = 'export')", now, user.id);
     run("INSERT INTO account_links (code_hash, kind, user_id, created_at, expires_at) VALUES (?, 'export', ?, ?, ?)", hashToken(code), user.id, now, now + TICKET_MS);
   });

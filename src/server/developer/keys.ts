@@ -5,6 +5,7 @@ import { requireConfirmed, type User } from "../auth";
 import { userById } from "../auth";
 import { all, get, newId, parseJson, run, tx } from "../db";
 import { ApiError, badRequest, notFound } from "../errors";
+import { recheck } from "../recheck";
 
 /**
  * API keys. A key is `pxk_` plus 32 random bytes. Only its SHA-256 is stored, so a
@@ -91,6 +92,7 @@ export function createKey(user: User, input: { name?: unknown; scopes?: unknown 
   const secret = KEY_PREFIX + randomBytes(32).toString("base64url");
   const id = newId("key");
   tx(() => {
+    recheck(user);
     const n = get<{ n: number }>("SELECT COUNT(*) AS n FROM dev_api_keys WHERE user_id = ? AND revoked_at IS NULL", user.id)!.n;
     if (n >= MAX_KEYS) throw new ApiError(409, "limit_reached", `You can have ${MAX_KEYS} active keys. Revoke one first.`);
     run(
@@ -117,12 +119,15 @@ export function getKey(userId: string, id: string): ApiKey {
   return toKey(ownedKey(userId, id));
 }
 
-export function updateKey(userId: string, id: string, input: { name?: unknown; scopes?: unknown }): ApiKey {
-  const row = ownedKey(userId, id);
+export function updateKey(user: User, id: string, input: { name?: unknown; scopes?: unknown }): ApiKey {
+  const row = ownedKey(user.id, id);
   if (row.revoked_at) throw new ApiError(409, "invalid_request", "That key was revoked. Create a new one.");
-  if (input.name !== undefined) run("UPDATE dev_api_keys SET name = ? WHERE id = ?", cleanName(input.name), id);
-  if (input.scopes !== undefined) run("UPDATE dev_api_keys SET scopes = ? WHERE id = ?", JSON.stringify(cleanScopes(input.scopes)), id);
-  return getKey(userId, id);
+  tx(() => {
+    recheck(user);
+    if (input.name !== undefined) run("UPDATE dev_api_keys SET name = ? WHERE id = ?", cleanName(input.name), id);
+    if (input.scopes !== undefined) run("UPDATE dev_api_keys SET scopes = ? WHERE id = ?", JSON.stringify(cleanScopes(input.scopes)), id);
+  });
+  return getKey(user.id, id);
 }
 
 /** Revoking is permanent. The row stays so the usage table still names the key. */

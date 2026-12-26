@@ -225,7 +225,8 @@ export const copy = {
   },
   signedOut: {
     title: "Sign in to keep your chats",
-    body: "You can try the agent as a guest. Create an account to keep chats, projects and skills.",
+    body: "Create an account to keep chats, projects and skills.",
+    tryIt: "You can try the agent as a guest.",
     cta: "Create account",
   },
 };

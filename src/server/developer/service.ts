@@ -139,9 +139,9 @@ export const getFile = (userId: string, id: string) => fileOut(ownedAsset(userId
 
 export const LARGEST_UPLOAD = Math.max(...Object.values(UPLOAD_LIMIT));
 
-export async function uploadFile(userId: string, file: File) {
+export async function uploadFile(user: User, file: File) {
   if (file.size > LARGEST_UPLOAD) throw new ApiError(413, "invalid_request", "That file is too large.");
-  const row = await saveAsset({ userId, bytes: Buffer.from(await file.arrayBuffer()), source: "upload", title: file.name.slice(0, 200) });
+  const row = await saveAsset({ userId: user.id, by: user, bytes: Buffer.from(await file.arrayBuffer()), source: "upload", title: file.name.slice(0, 200) });
   return fileOut(row);
 }
 

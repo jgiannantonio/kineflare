@@ -11,6 +11,7 @@ import { ApiError, badRequest, notFound } from "@/server/errors";
 import { spentToday } from "@/server/jobs";
 import { afterAnswer, mails, sendMail } from "@/server/mail";
 import { hashPassword, passwordProblem } from "@/server/passwords";
+import { recheck } from "@/server/recheck";
 import { removeFilesLater } from "@/server/removals";
 import { rebuildSearch } from "@/server/notify/search";
 import { sendConfirmation } from "./email";
@@ -121,6 +122,7 @@ export async function changeEmail(user: User, input: { email: unknown; password:
   const email = input.email.trim().toLowerCase();
   if (email.length > 254 || !EMAIL.test(email)) throw badRequest("Enter a valid email address.");
   await requirePassword(user.id, input.password);
+  recheck(user);
   if (email === user.email) throw new ApiError(409, "already_current", "That is already your email.");
   if (mailOn()) {
     countConfirmation(email, user.id, client);
@@ -170,6 +172,7 @@ export async function changePassword(user: User, input: { currentPassword: unkno
   if (next === input.currentPassword) throw badRequest("Choose a password you are not using now.");
   const hash = await hashPassword(next);
   const signedOut = tx(() => {
+    recheck(user); // a reset that was done meanwhile wins
     run("UPDATE users SET password_hash = ? WHERE id = ?", hash, user.id);
     run("DELETE FROM password_resets WHERE user_id = ?", user.id);
     run("DELETE FROM account_links WHERE user_id = ? AND kind = 'export'", user.id);
@@ -273,6 +276,7 @@ export async function deleteAccount(user: User, input: { password: unknown; conf
   if (!user.isGuest) await requirePassword(user.id, input.password);
   try {
     tx(() => {
+      recheck(user);
       const usd = spentToday(user.id);
       if (usd > 0) run("INSERT INTO spend_kept (at, usd) VALUES (?, ?)", Date.now(), usd);
       run("DELETE FROM sessions WHERE user_id = ?", user.id);
@@ -283,6 +287,7 @@ export async function deleteAccount(user: User, input: { password: unknown; conf
       removeFilesLater([`assets/${user.id}`]);
     });
   } catch (err) {
+    if (err instanceof ApiError) throw err;
     console.error("[account] delete failed:", err instanceof Error ? err.message : err);
     throw new ApiError(500, "delete_failed", "We could not delete your account right now. Nothing was removed. Try again later.");
   }

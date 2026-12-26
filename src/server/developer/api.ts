@@ -5,6 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { apiRateLimit } from "../config";
 import { run } from "../db";
 import { ApiError } from "../errors";
+import { recheckWith } from "../recheck";
 import { ensureWorker } from "../worker";
 import { ensureDispatcher } from "./webhooks";
 import { authenticate, type ApiKey, type KeyAuth, type Scope } from "./keys";
@@ -137,6 +138,12 @@ export function apiRoute<P = Record<string, never>>(id: RouteId, handler: (ctx: 
       rate = opened.rate;
       if (!rate.allowed) throw rateLimited();
       if (!auth.key.scopes.includes(spec.scope)) throw missingScope(spec.scope);
+      const check = () => {
+        const now = authenticate(h.get("authorization"));
+        if (!now) throw unauthorized();
+        if (!now.key.scopes.includes(spec.scope)) throw missingScope(spec.scope);
+      };
+      recheckWith(check, req, auth.user);
       const out = await handler({ req, user: auth.user, key: auth.key, params: await context.params, spent: (n) => (credits = n) });
       res = out instanceof Response ? out : NextResponse.json(out);
     } catch (err) {

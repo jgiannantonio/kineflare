@@ -140,7 +140,15 @@ const replayable = (endpoint: string) => !endpoint.startsWith("google-ai.");
 
 /* --------------------------------- submit --------------------------------- */
 
+/** Ends a job whose owner was suspended, and gives the credits back. Nothing more is sent for them. */
+function endedBySuspension(job: JobRow): boolean {
+  if (!get("SELECT 1 FROM users WHERE id = ? AND suspended_at IS NOT NULL", job.user_id)) return false;
+  fail(job.id, "suspended", "This account is suspended.");
+  return true;
+}
+
 async function start(job: JobRow) {
+  if (endedBySuspension(job)) return;
   const now = Date.now();
   const claimed = run("UPDATE jobs SET status = 'running', started_at = COALESCE(started_at, ?), attempts = attempts + 1 WHERE id = ? AND status = 'queued'", now, job.id).changes === 1;
   if (!claimed) return;
@@ -161,6 +169,8 @@ async function start(job: JobRow) {
     if (err instanceof TregUnreachable) return retryOrFail(job, attempts); // nothing was sent yet
     throw err;
   }
+
+  if (endedBySuspension(job)) return; // sending the files along took a while
 
   const rule = catalogEndpoint(job.endpoint);
   let reply;
@@ -215,6 +225,7 @@ async function start(job: JobRow) {
 }
 
 function retryOrFail(job: JobRow, attempts: number, message = "The model is busy or unavailable. Try again shortly.") {
+  if (endedBySuspension(job)) return;
   if (attempts >= MAX_ATTEMPTS) return fail(job.id, "model_unavailable", message);
   const wait = Math.min(60_000, 3000 * 2 ** (attempts - 1));
   run("UPDATE jobs SET status = 'queued', next_poll_at = ? WHERE id = ? AND status = 'running'", Date.now() + wait, job.id);

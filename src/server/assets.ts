@@ -7,6 +7,7 @@ import type { MediaType } from "@/registry/types";
 import { all, dataDir, get, newId, parseJson, run, tx, type Param } from "./db";
 import { ApiError, badRequest, notFound } from "./errors";
 import { ffprobe, imageSize, mp4Probe, sniff, wavDuration, writePoster } from "./media";
+import { recheck } from "./recheck";
 import { removeFilesLater } from "./removals";
 import { isShown, requirePublishing } from "./visibility";
 
@@ -112,6 +113,8 @@ const GENERATED_LIMIT = 400 * MB;
 
 export interface NewAsset {
   userId: string;
+  /** The `User` of the request that brings the file: checked again before it is written down. */
+  by?: object;
   bytes: Buffer;
   source: "generated" | "upload";
   /** Kinds the caller will take. Anything else is refused. */
@@ -163,6 +166,7 @@ export async function saveAsset(input: NewAsset): Promise<AssetRow> {
   }
 
   try {
+    if (input.by) recheck(input.by);
     run(
       `INSERT INTO assets (id, user_id, job_id, kind, source, mime, bytes, width, height, duration, path, poster_path, title, prompt, model_id, params, created_at, is_sample)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -186,7 +190,7 @@ export async function saveAsset(input: NewAsset): Promise<AssetRow> {
       input.sample ? 1 : 0,
     );
   } catch (err) {
-    // Its owner deleted their account while the file was being written.
+    // Its owner deleted their account, or was signed out, while the file was being written.
     removeFilesLater([rel, poster]);
     throw err;
   }

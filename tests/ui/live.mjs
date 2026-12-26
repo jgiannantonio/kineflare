@@ -8,6 +8,8 @@ import { launch, scenario } from "./browser.mjs";
 
 const [base, out, W = "1440", H = "900"] = process.argv.slice(2);
 const b = await launch({ width: Number(W), height: Number(H), out });
+const PAGES = ["/", "/explore", "/community", "/contests", "/pricing", "/mcp", "/developer", "/horizon", "/guide", "/whats-new", "/apps", "/apps/restyle", "/audio", "/image", "/video", "/shorts", "/remix", "/cinema", "/canvas", "/library", "/search", "/login", "/join", "/forgot", "/settings", "/wallet", "/notifications", "/invite", "/terms", "/privacy",
+  "/supercomputer", "/supercomputer/projects", "/supercomputer/skills", "/supercomputer/connectors", "/supercomputer/schedules", "/supercomputer/memory"];
 const SAYS = "The replies are scripted";
 /** Read without a mouse: on the screen as it opens, with nothing over it. */
 const said = `[...document.querySelectorAll("[data-chat-demo]")].some((e) => {
@@ -41,6 +43,35 @@ try {
         await noSideways(path);
         if (!path) await b.shot("02-signed-out");
       }
+    }],
+    ["signed out: no page says that it can be tried without an account", async () => {
+      const wrong = [];
+      const read = async (where) => {
+        const words = await b.evaluate(`[...[...document.querySelectorAll("meta[content]")].map((m) => m.content), document.body.innerText].join("\\n")`);
+        const m = /[^\n]*(without an account|as a guest|no account needed)[^\n]*/i.exec(words);
+        if (m) wrong.push(`${where}: ${m[0]}`);
+      };
+      for (const path of PAGES) {
+        await b.goto(base + path);
+        await b.sleep(700);
+        await read(path);
+        // Work the visitor has not made yet is on a tab of its own.
+        const tab = { "/shorts": "Your shorts", "/remix": "History" }[path];
+        if (!tab) continue;
+        await b.click('[role="tab"]', tab);
+        await b.sleep(400);
+        await read(`${path}, ${tab}`);
+        await b.shot(`02-${path.slice(1)}-own`);
+      }
+      if (wrong.length) throw new Error(wrong.join(" | "));
+    }],
+    ["signed out: the guide says that accounts are by invitation", async () => {
+      await b.goto(`${base}/guide`);
+      await b.until(`document.querySelector("#credits")?.innerText.includes("by invitation")`, 15000, "the words");
+      await b.evaluate(`document.querySelector("#credits").scrollIntoView()`);
+      await b.sleep(400);
+      await b.shot("02-guide");
+      await noSideways("/guide");
     }],
     ["a member reads it too, beside the scripted answer", async () => {
       const code = /invite=([\w-]+)/.exec(execFileSync("node", ["scripts/admin.mjs", "invite"], { encoding: "utf8" }))[1];

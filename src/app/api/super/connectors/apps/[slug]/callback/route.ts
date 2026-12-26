@@ -7,5 +7,5 @@ import { finishConnect } from "@/server/super/connectors";
  */
 export const GET = route<{ slug: string }>(async ({ req, user, params }) => {
   const returned = req.nextUrl.searchParams.get("connected_account_id");
-  return { connection: await finishConnect(user.id, params.slug, returned && returned.length <= 100 ? returned : null) };
+  return { connection: await finishConnect(user, params.slug, returned && returned.length <= 100 ? returned : null) };
 });

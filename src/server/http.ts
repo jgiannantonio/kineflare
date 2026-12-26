@@ -2,10 +2,11 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, userFromToken, type User } from "./auth";
+import { SESSION_COOKIE, sessionAlive, userFromToken, type User } from "./auth";
 import { isPublicDeployment } from "./config";
 import { ApiError, badRequest } from "./errors";
 import { sameOrigin } from "./origin";
+import { recheck, recheckWith } from "./recheck";
 import { ensureWorker } from "./worker";
 
 /**
@@ -45,6 +46,8 @@ function fail(err: unknown): Response {
   return NextResponse.json({ error: { code: "server_error", message: "Something went wrong on our side." } }, { status: 500 });
 }
 
+const signedOut = () => new ApiError(401, "unauthorized", "Sign in to continue.");
+
 type Jar = Awaited<ReturnType<typeof cookies>>;
 
 async function open<P>(req: NextRequest, context: { params: Promise<P> }, jar: Jar): Promise<Ctx<P>> {
@@ -53,7 +56,14 @@ async function open<P>(req: NextRequest, context: { params: Promise<P> }, jar: J
   }
   ensureWorker();
   const token = jar.get(SESSION_COOKIE)?.value;
-  return { req, user: token ? userFromToken(token) : null, params: await context.params };
+  const user = token ? userFromToken(token) : null;
+  if (token && user) {
+    const check = () => {
+      if (!sessionAlive(token)) throw signedOut();
+    };
+    recheckWith(check, req, user);
+  }
+  return { req, user, params: await context.params };
 }
 
 /*
@@ -68,7 +78,7 @@ export function route<P = Record<string, never>>(handler: (ctx: AuthedCtx<P>) =>
     const jar = await cookies();
     try {
       const ctx = await open(req, context, jar);
-      if (!ctx.user) throw new ApiError(401, "unauthorized", "Sign in to continue.");
+      if (!ctx.user) throw signedOut();
       return respond(await handler(ctx as AuthedCtx<P>));
     } catch (err) {
       return fail(err);
@@ -114,9 +124,13 @@ async function readCappedText(req: NextRequest, maxBytes: number): Promise<strin
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-/** Parses a JSON body of at most `maxBytes` bytes. Anything that is not a JSON object is a 400. */
+/**
+ * Parses a JSON body of at most `maxBytes` bytes. Anything that is not a JSON object is a 400.
+ * Refuses when the session or key of the request ended while the body was on its way (`recheck.ts`).
+ */
 export async function readJson(req: NextRequest, maxBytes = 256_000): Promise<Record<string, unknown>> {
   const text = await readCappedText(req, maxBytes);
+  recheck(req);
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
@@ -124,6 +138,20 @@ export async function readJson(req: NextRequest, maxBytes = 256_000): Promise<Re
     /* fall through */
   }
   throw badRequest("Send a JSON object.");
+}
+
+/** Reads a multipart form, with the same second look at the session or key as `readJson`. */
+export async function readForm(req: NextRequest, maxBytes: number): Promise<FormData> {
+  const declared = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new ApiError(413, "invalid_request", "That file is too large.");
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    throw badRequest("Send the file as multipart form data.");
+  }
+  recheck(req);
+  return form;
 }
 
 export function intParam(req: NextRequest, name: string, fallback: number, min: number, max: number): number {

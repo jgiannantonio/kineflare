@@ -18,6 +18,7 @@ import { routes } from "@/content/site";
 import { api, errorMessage, type Asset, type Job } from "@/lib/api";
 import { useNow } from "@/lib/browser";
 import { useSession } from "@/lib/session";
+import { useOpenToAll } from "@/lib/site";
 import { jobsKey } from "@/lib/studio";
 import { Button, Dialog, DialogContent, Spinner, cn } from "@/ui";
 
@@ -394,6 +395,7 @@ export function RemixHistory({
   onReuse: (job: Job) => void;
 }) {
   const { user, member } = useSession();
+  const guests = useOpenToAll();
   const [open, setOpen] = useState<{ job: Job; asset: Asset } | null>(null);
   const [join, setJoin] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -430,7 +432,7 @@ export function RemixHistory({
           {user ? copy.emptyTitle : copy.signedOutTitle}
         </p>
         <p className="max-w-[360px] text-sm leading-5 text-text-secondary">
-          {user ? copy.emptyBody : copy.signedOutBody}
+          {user ? copy.emptyBody : guests ? copy.signedOutTry : copy.signedOutBody}
         </p>
         {!user ? (
           <>

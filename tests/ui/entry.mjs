@@ -200,6 +200,31 @@ try {
       await b.click(`main button[type="submit"]`);
       await b.until(`location.pathname === "/" && location.host === ${JSON.stringify(new URL(base).host)}`, 10000, "stayed on this site");
     }],
+    // Browsers drop tabs and line breaks from an address, read "\\" as "/", and take out "/." before they
+    // go there. Port 1 of this machine stands for the other site, so nothing is loaded from anywhere.
+    ...["/\t/127.0.0.1:1/x", "/\n/127.0.0.1:1/x", "/\r\n/127.0.0.1:1/x", "/\t\\127.0.0.1:1/x", "/\\127.0.0.1:1/x", "/.//127.0.0.1:1/x", "/x/..//127.0.0.1:1/x"].map((next) => [
+      `/login does not leave for ${JSON.stringify(next)}`,
+      async () => {
+        await b.goto(base);
+        await json("/api/auth/logout", { method: "POST" });
+        await b.goto(`${base}/login?next=${encodeURIComponent(next)}`);
+        await b.until(`!!document.querySelector('main input[type="email"]')`, 15000, "the form");
+        await fill(`main input[type="email"]`, email);
+        await fill(`main input[name="password"]`, password);
+        await b.click(`main button[type="submit"]`);
+        await b.until(`location.pathname === "/" && location.host === ${JSON.stringify(new URL(base).host)}`, 10000, "stayed on this site");
+      },
+    ]),
+    ["/login goes back to a page with its search and its place", async () => {
+      await b.goto(base);
+      await json("/api/auth/logout", { method: "POST" });
+      await b.goto(`${base}/login?next=${encodeURIComponent("/guide?a=b%20c#studios")}`);
+      await b.until(`!!document.querySelector('main input[type="email"]')`, 15000, "the form");
+      await fill(`main input[type="email"]`, email);
+      await fill(`main input[name="password"]`, password);
+      await b.click(`main button[type="submit"]`);
+      await b.until(`location.pathname + location.search + location.hash === "/guide?a=b%20c#studios"`, 10000, "the page, its search and its place");
+    }],
     ["signed out, /notifications asks to sign in", async () => {
       await json("/api/auth/logout", { method: "POST" });
       await b.goto(`${base}/notifications`);

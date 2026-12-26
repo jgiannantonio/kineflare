@@ -348,7 +348,7 @@ const connectorBase: ToolDef[] = [
     async run(ctx, input) {
       const app = S(input.app, "app", 60).toLowerCase();
       try {
-        const { url, connection } = await startConnect(ctx.user.id, app, ctx.origin);
+        const { url, connection } = await startConnect(ctx.user, app, ctx.origin);
         addRow(ctx.chatId, "card", { card: "connect", app, reason: clip(S(input.reason, "reason", 300, false), 300), url, status: connection.status });
         return ok(
           connection.status === "active" ? `The ${app} app is connected. Its tools are available from the next step.` : `A connect card was shown. The member has not finished connecting ${app} yet.`,
