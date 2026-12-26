@@ -1,11 +1,13 @@
 # Checks every push to main and every pull request. No secrets: the app runs in mock mode, and
 # tests/run.py strips every *_API_KEY and *_TOKEN variable, so nothing can reach a paid service.
 #
-# Two jobs, so the stable one can be a required status check:
-#   ci  typecheck, registry prices, lint, build, and the API tests (tests/*.py)
-#   ui  the browser walk-throughs (tests/ui/*.mjs) in headless Chrome. They click through real
-#       pages with timing waits, so a slow shared runner can make one flaky; a failure uploads
-#       the screenshots. Make it required too once it has proved steady.
+# Three jobs, so the stable ones can be required status checks:
+#   ci         typecheck, registry prices, lint, build, and the API tests (tests/*.py)
+#   ui         the browser walk-throughs (tests/ui/*.mjs) in headless Chrome, and those a stranger
+#              needs at phone size too. They click through real pages with timing waits, so a slow
+#              shared runner can make one flaky; a failure uploads the screenshots. Make it
+#              required too once it has proved steady.
+#   container  builds the image, starts it as a public demo, and waits for its health check
 name: CI
 
 on:
@@ -48,7 +50,7 @@ jobs:
   ui:
     name: ui
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -65,6 +67,8 @@ jobs:
           echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
       - name: Browser walk-throughs (mock mode)
         run: python3 tests/run.py $(ls tests/ui/*.mjs | grep -v browser.mjs)
+      - name: The same at phone size, for what a stranger meets first
+        run: UI_SIZE="390 844" python3 tests/run.py tests/ui/{accounts,closed,consent,demo,honest,invite,legal}.mjs
       - name: Keep the screenshots of a failed run
         if: failure()
         uses: actions/upload-artifact@v4
@@ -72,3 +76,33 @@ jobs:
           name: ui-shots
           path: ui-shots/
           retention-days: 7
+
+  container:
+    name: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build --build-arg KINEFLARE_ORIGIN=https://kineflare.example.com -t kineflare .
+      - name: Start it as a public demo, restart it, and wait until it is healthy each time
+        run: |
+          healthy() {
+            for _ in $(seq 60); do
+              state="$(docker inspect -f '{{.State.Health.Status}}' kineflare)"
+              if [ "$state" = healthy ]; then return 0; fi
+              sleep 2
+            done
+            echo "still $state"; docker logs kineflare; return 1
+          }
+          docker run -d --name kineflare --network none -v kineflare-data:/data \
+            -e KINEFLARE_PUBLIC=1 -e KINEFLARE_ORIGIN=https://kineflare.example.com -e COOKIE_SECURE=1 \
+            -e KINEFLARE_CONTACT_EMAIL=help@example.com -e KINEFLARE_OPERATOR="Example Operator" \
+            -e TREG_MODE=mock -e KINEFLARE_DEMO_SEED=1 kineflare
+          healthy
+          docker restart kineflare
+          healthy
+      - name: The tools that go with it run inside it
+        run: |
+          docker exec kineflare node scripts/admin.mjs accounts
+          docker exec kineflare node scripts/backup.mjs /data /data/backups
