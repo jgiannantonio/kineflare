@@ -56,9 +56,17 @@ export function phaseOf(r: ContestRow, now = Date.now()): Phase {
   return "ended";
 }
 
+/**
+ * Entries whose post is still up, by the same rule as `POST_SELECT`. Trashing a file or making it
+ * private takes its entry off the leaderboard, so it must not count as an entry or hold a rank.
+ */
+const VISIBLE_ENTRIES = `community_contest_entries e
+    JOIN community_posts p ON p.id = e.post_id
+    JOIN assets a ON a.id = p.asset_id AND a.deleted_at IS NULL AND a.is_public = 1`;
+
 function toContest(r: ContestRow, viewer: User | null): Contest {
   const phase = phaseOf(r);
-  const entries = get<{ n: number }>("SELECT COUNT(*) AS n FROM community_contest_entries WHERE contest_id = ?", r.id)!.n;
+  const entries = get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${VISIBLE_ENTRIES} WHERE e.contest_id = ?`, r.id)!.n;
   return {
     id: r.id,
     slug: r.slug,
@@ -145,7 +153,7 @@ export function listEntries(viewer: User | null, slug: string, sort: "top" | "ne
 function rankOf(contestId: string, votes: number, enteredAt: number): number {
   return (
     get<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM community_contest_entries WHERE contest_id = ? AND (vote_count > ? OR (vote_count = ? AND created_at < ?))",
+      `SELECT COUNT(*) AS n FROM ${VISIBLE_ENTRIES} WHERE e.contest_id = ? AND (e.vote_count > ? OR (e.vote_count = ? AND e.created_at < ?))`,
       contestId,
       votes,
       votes,
