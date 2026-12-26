@@ -343,6 +343,8 @@ Works signed out. `200 { "contests": [Contest] }`, ordered: open, voting, upcomi
 
 Works signed out. `?sort=top|new` (default `top` = leaderboard), `?limit=` 1–60, `?cursor=`.
 `200 { "entries": [Entry], "nextCursor": null }`.
+An entry whose file was trashed or made private is left out, and does not count towards `rank` or the
+contest's `entries` while it is hidden.
 
 ### POST /api/community/contests/:slug/entries — enter
 

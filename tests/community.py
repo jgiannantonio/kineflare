@@ -326,6 +326,32 @@ check("vote: can be taken back", s == 200 and out == {"voted": False, "votes": 1
 s, out = bob.call("POST", "/api/community/contests/quiet-cities/entries/pst_nope/vote")
 check("vote: unknown entry is 404", s == 404, f"{s}")
 
+# Bob enters too, behind Alice (one vote). While Alice's file is private her entry is off the board,
+# so it must not count as an entry or keep Bob in second place.
+s, out = bob.call("POST", "/api/jobs", {"modelId": "flux-schnell", "prompt": "an empty square at night", "count": 1})
+b1 = [a for j in wait_jobs(bob, [j["id"] for j in out.get("jobs", [])]) for a in j.get("assets", [])][0]["id"]
+s, out = bob.call("POST", "/api/community/posts", {"assetId": b1, "title": "Square"})
+pb = out.get("post", {}).get("id")
+s, out = bob.call("POST", "/api/community/contests/quiet-cities/entries", {"postId": pb})
+
+
+def board(sort):
+    out = anon.call("GET", f"/api/community/contests/quiet-cities/entries?sort={sort}")[1]
+    return {e["post"]["id"]: e["rank"] for e in out.get("entries", [])}
+
+
+def entry_count():
+    return anon.call("GET", "/api/community/contests/quiet-cities")[1]["contest"]["entries"]
+
+
+both = {p1["id"]: 1, pb: 2}
+check("contest: two entries, ranked by votes on both sorts", s == 200 and entry_count() == 2 and board("top") == both and board("new") == both, f"{s} {entry_count()} {board('top')} {board('new')}")
+alice.call("PATCH", f"/api/assets/{a1}", {"isPublic": False})
+check("contest: a hidden entry is not counted", entry_count() == 1, f"{entry_count()}")
+check("contest: a hidden entry holds no rank, on either sort", board("top") == {pb: 1} and board("new") == {pb: 1}, f"{board('top')} {board('new')}")
+alice.call("PATCH", f"/api/assets/{a1}", {"isPublic": True})
+check("contest: shown again, the entry is back in first place", entry_count() == 2 and board("top") == both and board("new") == both, f"{entry_count()} {board('top')} {board('new')}")
+
 # --- editing and unpublishing ----------------------------------------------------------------
 s, out = bob.call("PATCH", f"/api/community/posts/{p2['id']}", {"title": "mine now"})
 check("edit: someone else's post is 404", s == 404, f"{s}")
