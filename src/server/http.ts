@@ -146,15 +146,22 @@ export function rateLimit(key: string, max: number, windowMs: number) {
   if (++b.n > max) throw new ApiError(429, "rate_limited", "Too many attempts. Wait a few minutes and try again.");
 }
 
+const LOOPBACK = /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)$/i;
+
 /**
  * Who is asking, for rate limits. Behind a proxy the address comes from X-Forwarded-For. The
  * last entry is the one our own proxy wrote; earlier ones came from the client and could be
  * anything, so a client cannot dodge a limit by sending a new made-up address each time.
  * A public server runs behind a proxy that sets it (docs/production.md). On any other server
  * nobody vouches for the header, so it is not read and everyone shares one bucket.
+ *
+ * Where no proxy wrote the header, Next fills in the socket's own address. This machine is not
+ * a visitor either: "local" means "we cannot tell people apart", and a guesser there must not
+ * use up everybody's tries.
  */
 export function clientKey(req: NextRequest): string {
   if (!isPublicDeployment()) return "local";
   const hops = (req.headers.get("x-forwarded-for") ?? "").split(",").map((h) => h.trim()).filter(Boolean);
-  return hops.at(-1) ?? "local";
+  const last = hops.at(-1);
+  return !last || LOOPBACK.test(last) ? "local" : last;
 }

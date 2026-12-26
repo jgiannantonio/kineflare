@@ -235,6 +235,9 @@ server = started(boot(**PUBLIC, KINEFLARE_SIGNUP="open"))
 answers = [login(f"spray{i}", "some-wrong-one", headers={"X-Forwarded-For": f"198.51.100.{i}, 203.0.113.1"})[0] for i in range(11)]
 check("address: ten wrong ones over ten accounts, whatever the client writes in front", answers == [400] * 10 + [429], answers)
 check("address: another address may still try", login("ben", "old-pass", headers={"X-Forwarded-For": "203.0.113.2"})[0] == 200)
+# Next writes the socket's own address when no proxy did. That is this machine, not a visitor.
+answers = [login("somebody", f"no-proxy-{i}")[0] for i in range(11)]
+check("no address: ten wrong ones shut that account, not everybody", answers == [400] * 10 + [429] and login("ben", "old-pass")[0] == 200, answers)
 stop(server)
 
 server = started(boot(KINEFLARE_SIGNUP="invite"))
