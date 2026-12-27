@@ -285,6 +285,8 @@ on both monthly and yearly billing. The grant happens on the first account or bi
 each window and never twice (a database key guards it). It shows in the wallet history as
 `grant` with a note like "Pro plan: monthly credits". Credits do not expire and unused credits
 stay in the balance. A month in which the member never opens the app is not paid out later.
+Windows start on the same day of the month as the period, or on the last day of a shorter month
+(31 January, 28 February, 31 March), so a yearly plan always has 12.
 
 ## Receipts
 

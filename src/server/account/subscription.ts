@@ -5,6 +5,7 @@ import { grant } from "@/server/credits";
 import { get, run, tx } from "@/server/db";
 import { ApiError, badRequest } from "@/server/errors";
 import { billingProvider, demoBillingOn, requireProvider } from "./billing";
+import { addMonths, creditWindow } from "./months";
 import { INTERVALS, isPlanId, planCard, priceCents, type Interval, type PlanCard } from "./plans";
 
 /**
@@ -31,16 +32,6 @@ interface SubRow {
   updated_at: number;
 }
 
-export function addMonths(ms: number, n: number): number {
-  const d = new Date(ms);
-  const day = d.getUTCDate();
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() + n);
-  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-  d.setUTCDate(Math.min(day, last));
-  return d.getTime();
-}
-
 const periodMonths = (i: Interval) => (i === "year" ? 12 : 1);
 
 function subRow(userId: string): SubRow | undefined {
@@ -61,23 +52,12 @@ function describe(planId: string, interval: Interval): string {
   return `${planOf(planId).name} plan, ${interval === "year" ? "yearly" : "monthly"} (demo, no money taken)`;
 }
 
-/** The credit month that contains `now`, inside the subscription period. */
-function creditWindow(sub: SubRow, now: number): { start: number; end: number } {
-  let start = sub.period_start;
-  for (let i = 0; i < 12; i++) {
-    const next = addMonths(start, 1);
-    if (next > now || next >= sub.period_end) break;
-    start = next;
-  }
-  return { start, end: Math.min(addMonths(start, 1), sub.period_end) };
-}
-
 /** Grants this month's plan credits if they were not granted yet. Exactly once per window. */
 function grantMonthlyCredits(sub: SubRow, now: number) {
   if (sub.status !== "active" || now >= sub.period_end) return;
   const plan = planOf(sub.plan_id);
   if (plan.monthlyCredits <= 0) return;
-  const w = creditWindow(sub, now);
+  const w = creditWindow(sub.period_start, sub.period_end, now);
   const amount = plan.monthlyCredits * MILLI;
   const added = run(
     "INSERT OR IGNORE INTO account_credit_grants (user_id, window_start, window_end, plan_id, amount, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -152,7 +132,7 @@ export function subscriptionView(userId: string, userPlan: string): Subscription
   const canceling = sub.cancel_at_period_end === 1;
   const nextPlan = sub.pending_plan_id ?? sub.plan_id;
   const nextInterval = sub.pending_interval ?? sub.interval;
-  const w = creditWindow(sub, Date.now());
+  const w = creditWindow(sub.period_start, sub.period_end, Date.now());
   const plan = planCard(sub.plan_id);
   return {
     planId: sub.plan_id,
