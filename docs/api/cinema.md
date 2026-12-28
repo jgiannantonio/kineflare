@@ -345,6 +345,8 @@ member's history and library; to cancel a queued job use `DELETE /api/jobs/:jobI
 ## Batch: make every missing still
 
 A shot is **missing a still** when it has no still take that finished, is queued, or is running.
+A finished still whose file was deleted or is in the library trash does not count, so its shot is
+missing a still again.
 
 ### `GET /api/cinema/projects/:id/batch?modelId=`
 
