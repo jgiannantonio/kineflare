@@ -53,3 +53,6 @@ __pycache__/
 
 # local deploy state
 /deploy/run/
+
+# task worktrees live inside the repo, never beside it
+/.claude/worktrees/
