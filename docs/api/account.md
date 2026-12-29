@@ -362,8 +362,10 @@ admin API for them yet.
 - `code` is made on first request and never changes. `path` is a suggestion for the share link:
   build the full link with the site origin. The screen that reads `?ref=` must call claim after
   the invited person has created an account.
-- `creditsEach`: what both sides get (millicredits). `invited`: members who claimed this code.
-  The inviter is paid for at most `limit` invites.
+- `creditsEach`: what both sides get (millicredits). `invited`: members who claimed this code and
+  still have an account. `creditsEarned`: what the inviter was paid for invites, from the ledger.
+  The inviter is paid for at most `limit` invites, ever: a friend who deletes their account lowers
+  `invited`, but not `creditsEarned`, and does not free a paid invite.
 - `claimedInvite`: `{ "claimedAt": … }` if this member already used someone's invite, else `null`.
   Hide the "Have an invite code?" box when set.
 

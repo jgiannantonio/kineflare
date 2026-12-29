@@ -14,6 +14,8 @@ import { ApiError, badRequest } from "@/server/errors";
 export const REFERRAL_CREDITS = 50;
 /** An inviter is paid for at most this many invites. */
 export const REFERRAL_LIMIT = 50;
+/** Marks an inviter's bonus in the ledger. `invitesPaid` finds the bonuses by this text, so do not reword it. */
+const INVITER_NOTE = "Invite bonus: a friend joined";
 
 function cleanCode(raw: unknown, what: string): string {
   if (typeof raw !== "string") throw badRequest(`Enter ${what}.`);
@@ -72,16 +74,24 @@ export function referralCode(userId: string): string {
   throw new Error("could not make a referral code");
 }
 
+/**
+ * The bonuses an inviter was really paid, from the ledger. `account_referrals` cannot answer this: it also
+ * holds the invites past the limit, and a row goes away when the invited friend deletes their account.
+ */
+function invitesPaid(userId: string): { n: number; total: number } {
+  return get<{ n: number; total: number }>("SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total FROM ledger WHERE user_id = ? AND kind = 'grant' AND note = ?", userId, INVITER_NOTE)!;
+}
+
 export function referralSummary(userId: string) {
   const code = referralCode(userId);
-  const stats = get<{ n: number; total: number }>("SELECT COUNT(*) AS n, COALESCE(SUM(credits), 0) AS total FROM account_referrals WHERE inviter_id = ?", userId)!;
+  const invited = get<{ n: number }>("SELECT COUNT(*) AS n FROM account_referrals WHERE inviter_id = ?", userId)!.n;
   const claimed = get<{ inviter_id: string; created_at: number }>("SELECT inviter_id, created_at FROM account_referrals WHERE invitee_id = ?", userId);
   return {
     code,
     path: `/join?ref=${code}`,
     creditsEach: REFERRAL_CREDITS * MILLI,
-    invited: stats.n,
-    creditsEarned: stats.total,
+    invited,
+    creditsEarned: invitesPaid(userId).total,
     limit: REFERRAL_LIMIT,
     claimedInvite: claimed ? { claimedAt: claimed.created_at } : null,
   };
@@ -101,8 +111,7 @@ export function claimReferral(user: User, raw: unknown): { credits: number } {
     const credits = REFERRAL_CREDITS * MILLI;
     run("INSERT INTO account_referrals (invitee_id, inviter_id, credits, created_at) VALUES (?, ?, ?, ?)", user.id, owner.user_id, credits, Date.now());
     grant(user.id, "grant", credits, "Invite bonus");
-    const paid = get<{ n: number }>("SELECT COUNT(*) AS n FROM account_referrals WHERE inviter_id = ?", owner.user_id)!.n;
-    if (paid <= REFERRAL_LIMIT) grant(owner.user_id, "grant", credits, "Invite bonus: a friend joined");
+    if (invitesPaid(owner.user_id).n < REFERRAL_LIMIT) grant(owner.user_id, "grant", credits, INVITER_NOTE);
     return { credits };
   });
 }
