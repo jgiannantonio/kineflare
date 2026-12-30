@@ -326,6 +326,32 @@ check("vote: can be taken back", s == 200 and out == {"voted": False, "votes": 1
 s, out = bob.call("POST", "/api/community/contests/quiet-cities/entries/pst_nope/vote")
 check("vote: unknown entry is 404", s == 404, f"{s}")
 
+# Bob enters too, behind Alice (one vote). While Alice's file is private her entry is off the board,
+# so it must not count as an entry or keep Bob in second place.
+s, out = bob.call("POST", "/api/jobs", {"modelId": "flux-schnell", "prompt": "an empty square at night", "count": 1})
+b1 = [a for j in wait_jobs(bob, [j["id"] for j in out.get("jobs", [])]) for a in j.get("assets", [])][0]["id"]
+s, out = bob.call("POST", "/api/community/posts", {"assetId": b1, "title": "Square"})
+pb = out.get("post", {}).get("id")
+s, out = bob.call("POST", "/api/community/contests/quiet-cities/entries", {"postId": pb})
+
+
+def board(sort):
+    out = anon.call("GET", f"/api/community/contests/quiet-cities/entries?sort={sort}")[1]
+    return {e["post"]["id"]: e["rank"] for e in out.get("entries", [])}
+
+
+def entry_count():
+    return anon.call("GET", "/api/community/contests/quiet-cities")[1]["contest"]["entries"]
+
+
+both = {p1["id"]: 1, pb: 2}
+check("contest: two entries, ranked by votes on both sorts", s == 200 and entry_count() == 2 and board("top") == both and board("new") == both, f"{s} {entry_count()} {board('top')} {board('new')}")
+alice.call("PATCH", f"/api/assets/{a1}", {"isPublic": False})
+check("contest: a hidden entry is not counted", entry_count() == 1, f"{entry_count()}")
+check("contest: a hidden entry holds no rank, on either sort", board("top") == {pb: 1} and board("new") == {pb: 1}, f"{board('top')} {board('new')}")
+alice.call("PATCH", f"/api/assets/{a1}", {"isPublic": True})
+check("contest: shown again, the entry is back in first place", entry_count() == 2 and board("top") == both and board("new") == both, f"{entry_count()} {board('top')} {board('new')}")
+
 # --- editing and unpublishing ----------------------------------------------------------------
 s, out = bob.call("PATCH", f"/api/community/posts/{p2['id']}", {"title": "mine now"})
 check("edit: someone else's post is 404", s == 404, f"{s}")
@@ -345,6 +371,24 @@ check("unpublish: can publish again", s == 200, f"{s}")
 alice.call("DELETE", f"/api/assets/{a2}")
 s, _ = anon.call("GET", f"/api/community/posts/{p2['id']}")
 check("deleting the file in the library hides the post", s == 404, f"{s}")
+
+# --- trash, restore, publish again ----------------------------------------------------------------
+s, out = alice.call("POST", "/api/community/posts", {"assetId": a4, "title": "Before the trash"})
+old = out.get("post", {})
+bob.call("POST", f"/api/community/posts/{old.get('id')}/like")
+s, _ = alice.call("POST", "/api/library/bulk", {"action": "trash", "ids": [a4]})
+s2, _ = alice.call("POST", "/api/library/trash/restore", {"ids": [a4]})
+s3, own = alice.call("GET", f"/api/assets/{a4}")
+s4, _ = anon.call("GET", f"/api/community/posts/{old.get('id')}")
+check("restored file: back in the library, private, post still down", s == 200 and s2 == 200 and s3 == 200 and own["asset"]["isPublic"] is False and s4 == 404, f"{s} {s2} {s3} {s4}")
+s, out = alice.call("POST", "/api/community/posts", {"assetId": a4, "title": "After the trash"})
+new = out.get("post", {})
+check("restored file: can be published again, as a new post", s == 200 and new.get("id") != old.get("id") and new.get("title") == "After the trash" and new.get("counts", {}).get("likes") == 0, f"{s} {str(out)[:160]}")
+s, out = alice.call("POST", "/api/community/posts", {"assetId": a4})
+check("restored file: publishing twice is still 409", s == 409 and err(out) == "already_published", f"{s} {err(out)}")
+s, _ = alice.call("PATCH", f"/api/assets/{a4}", {"isPublic": False})
+s2, out = alice.call("POST", "/api/community/posts", {"assetId": a4})
+check("file made private in the library: can be published again", s == 200 and s2 == 200, f"{s} {s2} {err(out)}")
 
 # --- abuse limits -------------------------------------------------------------------------------
 codes = [carol.call("POST", f"/api/community/posts/{p1['id']}/report", {"reason": "other"})[0] for _ in range(22)]

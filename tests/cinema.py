@@ -321,6 +321,37 @@ check("batch: never above the plan's limit", 0 < most_active <= 4, f"most active
 s, out = call("GET", f"/api/cinema/projects/{pid}/batch?modelId=flux-schnell")
 check("batch: only the failed shot is still missing", s == 200 and [x["shotId"] for x in out["quote"]["shots"]] == [shot3["id"]]
       and out["batch"]["id"] == batch.get("id"), f"{s} {out.get('quote', {}).get('count')}")
+
+# A still whose file is gone from the library leaves its shot without a still.
+def missing_stills():
+    return {x["shotId"] for x in call("GET", f"/api/cinema/projects/{pid}/batch?modelId=flux-schnell")[1]["quote"]["shots"]}
+
+
+s, board = call("GET", f"/api/cinema/projects/{pid}")
+single = []
+for sid in [x["id"] for sc in board["scenes"] for x in sc["shots"]]:
+    takes = call("GET", f"/api/cinema/shots/{sid}")[1]["shot"]["takes"]
+    files = [t["asset"]["id"] for t in takes if t["output"] == "image" and t["asset"]]
+    if len(files) == 1:
+        single.append((sid, files[0]))
+(trash_shot, trash_file), (gone_shot, gone_file) = single[-2:]
+call("POST", "/api/library/bulk", {"action": "trash", "ids": [trash_file]})
+check("batch: a still in the trash counts as missing", missing_stills() == {shot3["id"], trash_shot}, f"{len(missing_stills())}")
+call("POST", "/api/library/bulk", {"action": "restore", "ids": [trash_file]})
+check("batch: a restored still counts again", missing_stills() == {shot3["id"]}, f"{len(missing_stills())}")
+call("DELETE", f"/api/assets/{gone_file}")
+check("batch: a deleted still counts as missing", missing_stills() == {shot3["id"], gone_shot}, f"{len(missing_stills())}")
+s, out = call("POST", f"/api/cinema/projects/{pid}/batch", {"modelId": "flux-schnell"})
+refill = out.get("batch", {}).get("id")
+b = {}
+deadline = time.time() + 60
+while time.time() < deadline:
+    b = call("GET", f"/api/cinema/batches/{refill}")[1].get("batch", {})
+    if b.get("status") == "done" and b["counts"]["finished"] + b["counts"]["failed"] == b["counts"]["total"]:
+        break
+    time.sleep(0.5)
+check("batch: the deleted still is made again", s == 200 and b.get("counts", {}).get("finished") == 1 and missing_stills() == {shot3["id"]}, f"{s} {b.get('counts')}")
+
 s, out = call("POST", "/api/cinema/projects", {"title": "Empty"})
 empty_pid = out.get("project", {}).get("id")
 s, out = call("POST", f"/api/cinema/projects/{empty_pid}/batch", {})

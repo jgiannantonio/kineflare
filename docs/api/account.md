@@ -316,6 +316,8 @@ on both monthly and yearly billing. The grant happens on the first account or bi
 each window and never twice (a database key guards it). It shows in the wallet history as
 `grant` with a note like "Pro plan: monthly credits". Credits do not expire and unused credits
 stay in the balance. A month in which the member never opens the app is not paid out later.
+Windows start on the same day of the month as the period, or on the last day of a shorter month
+(31 January, 28 February, 31 March), so a yearly plan always has 12.
 
 ## Receipts
 
@@ -376,8 +378,10 @@ Renewals have descriptions starting with "Renewal:". There are no downloadable i
 - `code` is made on first request and never changes. `path` is a suggestion for the share link:
   build the full link with the site origin. `/join` sends `ref` along with the sign-up, which
   pays both sides by itself. Claiming by hand is for people who were told a code.
-- `creditsEach`: what both sides get (millicredits). `invited`: members who claimed this code.
-  The inviter is paid for at most `limit` invites.
+- `creditsEach`: what both sides get (millicredits). `invited`: members who claimed this code and
+  still have an account. `creditsEarned`: what the inviter was paid for invites, from the ledger.
+  The inviter is paid for at most `limit` invites, ever: a friend who deletes their account lowers
+  `invited`, but not `creditsEarned`, and does not free a paid invite.
 - `claimedInvite`: `{ "claimedAt": … }` if this member already used someone's invite, else `null`.
   Hide the "Have an invite code?" box when set.
 

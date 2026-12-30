@@ -101,7 +101,7 @@ function SoFarCard({ r }: { r: Referral }) {
         ))}
       </ul>
       <p className={cn("pt-3 text-sm leading-5 text-text-secondary", ROW_LINE)}>
-        {r.invited === 0 ? c.noneYet : r.invited >= r.limit ? c.limitReached : c.listNote}
+        {r.creditsEarned >= r.limit * r.creditsEach ? c.limitReached : r.invited === 0 ? c.noneYet : c.listNote}
       </p>
     </Card>
   );

@@ -40,14 +40,22 @@ interface ItemRow {
   updated_at: number;
 }
 
+/**
+ * True when the shot has a still, or one is on the way. A take whose file was deleted or moved to
+ * the trash keeps its succeeded job but has no asset, and then the storyboard shows no still.
+ */
+function hasStill(shotId: string): boolean {
+  return takesOfShot(shotId)
+    .filter((t) => t.mode === "still")
+    .map((t) => toTake(t))
+    .some((t) => (t.status === "succeeded" && t.asset) || t.status === "queued" || t.status === "running");
+}
+
 /** Shots in storyboard order that have no finished still and none on the way. */
 function missingStills(projectId: string): ShotRow[] {
   const sceneOrder = new Map(scenesOf(projectId).map((s, i) => [s.id, i]));
   const shots = shotsOfProject(projectId).sort((a, b) => sceneOrder.get(a.scene_id)! - sceneOrder.get(b.scene_id)! || a.position - b.position);
-  return shots.filter((s) => {
-    const stills = takesOfShot(s.id).filter((t) => t.mode === "still").map((t) => toTake(t));
-    return !stills.some((t) => t.status === "succeeded" || t.status === "queued" || t.status === "running");
-  });
+  return shots.filter((s) => !hasStill(s.id));
 }
 
 function batchModel(projectModel: string, override: unknown): string {
@@ -182,8 +190,7 @@ function pumpBatch(b: BatchRow) {
         continue;
       }
       // The member may have made this still by hand while the item waited.
-      const stills = takesOfShot(shot.id).filter((t) => t.mode === "still").map((t) => toTake(t));
-      if (stills.some((t) => t.status === "succeeded" || t.status === "queued" || t.status === "running")) {
+      if (hasStill(shot.id)) {
         setItem(it.id, "skipped", null);
         continue;
       }
