@@ -315,6 +315,35 @@ try {
       await b.shot("flow-10-suspended");
       return walk("suspended");
     }],
+    ["a confirmation link that is too old, in a fresh browser: the page itself leads to a confirmed account", async () => {
+      const cara = "cara@example.com";
+      await fetch(`${base}/api/auth/signup`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: cara, password: first }) });
+      const link = await linkIn(cara, "Confirm");
+      sql(`UPDATE account_links SET expires_at = 1 WHERE email = '${cara}'`);
+      await b.send("Network.clearBrowserCookies");
+      await b.goto(link);
+      await b.click("main button", "Confirm my email");
+      await b.until(`document.querySelector('main form [role="alert"]')?.textContent.includes("does not work any more")`, 15000, "the reason");
+      const bad = await faults();
+      if (bad.length) throw new Error(bad.join("; "));
+      await b.shot("flow-11-old-link");
+      // From here on only what the pages offer.
+      await b.click('main form [role="alert"] a');
+      await b.until(`!!document.querySelector('main input[name="email"]') && !document.querySelector('main input[name="password"]')`, 15000, "the form that sends a link");
+      await put('main input[name="email"]', cara);
+      await b.click('main form button[type="submit"]');
+      await says("If that address has an account");
+      await b.goto(await linkIn(cara, "Set a new"));
+      await put('main input[name="password"]', second);
+      await b.click('main form button[type="submit"]');
+      await says("Your password is changed");
+      await b.click("main a", "Log in");
+      await b.until(`location.pathname === "/login" && !!document.querySelector('main input[name="email"]')`, 15000, "the log-in page");
+      await enter("main", cara, second);
+      await b.until(signedIn, 15000, "the session");
+      const me = JSON.parse(await b.evaluate(`fetch("/api/auth/me").then((r) => r.text())`)).user;
+      if (me.email !== cara || me.pendingEmail) throw new Error(`not confirmed: ${me.email}, ${me.pendingEmail}`);
+    }],
   ]);
 } finally {
   await b.close();

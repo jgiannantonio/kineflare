@@ -226,6 +226,8 @@ export function ConfirmForm({ code }: { code: string | null }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The link itself is used up or too old, so only a new one helps. */
+  const [dead, setDead] = useState(false);
   /** Why the password is needed: this browser is not logged in to the account that the link is for. */
   const [asks, setAsks] = useState<string | null>(null);
   const [password, setPassword] = useState("");
@@ -240,7 +242,10 @@ export function ConfirmForm({ code }: { code: string | null }) {
       setDone(true);
     } catch (err) {
       if (err instanceof ApiError && err.code === "password_needed") setAsks(err.message);
-      else setProblem(errorMessage(err));
+      else {
+        setProblem(errorMessage(err));
+        setDead(err instanceof ApiError && err.status === 400);
+      }
     } finally {
       setBusy(false);
     }
@@ -273,6 +278,11 @@ export function ConfirmForm({ code }: { code: string | null }) {
       {problem ? (
         <p role="alert" className="px-1 text-center text-sm leading-5 font-medium text-danger">
           {problem}
+          {dead ? (
+            <Link href={routes.forgot} className="mx-auto mt-2 block w-fit underline underline-offset-2">
+              {words.lost}
+            </Link>
+          ) : null}
         </p>
       ) : null}
     </form>

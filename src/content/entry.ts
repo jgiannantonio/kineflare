@@ -56,6 +56,8 @@ export const loginCopy = {
     again: "Send again",
     sent: "Sent. Look in your spam folder too.",
     change: "Change address",
+    /** After the reason why a link does not work. It leads to /forgot. */
+    lost: "Set a new password",
   },
   reset: {
     title: "Set a new password",

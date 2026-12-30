@@ -77,7 +77,7 @@ export async function confirmEmail(input: { code: unknown; password?: unknown },
       Date.now(),
     );
     if (!row || get("SELECT 1 FROM users WHERE email = ?", row.email)) {
-      throw new AccountError("This link does not work any more. It may have been used already, or be older than a day. Log in and ask for a new one.");
+      throw new AccountError("This link does not work any more. It may have been used already, or be older than a day. If you cannot log in, set a new password: the link we mail you for that confirms your address too.");
     }
     return row;
   };
