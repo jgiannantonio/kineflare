@@ -111,7 +111,9 @@ EOF
 deploy/start.sh mock        # listens on 127.0.0.1:3000; works on Linux and macOS
 ```
 
-`start.sh` does not restart the server after a reboot or a crash. On Linux, wrap it in a
+`start.sh` says "started" only once the app answers and its database opens. If it says anything else,
+it exits with an error and shows the end of `deploy/run/server.log`, or names the port that is taken.
+It does not restart the server after a reboot or a crash. On Linux, wrap it in a
 systemd unit (or use the container with `--restart unless-stopped`).
 
 ### The proxy in front
