@@ -111,7 +111,9 @@ try {
       await b.goto(`${base}/guide`);
       await b.until(`!!document.querySelector("h1") && !!document.querySelector("#credits")`, 20000, "the guide");
       const text = await b.evaluate(`document.querySelector("#credits").innerText`);
-      for (const want of ["150", "60", "$0.05"]) if (!text.includes(want)) throw new Error(`credits section lacks "${want}"`);
+      for (const want of ["150", "60", "results at most"]) if (!text.includes(want)) throw new Error(`credits section lacks "${want}"`);
+      // The terms say that credits are not money.
+      if (/[$€£]|worth/.test(text)) throw new Error("the credits section puts a price on a credit");
       // Nobody can buy a plan, so the guide does not put any forward.
       for (const gone of ["400", "1,200", "3,600", "See plans", "Monthly credits by plan"]) if (text.toLowerCase().includes(gone.toLowerCase())) throw new Error(`credits section still offers "${gone}"`);
       if (await b.evaluate(`!!document.querySelector('#credits a[href="/pricing"]')`)) throw new Error("the guide leads to the plans");

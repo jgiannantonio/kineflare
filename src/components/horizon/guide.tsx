@@ -2,7 +2,7 @@
 
 import { ArrowRight, ArrowUpRight, Lightbulb } from "lucide-react";
 import Link from "next/link";
-import { CREDIT_USD, formatCredits, GUEST_CREDITS, MAX_BATCH, MILLI, SIGNUP_CREDITS } from "@/config/economy";
+import { formatCredits, GUEST_CREDITS, MAX_BATCH, MILLI, SIGNUP_CREDITS } from "@/config/economy";
 import { guideCopy } from "@/content/horizon";
 import { routes } from "@/content/site";
 import { useSession } from "@/lib/session";
@@ -60,7 +60,6 @@ function Credits() {
   const facts = [
     { value: formatCredits(SIGNUP_CREDITS * MILLI), text: c.facts.signup },
     ...(open ? [{ value: formatCredits(GUEST_CREDITS * MILLI), text: c.facts.guest }] : []),
-    { value: `$${CREDIT_USD.toFixed(2)}`, text: c.facts.value },
     { value: String(MAX_BATCH), text: c.facts.batch },
   ];
   return (
@@ -70,9 +69,9 @@ function Credits() {
         <p className="max-w-[560px] text-sm leading-5 font-medium text-text-idle">{c.lead}</p>
       </div>
 
-      <ul className={cn("grid grid-cols-2 gap-4", open ? "desktop:grid-cols-4" : "desktop:grid-cols-3")}>
+      <ul className={cn("grid grid-cols-2 gap-4", open && "desktop:grid-cols-3")}>
         {facts.map((f) => (
-          <li key={f.text} className={cn(card, "flex flex-col gap-2 p-6", !open && "last:col-span-2 desktop:last:col-span-1")}>
+          <li key={f.text} className={cn(card, "flex flex-col gap-2 p-6", open && "last:col-span-2 desktop:last:col-span-1")}>
             <span className="font-display text-3xl leading-9 font-bold text-text-primary desktop:text-[40px] desktop:leading-[48px]">{f.value}</span>
             <span className="text-sm leading-5 text-text-tab">{f.text}</span>
           </li>

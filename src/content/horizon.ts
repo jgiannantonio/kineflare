@@ -126,7 +126,6 @@ export const guideCopy = {
     facts: {
       signup: "credits when you create a free account",
       guest: "credits to try it without an account",
-      value: "is what one credit is worth",
       batch: "results at most from one press of Generate",
     },
     rules: [
