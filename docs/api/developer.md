@@ -173,7 +173,7 @@ Request:
 
 | Field | Rules |
 |---|---|
-| `url` | Required. Must be `https` on the public internet. Plain `http`, `localhost`, `.local`/`.internal` names, user:password in the URL, ports below 1024 other than 443, and any host that resolves to a private, loopback, link-local, shared or multicast address are refused. |
+| `url` | Required. Must be `https` on the public internet. Plain `http`, `localhost`, `.local`/`.internal` names, user:password in the URL, ports below 1024 other than 443, and any host that resolves to a private, loopback, link-local, shared, multicast or reserved address are refused, as are IPv6 addresses that carry an IPv4 one (6to4, Teredo, NAT64). |
 | `events` | Optional. A non-empty array of the event names above. Defaults to all of them. |
 | `description` | Optional, up to 200 characters. |
 

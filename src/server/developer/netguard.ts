@@ -30,7 +30,14 @@ function v4Private(ip: string): boolean {
   );
 }
 
-/** True for loopback, private, link-local, shared, multicast and reserved addresses. */
+/**
+ * True for loopback, private, link-local, shared, multicast and reserved addresses.
+ *
+ * Public IPv6 addresses all come from 2000::/3, so anything else is refused without naming
+ * each range: loopback, unique local (fc00::/7), link-local (fe80::/10), the older site-local
+ * (fec0::/10), multicast, and the forms that carry an IPv4 address (::a.b.c.d, NAT64).
+ * The blocks refused inside 2000::/3 are the ones that are not public hosts.
+ */
 export function isPrivateAddress(ip: string): boolean {
   const kind = net.isIP(ip);
   if (kind === 4) return v4Private(ip);
@@ -38,15 +45,14 @@ export function isPrivateAddress(ip: string): boolean {
   const low = ip.toLowerCase();
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(low);
   if (mapped) return v4Private(mapped[1]);
-  if (low === "::" || low === "::1") return true;
-  const first = parseInt(low.split(":")[0] || "0", 16);
+  // An empty group is where "::" stands for zeros.
+  const [first, second] = low.split(":").map((group) => parseInt(group || "0", 16));
   return (
-    (first & 0xfe00) === 0xfc00 || // unique local fc00::/7
-    (first & 0xffc0) === 0xfe80 || // link-local fe80::/10
-    (first & 0xff00) === 0xff00 || // multicast
-    low.startsWith("64:ff9b:") || // NAT64 can reach IPv4 private space
-    low.startsWith("::ffff:") ||
-    low.startsWith("2001:db8:")
+    (first & 0xe000) !== 0x2000 ||
+    first === 0x2002 || // 6to4 carries an IPv4 address, which can be a private one
+    (first === 0x2001 && second < 0x200) || // 2001::/23: Teredo (IPv4 again) and protocol use
+    (first === 0x2001 && second === 0xdb8) || // documentation
+    (first === 0x3fff && second < 0x1000) // documentation
   );
 }
 

@@ -410,6 +410,17 @@ check("keys: last used recorded", s == 200 and out["key"]["lastUsedAt"], f"{s}")
 for bad in ["http://example.com/hook", "https://10.0.0.1/hook", "https://localhost/hook", "https://127.0.0.1/hook", "https://[::1]/hook", "https://169.254.169.254/latest", "ftp://example.com"]:
     s, out = a.call("POST", "/api/developer/webhooks", {"url": bad})
     check(f"webhooks: refused {bad}", s == 400 and err_code(out) == "invalid_url", f"{s} {err_code(out)}")
+# IPv6 addresses that are not public hosts: IPv4 inside IPv6 (compatible, NAT64, 6to4, Teredo),
+# site-local, unique local, link-local, documentation.
+for ip in ["::7f00:1", "::ffff:a00:1", "64:ff9b::a00:1", "64:ff9b:1::a00:1", "2002:7f00:1::", "2001:0:a00:1::1", "fec0::1", "fd00::1", "fe80::1", "2001:db8::1", "3fff::1"]:
+    s, out = a.call("POST", "/api/developer/webhooks", {"url": f"https://[{ip}]/hook"})
+    check(f"webhooks: refused [{ip}]", s == 400 and err_code(out) == "invalid_url", f"{s} {err_code(out)}")
+# Public ones still work. Each is deleted at once, so nothing is ever sent to it.
+for ip in ["2606:4700:4700::1111", "2001:4860:4860::8888"]:
+    s, out = a.call("POST", "/api/developer/webhooks", {"url": f"https://[{ip}]/hook"})
+    check(f"webhooks: accepted [{ip}]", s in (200, 201), f"{s} {err_code(out)}")
+    if s in (200, 201):
+        a.call("DELETE", f"/api/developer/webhooks/{out['webhook']['id']}")
 s, out = a.call("POST", "/api/developer/webhooks", {"url": HOOK + "/x", "events": ["generation.exploded"]})
 check("webhooks: unknown event refused", s == 400, f"{s}")
 s, out = guest.call("POST", "/api/developer/webhooks", {"url": HOOK + "/g"})
