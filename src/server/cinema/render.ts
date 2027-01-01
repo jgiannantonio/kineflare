@@ -57,6 +57,7 @@ export async function renderProject(userId: string, projectId: string) {
       accept: ["video"],
       title: `${board.project.title} (cut)`,
       params: { cinemaProjectId: projectId, shots: clips.length },
+      sample: clips.some((c) => c.is_sample === 1),
     });
     return { asset: toAsset(row), shotsUsed: clips.length, shotsSkipped: shots.length - clips.length };
   } finally {

@@ -32,6 +32,7 @@ export interface FileRef {
   posterUrl: string | null;
   width?: number | null;
   height?: number | null;
+  isSample?: boolean;
 }
 
 export interface Row {

@@ -9,6 +9,7 @@ import { balance } from "../credits";
 import { get, parseJson, run } from "../db";
 import { ApiError, badRequest, notFound } from "../errors";
 import { getJob, listJobs, removeJob, submitJobs, type Job } from "../jobs";
+import { tregMode } from "../treg";
 
 /**
  * What the public API and the MCP tools do. Both call these, so the two stay the same.
@@ -100,6 +101,8 @@ export function quoteDraft(user: User, body: Record<string, unknown>) {
     promptMissing: Boolean(model.prompt?.required && !prompt),
     balance: have,
     affordable: have >= q.millicredits,
+    /** True on a demo server: the result will be a ready-made sample. */
+    sample: tregMode() === "mock",
   };
 }
 
@@ -117,6 +120,7 @@ export function fileOut(r: AssetRow) {
     duration: r.duration,
     title: r.title,
     generationId: r.job_id,
+    sample: r.is_sample === 1,
     url: `/api/v1/files/${r.id}/content`,
     createdAt: r.created_at,
     cursor: r.seq,
@@ -135,9 +139,9 @@ export const getFile = (userId: string, id: string) => fileOut(ownedAsset(userId
 
 export const LARGEST_UPLOAD = Math.max(...Object.values(UPLOAD_LIMIT));
 
-export async function uploadFile(userId: string, file: File) {
+export async function uploadFile(user: User, file: File) {
   if (file.size > LARGEST_UPLOAD) throw new ApiError(413, "invalid_request", "That file is too large.");
-  const row = await saveAsset({ userId, bytes: Buffer.from(await file.arrayBuffer()), source: "upload", title: file.name.slice(0, 200) });
+  const row = await saveAsset({ userId: user.id, by: user, bytes: Buffer.from(await file.arrayBuffer()), source: "upload", title: file.name.slice(0, 200) });
   return fileOut(row);
 }
 
@@ -159,10 +163,12 @@ export function generationOut(j: Job) {
     cost: j.cost,
     error: j.error,
     batchId: j.batchId,
+    sample: j.isSample,
     eta: j.eta,
     createdAt: j.createdAt,
     startedAt: j.startedAt,
     finishedAt: j.finishedAt,
+    consentAt: j.consentAt,
     files: j.assets.map((a) => ({
       id: a.id,
       kind: a.kind,
@@ -174,6 +180,7 @@ export function generationOut(j: Job) {
       duration: a.duration,
       title: a.title,
       generationId: j.id,
+      sample: a.isSample,
       url: `/api/v1/files/${a.id}/content`,
       createdAt: a.createdAt,
       cursor: a.cursor,
@@ -196,7 +203,7 @@ export function createGeneration(
   body: Record<string, unknown>,
   opts: { surface: "api" | "mcp"; idempotencyKey?: string | null },
 ): { generations: Generation[]; replayed: boolean; held: number } {
-  const input = { modelId: body.modelId, prompt: body.prompt, values: body.values, inputs: body.inputs, count: body.count };
+  const input = { modelId: body.modelId, prompt: body.prompt, values: body.values, inputs: body.inputs, count: body.count, consent: body.consent };
   const idem = opts.idempotencyKey?.trim();
   if (idem !== undefined && idem !== null && (idem.length === 0 || idem.length > 200)) throw badRequest("Idempotency-Key must be 1 to 200 characters.");
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");

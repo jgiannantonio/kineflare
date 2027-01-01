@@ -12,21 +12,6 @@ export const media: Record<string, string> = {
   "sample/3": "/media/hero/tile-3.jpg",
   "sample/4": "/media/hero/tile-4.jpg",
 
-  // ads
-  "ads/screen": "/media/ads/screen.jpg",
-  "ads/screen-audio": "/media/ads/screen-audio.jpg",
-  "ads/style-before-after": "/media/ads/style-before-after.jpg",
-  "ads/style-handheld-review": "/media/ads/style-handheld-review.jpg",
-  "ads/style-hero-shot": "/media/ads/style-hero-shot.jpg",
-  "ads/style-lifestyle-scene": "/media/ads/style-lifestyle-scene.jpg",
-  "ads/style-product-motion": "/media/ads/style-product-motion.jpg",
-  "ads/style-spokesperson": "/media/ads/style-spokesperson.jpg",
-  "ads/style-story-still": "/media/ads/style-story-still.jpg",
-  "ads/style-unboxing": "/media/ads/style-unboxing.jpg",
-  "ads/style-vertical-story": "/media/ads/style-vertical-story.jpg",
-  "ads/style-voiceover": "/media/ads/style-voiceover.jpg",
-  "ads/style-web-banner": "/media/ads/style-web-banner.jpg",
-
   // apps
   "apps/action-figure": "/media/apps/action-figure.jpg",
   "apps/aerial": "/media/apps/aerial.jpg",

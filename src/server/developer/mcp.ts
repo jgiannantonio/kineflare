@@ -3,9 +3,11 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { ApiError } from "../errors";
 import { sameOrigin } from "../origin";
-import { errorResponse, logRequest, missingScope, openKey, rateHeaders, rateLimited, type RateState } from "./api";
-import type { KeyAuth, Scope } from "./keys";
+import { recheckWith } from "../recheck";
+import { errorResponse, logRequest, missingScope, openKey, rateHeaders, rateLimited, unauthorized, type RateState } from "./api";
+import { authenticate, type KeyAuth, type Scope } from "./keys";
 import { balanceOut, createGeneration, findModel, getGeneration, listFiles, listGenerations, listModels, modelDetail, quoteDraft } from "./service";
+import { tregMode } from "../treg";
 
 /**
  * The Model Context Protocol over Streamable HTTP, JSON-RPC 2.0, written by hand.
@@ -42,6 +44,10 @@ const draftSchema: Json = {
     values: { type: "object", description: "Control values by control id, from get_model. Missing values use the defaults.", additionalProperties: true },
     inputs: { type: "object", description: "Media slots: { slotId: [fileId] }. File ids come from list_files.", additionalProperties: { type: "array", items: { type: "string" } } },
     count: { type: "integer", minimum: 1, description: "How many results." },
+    consent: {
+      type: "boolean",
+      description: "Needed to generate with files. Ask the user whether every person the files show or sound like has given permission, and send true only after they said yes. Never decide this yourself.",
+    },
   },
   required: ["modelId"],
 };
@@ -152,7 +158,7 @@ export const toolList = () =>
   TOOLS.map((t) => ({
     name: t.name,
     title: t.title,
-    description: t.description,
+    description: (t.name === "generate" || t.name === "quote") && tregMode() === "mock" ? `${t.description} This is a demo server: the result is a ready-made sample, not made from the prompt.` : t.description,
     inputSchema: t.inputSchema,
     annotations: { readOnlyHint: t.readOnly, destructiveHint: false, openWorldHint: false },
   }));
@@ -171,14 +177,17 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status }
 export async function handleMcp(req: NextRequest, authorization: string | null): Promise<Response> {
   if (!sameOrigin(req)) return json(rpcError(null, -32000, "Cross-site request refused."), 403);
 
+  const noKey = (err: unknown) => {
+    const res = errorResponse(err);
+    res.headers.set("WWW-Authenticate", 'Bearer realm="kineflare"');
+    return res;
+  };
   let auth: KeyAuth;
   let rate: RateState;
   try {
     ({ auth, rate } = openKey(authorization));
   } catch (err) {
-    const res = errorResponse(err);
-    res.headers.set("WWW-Authenticate", 'Bearer realm="kineflare"');
-    return res;
+    return noKey(err);
   }
   if (!rate.allowed) {
     const res = errorResponse(rateLimited());
@@ -195,6 +204,13 @@ export async function handleMcp(req: NextRequest, authorization: string | null):
     } catch {
       return json(rpcError(null, -32700, "Parse error"), 400);
     }
+    // The key may have ended, or changed, while the body was on its way (see recheck.ts).
+    const now = authenticate(authorization);
+    if (!now) return noKey(unauthorized());
+    auth = now;
+    recheckWith(() => {
+      if (!authenticate(authorization)) throw unauthorized();
+    }, auth.user);
     if (!msg || typeof msg !== "object" || Array.isArray(msg)) return json(rpcError(null, -32600, "Send one JSON-RPC message per request."), 400);
     const m = msg as Json;
     if (m.jsonrpc !== "2.0") return json(rpcError(null, -32600, "Invalid Request"), 400);

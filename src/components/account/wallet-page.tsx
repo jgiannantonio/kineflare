@@ -1,7 +1,7 @@
 "use client";
 
-import { CircleHelp, Coins, Crown, Receipt, Ticket } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { CircleHelp, Coins, Crown, Receipt } from "lucide-react";
+import { useState } from "react";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { SIGNUP_CREDITS, formatCredits } from "@/config/economy";
@@ -11,7 +11,7 @@ import { api, errorMessage, fetcher } from "@/lib/api";
 import { refreshSession, setBalance, useSession } from "@/lib/session";
 import { Button, ButtonLink, Tag, cn } from "@/ui";
 import { AccountFrame } from "./frame";
-import { Card, FIELD, GuestBanner, LoadError, LoadingCard, PillButton, ROW_LINE, SignInCard, Skeleton, Status, dots, formatDate, formatDateTime, formatUsd } from "./parts";
+import { Card, GuestBanner, LoadError, LoadingCard, PillButton, ROW_LINE, SignInCard, Skeleton, Status, dots, formatDate, formatDateTime, formatUsd } from "./parts";
 
 interface LedgerEntry {
   id: number;
@@ -129,8 +129,8 @@ function PlanCard() {
         ))}
       </ul>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
-        <ButtonLink href={routes.pricing} variant="lime" size="sm">
-          {s.status === "free" ? c.seePlans : c.changePlan}
+        <ButtonLink href={routes.pricing} variant="outline" size="sm">
+          {c.seePlans}
         </ButtonLink>
         {s.status === "active" ? (
           <Button variant="outline" size="sm" onClick={() => act("/api/billing/subscription/cancel")} disabled={busy}>
@@ -153,7 +153,7 @@ function PlanCard() {
   );
 }
 
-// ── Packs and promo ─────────────────────────────────────────────────
+// ── Packs ─────────────────────────────────────────────────
 
 function PacksCard({ wallet, onChange }: { wallet: Wallet; onChange: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -199,50 +199,6 @@ function PacksCard({ wallet, onChange }: { wallet: Wallet; onChange: () => void 
           <Status ok={ok} error={problem} />
         </div>
       ) : null}
-    </Card>
-  );
-}
-
-function PromoCard({ onChange }: { onChange: () => void }) {
-  const id = useId();
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [ok, setOk] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const apply = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setOk(null);
-    setProblem(null);
-    try {
-      const r = await api<{ code: string; credits: number; balance: number }>("/api/billing/promo", { method: "POST", body: { code } });
-      await setBalance(r.balance);
-      onChange();
-      setCode("");
-      setOk(c.promoDone(r.code, formatCredits(r.credits)));
-    } catch (err) {
-      setProblem(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Card id="promo" title={c.promo}>
-      <form onSubmit={apply} className={cn("flex flex-col gap-2 pt-3", ROW_LINE)}>
-        <div className="flex gap-2">
-          <label htmlFor={`${id}-code`} className="sr-only">
-            {c.promo}
-          </label>
-          <span className="relative min-w-0 grow">
-            <Ticket className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-secondary" strokeWidth={1.5} aria-hidden />
-            <input id={`${id}-code`} className={cn(FIELD, "pl-9 uppercase placeholder:normal-case")} value={code} onChange={(e) => setCode(e.target.value)} placeholder={c.promoPlaceholder} autoComplete="off" spellCheck={false} />
-          </span>
-          <Button type="submit" variant="soft" size="md" disabled={busy || !code.trim()}>
-            {c.promoApply}
-          </Button>
-        </div>
-        <Status ok={ok} error={problem} />
-      </form>
     </Card>
   );
 }
@@ -442,7 +398,6 @@ export function WalletPage() {
           <PlanCard />
         </div>
         <PacksCard wallet={w} onChange={refresh} />
-        <PromoCard onChange={refresh} />
         <UsageCard />
         <HistoryCard pages={data} size={size} setSize={setSize} loading={isValidating} />
         <ReceiptsCard />

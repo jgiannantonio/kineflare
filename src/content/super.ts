@@ -22,7 +22,9 @@ export const copy = {
   placeholder: "Describe what you want made, planned or found…",
   chatPlaceholder: "Reply, or ask for something new…",
   demo: "Demo",
-  demoHint: "Running on stand-in services: replies are scripted and nothing leaves this machine.",
+  demoHint: "Running on stand-in services: replies are scripted.",
+  /** On every Supercomputer page, for everybody, where all of it is a stand-in. */
+  allDemo: "This chat is a demo. The replies are scripted: no AI model reads what you write, and its computer and apps are stand-ins.",
   /** The assistant is live but a service beside it is not. */
   demoParts: {
     both: "The assistant is live. Its cloud computer and app connectors are stand-ins here.",
@@ -44,7 +46,6 @@ export const copy = {
     collapse: "Hide sidebar",
     expand: "Show sidebar",
     openMenu: "Open menu",
-    pricing: "Pricing",
     logIn: "Log in",
     guest: "Guest",
     home: "Back to the home page",
@@ -224,7 +225,8 @@ export const copy = {
   },
   signedOut: {
     title: "Sign in to keep your chats",
-    body: "You can try the agent as a guest. Create an account to keep chats, projects and skills.",
+    body: "Create an account to keep chats, projects and skills.",
+    tryIt: "You can try the agent as a guest.",
     cta: "Create account",
   },
 };

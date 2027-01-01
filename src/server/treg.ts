@@ -43,6 +43,8 @@ export class TregUnreachable extends Error {
   constructor(
     message: string,
     public status = 0,
+    /** False only when it is certain that the request never left: there was no connection to send it over. */
+    public sent = true,
   ) {
     super(message);
   }
@@ -104,12 +106,15 @@ async function readCapped(res: Response, maxBytes: number): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+const NO_CONNECTION = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+
 async function send(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   try {
     return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
     const name = err instanceof Error ? err.name : "";
-    throw new TregUnreachable(name === "TimeoutError" || name === "AbortError" ? "timed out" : "network error");
+    const cause = (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+    throw new TregUnreachable(name === "TimeoutError" || name === "AbortError" ? "timed out" : "network error", 0, !NO_CONNECTION.has(String(cause)));
   }
 }
 

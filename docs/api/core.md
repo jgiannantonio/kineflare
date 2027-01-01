@@ -8,7 +8,7 @@ except `GET /api/assets/:id/file`, which answers with the file's bytes. Every su
 `200` (the file route also answers `206` for a byte range). Nothing answers `201` or `204`.
 
 See also: `account.md`, `library.md`, `community.md`, `developer.md`, `apps.md`, `cinema.md`,
-`ads.md`, `super.md`, `notify.md`.
+`super.md`, `notify.md`.
 
 ## Conventions
 
@@ -18,7 +18,7 @@ See also: `account.md`, `library.md`, `community.md`, `developer.md`, `apps.md`,
   Scripts cannot read it. Ask `GET /api/auth/me` who is signed in.
 - The cookie is set by `POST /api/auth/guest`, `POST /api/auth/signup` and
   `POST /api/auth/login`, and cleared by `POST /api/auth/logout`. A session ends 30 days after
-  it was started. Using it does not extend it.
+  it was started, or after 14 days without use. Using it does not extend the 30 days.
 - A **guest** is a real account with `isGuest: true`, no email and no password. It is made
   on demand so a visitor can generate before signing up. A **member** is an account with an
   email and a password (`isGuest: false`).
@@ -27,7 +27,8 @@ See also: `account.md`, `library.md`, `community.md`, `developer.md`, `apps.md`,
   The differences: a guest starts with 60 credits, a new member with 150; a guest cannot log
   back in, so a guest who logs out (or loses the cookie) loses access to that account's work.
 - With no session, or an expired or unknown cookie, a protected endpoint answers
-  `401 unauthorized`. The auth endpoints and the file endpoint work signed out.
+  `401 unauthorized`. The auth endpoints and the file endpoint work signed out. A session that ends
+  while the body of a request is still on its way gives the same answer, and nothing is written.
 - Before the first write a signed-out visitor makes (Generate, upload), call
   `POST /api/auth/guest`. It is safe to call at any time: with a session it returns the
   current account and creates nothing.
@@ -193,6 +194,7 @@ Notes on fields:
 | `model_unavailable` | The model stayed busy or unreachable after 6 tries, or cannot be used right now. |
 | `timeout` | No result within 10 minutes (30 minutes for video). |
 | `interrupted` | The connection or the server dropped while sending, and sending again was not safe. |
+| `suspended` | The account was suspended before the job could be sent, or sent again. The credits are back. |
 | `invalid_request` | A reference file the job uses was removed before it started. |
 | `request_refused` | The request could not be sent with these settings. |
 | `account_paused`, `spend_cap` | Generation is blocked or capped for this account. |
@@ -315,25 +317,36 @@ Auth: public. Body (JSON):
 | Field | Type | Rules |
 |---|---|---|
 | `email` | string, required | Trimmed and lower-cased. Must look like an address. At most 254 characters. |
-| `password` | string, required | 8 to 200 characters. |
-| `name` | string, optional | Runs of spaces become one, trimmed, cut to 60 characters. Default: the part of the email before `@`. |
+| `password` | string, required | 10 to 200 characters, and not one of the most common ones. |
+| `invite` | string | Needed on a server by invitation (`signup: "invite"` in `GET /api/site`). |
+| `ref` | string, optional | A friend's invite code, from `/join?ref=CODE`. Both get their credits once the address counts. A code that does not work is ignored. |
+| `name` | string, optional | Runs of spaces become one, trimmed, cut to 60 characters. Default: `Maker`. |
 
 - Called **with a guest session**: that guest account is upgraded in place. The `id` stays the
   same, so its jobs, files and balance are kept. `isGuest` becomes `false`, the `handle`
-  changes (made from the name), and 90 credits are added (150 in total with the guest's 60).
-  The cookie stays the same.
+  changes, and 90 credits are added (150 in total with the guest's 60).
+  A new session starts and the guest's old ones end.
+- The `handle` is always random (`maker-` and eight characters), so it never tells whether an
+  address or a name is in use. The member can choose another one.
 - Called **signed out**: creates a new account with 150 credits and sets the cookie.
 - Called with a member session: creates a new, separate account and switches the cookie to it.
+- **Where the server sends mail** (`mail: true` in `GET /api/site`) the answer has `email: null`
+  and the address in `pendingEmail` until the link sent to it is used. An address that already
+  has an account gives the same answer, and its owner gets a mail. Until then the member can
+  look around, but API keys, webhooks, invite credits and, on a live server, generating answer
+  `403 email_unconfirmed`, and logging in with the password does not work yet.
 
 Response `200`: the session answer for the new member.
 
 | Status | `code` | When (message) |
 |---|---|---|
-| 429 | `rate_limited` | More than 10 signup calls in one hour from one client address. Counted before validation. |
+| 429 | `rate_limited` | More than 10 signup calls in one hour from one client address, where sign-up is open. Counted before validation. |
+| 429 | `too_many_attempts` | 10 wrong invitation codes in 15 minutes from one client address. Where mail is sent also: 5 confirmation mails in an hour from one client address to one email address. No account is made then. |
 | 400 | `invalid_request` | "Enter a valid email address." |
-| 400 | `invalid_request` | "Use at least 8 characters for the password." |
+| 400 | `invalid_request` | "Use at least 10 characters for the password." |
 | 400 | `invalid_request` | "That password is too long." (over 200) |
-| 400 | `invalid_request` | "An account with that email already exists." (400, not 409) |
+| 400 | `invalid_request` | "That password is one of the first that people guess. Choose another." |
+| 400 | `invalid_request` | "An account with that email already exists." (400, not 409). Only where no mail is sent. |
 
 ### `POST /api/auth/login`
 
@@ -347,8 +360,39 @@ moved to the member account and can no longer be reached.
 
 | Status | `code` | When (message) |
 |---|---|---|
-| 429 | `rate_limited` | More than 20 login calls in 15 minutes from one client address. |
+| 429 | `too_many_attempts` | 10 wrong passwords in 15 minutes for one account, or from one client address. The answer has a `Retry-After` header and `retryAfter` (seconds) in `error`. A browser that has logged in to the account before has its own count, so a stranger cannot lock its owner out. |
+| 429 | `rate_limited` | More than 60 login calls in a minute from one client address. |
+| 403 | `suspended` | The right password of a suspended account. |
 | 400 | `invalid_request` | "That email and password do not match." Wrong password and unknown email look the same. Note the status is 400, not 401. |
+
+### `POST /api/auth/forgot`
+
+Auth: public. Body: `{ "email": string }`. Response `200`: `{ "ok": true }`, always, whether or
+not the address has an account. Where the server sends mail, the owner gets a link to `/reset`
+that works once, for one hour. Otherwise the operator makes one with `scripts/admin.mjs`.
+
+### `POST /api/auth/reset`
+
+Auth: public. Body: `{ "code": string, "password": string }`. Sets the password and ends
+everything that was open: every session, every API key (for good), and webhooks are switched off. `400` when the code is used, old or unknown,
+or was mailed to an address the account has given up since. A mailed link also confirms the address
+it was sent to, when that one is still waiting; a link the operator made does not.
+
+### `POST /api/auth/confirm`
+
+Auth: public. Body: `{ "code": string, "password"?: string }`. The code comes from a mail and works
+once, for 24 hours. Proves the address. Response `200`: the session answer of this browser. It logs
+nobody in.
+
+Anybody can make an account with somebody else's address, so the link counts only together with the
+account it is for: with its session, or with its password. Otherwise the answer is
+`403 password_needed`, whose message names the account, or `403 wrong_password`. Ten wrong passwords
+in 15 minutes give `429`.
+
+These three answer `429 too_many_attempts` after 10 tries: wrong codes in 15 minutes, or
+`forgot` calls in an hour, from one client address. A server that cannot tell visitors apart (no
+proxy writes `X-Forwarded-For`) does not count these, nor invitation codes, or one stranger would
+stop everybody.
 
 ### `POST /api/auth/logout`
 
@@ -408,6 +452,7 @@ Body (JSON):
 | `values` | object | Control values by control id, e.g. `{ "aspect": "16:9" }`. **Never an error:** a missing or illegal value becomes the control's default, a value for a control that does not apply is dropped, sliders are clamped and snapped to their step, text is cut to its `maxLength`. Anything that is not an object means "all defaults". |
 | `inputs` | object | Reference files: `{ "<slotId>": ["<assetId>", …] }`. See below. Anything that is not an object means "no files". |
 | `count` | number | Results wanted. Default 1. Floored, then clamped to 1…`model.batch.max` (never above 4 for models that queue one job per result). Never an error. |
+| `consent` | boolean | Must be `true` when a file is used: the person confirms that everybody it shows or sounds like has agreed. Otherwise `400 consent_required`, and nothing is queued. `api()` in the browser asks for it by itself. The time is kept as `consentAt` on the job. |
 | `surface` | string | Which studio or tool is asking. Must match `^[a-z0-9-]{1,40}$`. Otherwise (or when absent) the model's first surface is used. It is only a label for filtering `GET /api/jobs`. |
 | `meta` | object | Free-form data returned on the job as `meta` (a preset id, a project id…). An object whose JSON is over 4,000 characters, or a value that is not an object, is stored as `{}` without an error. |
 

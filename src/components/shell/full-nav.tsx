@@ -13,12 +13,10 @@ import { Bell } from "./bell";
 import { MobileMenu } from "./mobile-menu";
 import { NavMenuPanel } from "./nav-menu";
 import {
-  EnterprisePlate,
   JoinButton,
   LanguagePlate,
   LoginButton,
   NavTagged,
-  PricingPlate,
   SearchPlate,
   navTextClass,
   plateIcon,
@@ -198,12 +196,6 @@ export function FullNav({ active }: { active?: NavId }) {
         <div className="flex shrink-0 items-center gap-1">
           <SearchPlate />
           <Bell size={16} className={plateIcon} />
-          <span className="hidden lg:flex">
-            <EnterprisePlate />
-          </span>
-          <span className="hidden min-[900px]:flex">
-            <PricingPlate label={navWords.upgrade} />
-          </span>
           <span className="ml-1 flex">
             <AccountMenu size={32} />
           </span>
@@ -215,12 +207,6 @@ export function FullNav({ active }: { active?: NavId }) {
             <SearchPlate />
             <span className="hidden min-[900px]:flex">
               <LanguagePlate />
-            </span>
-            <span className="hidden lg:flex">
-              <EnterprisePlate />
-            </span>
-            <span className="hidden min-[900px]:flex">
-              <PricingPlate label={navWords.pricing} />
             </span>
           </div>
           <div className="flex items-center gap-1">

@@ -106,6 +106,7 @@ try {
     }],
     ["Generate queues a remix and shows it in History", async () => {
       await b.click("button", "Generate");
+      await b.agree();
       await b.until(`document.querySelectorAll('${tiles}').length >= 1`, 15000, "a pending tile");
       await b.sleep(400);
       await b.shot("07-pending");
@@ -136,6 +137,7 @@ try {
     ["a failing prompt shows the failure with Try again", async () => {
       await b.evaluate(`(() => { const t = document.querySelector("textarea#remix-prompt"); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set; set.call(t, "A storm rolls in [fail]"); t.dispatchEvent(new Event("input", { bubbles: true })); })()`);
       await b.click("button", "Generate");
+      await b.agree();
       await b.until(`[...document.querySelectorAll('${tiles}')].some((li) => li.innerText.includes("Try again"))`, 60000, "failed tile");
       await b.sleep(300);
       await b.shot("10-failed");
@@ -167,6 +169,7 @@ try {
       await b.evaluate(upload(0));
       await b.until(`!!document.querySelector('section[aria-label="Remix settings"] img')`, 15000, "the picture in the zone");
       await b.click("button", "Generate");
+      await b.agree();
       await b.until(`fetch("/api/jobs?surface=remix").then((r) => r.json()).then((d) => d.jobs.length > ${before})`, 15000, "a new job");
       const job = JSON.parse(await b.evaluate(`fetch("/api/jobs?surface=remix").then((r) => r.text())`)).jobs[0];
       if (!job.inputs?.start?.length) throw new Error("the job has no source picture");

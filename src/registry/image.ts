@@ -134,7 +134,7 @@ const fluxSchnell: ModelDef = {
   kind: "image",
   name: "FLUX Schnell",
   vendor: "Black Forest Labs",
-  tagline: "Near-instant images for a fraction of a credit.",
+  tagline: "Simple images for a fraction of a credit.",
   badges: ["Fast", "Budget"],
   status: "available",
   surfaces: ["image"],
@@ -187,7 +187,7 @@ export const imageModels: ModelDef[] = [
   }),
   geminiImage({
     id: "nano-banana-2", model: "gemini-3.1-flash-image", endpoint: "google-ai.image-gen.gemini-3-1-flash-image",
-    name: "Nano Banana 2", tagline: "Fast edits and consistent characters from references.",
+    name: "Nano Banana 2", tagline: "Edits and characters from references.",
     badges: ["4K", "Edit"], featured: true, sizes: ["512", "1K", "2K", "4K"], defaultSize: "1K", maxRefs: 6, eta: 18,
   }),
   gptImage({

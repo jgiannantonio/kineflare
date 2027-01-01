@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Download, Ellipsis, Film, LoaderCircle, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import useSWR, { mutate } from "swr";
+import { DemoNote, SampleMark } from "@/components/studio/sample";
 import { formatCredits } from "@/config/economy";
 import { cinema } from "@/content/cinema";
 import { api, fetcher, type Asset } from "@/lib/api";
@@ -55,7 +56,10 @@ function ShotCard({ shot, scene, index }: { shot: Shot; scene: Scene; index: num
       >
         <span className={cn("relative block aspect-video w-full overflow-clip rounded-lg bg-surface-secondary", active && "outline-2 outline-brand")}>
           {shot.selectedTake?.asset ? (
-            <TakeMedia take={shot.selectedTake} still className="size-full object-cover" />
+            <>
+              <TakeMedia take={shot.selectedTake} still className="size-full object-cover" />
+              <SampleMark file={shot.selectedTake.asset} over short className="bottom-1 left-1" />
+            </>
           ) : shot.status === "generating" ? (
             <span className="shimmer absolute inset-0 bg-surface-secondary" />
           ) : null}
@@ -285,6 +289,7 @@ function BatchButton({ projectId }: { projectId: string }) {
                 {formatCredits(q.data.quote.total)}
               </span>
             </div>
+            <DemoNote />
             <Button variant="lime" size="md" disabled={busy || !q.data.quote.affordable} onClick={() => void start()}>
               {busy ? <LoaderCircle className="size-4 animate-spin" strokeWidth={1.5} aria-hidden /> : null}
               {t.batchStart}

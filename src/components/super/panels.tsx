@@ -9,6 +9,7 @@ import { copy, superRoutes } from "@/content/super";
 import { api, errorMessage, fetcher } from "@/lib/api";
 import { useNow } from "@/lib/browser";
 import { useSession } from "@/lib/session";
+import { useOpenToAll } from "@/lib/site";
 import { Button, ButtonLink, cn, Spinner, Switch } from "@/ui";
 import { keys, useConnectors, useProjects, useSkills } from "./data";
 import { IconPlate } from "./icons";
@@ -44,10 +45,11 @@ function Page({ active, title, lead, icon, actions, children }: { active: SideId
 }
 
 function SignedOut() {
+  const open = useOpenToAll();
   return (
     <div className={cn(card, "flex flex-col items-start gap-3 p-6")}>
       <p className="text-base leading-6 font-semibold">{copy.signedOut.title}</p>
-      <p className="text-sm leading-5 text-text-secondary">{copy.signedOut.body}</p>
+      <p className="text-sm leading-5 text-text-secondary">{open ? `${copy.signedOut.tryIt} ${copy.signedOut.body}` : copy.signedOut.body}</p>
       <div className="flex gap-2">
         <ButtonLink href={`${routes.join}?next=${encodeURIComponent(superRoutes.home)}`} variant="lime" size="md">
           {copy.signedOut.cta}

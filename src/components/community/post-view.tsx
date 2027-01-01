@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
+import { PostMark } from "@/components/studio/sample";
 import { communityWords as w, reportReasons } from "@/content/community";
 import { routes } from "@/content/site";
 import { api, errorMessage, fetcher } from "@/lib/api";
 import { useNow } from "@/lib/browser";
+import { useSite } from "@/lib/site";
 import { getModel } from "@/registry";
 import { Button, ButtonLink, Dialog, DialogContent, MenuItem, Popover, PopoverClose, PopoverContent, PopoverTrigger, Spinner, Switch, cn } from "@/ui";
 import { Avatar, EmptyState, ErrorLine, ago, count, day, profileHref, useGate } from "./bits";
@@ -108,6 +110,7 @@ function EditDialog({ post, open, onOpenChange, onSaved }: { post: Post; open: b
 function Comments({ post, onCount }: { post: Post; onCount: (d: number) => void }) {
   const now = useNow();
   const gate = useGate();
+  const { publishing, ready } = useSite();
   const key = `/api/community/posts/${post.id}/comments?limit=100`;
   const { data, error, isLoading, mutate } = useSWR<{ comments: Comment[]; nextCursor: string | null }>(key, fetcher);
   const [body, setBody] = useState("");
@@ -182,7 +185,9 @@ function Comments({ post, onCount }: { post: Post; onCount: (d: number) => void 
       ) : (
         <p className="text-sm leading-5 text-text-secondary">{w.post.noComments}</p>
       )}
-      {gate.member ? (
+      {!publishing ? (
+        ready ? <p className="text-sm leading-5 text-text-secondary">{w.post.commentsClosed}</p> : null
+      ) : gate.member ? (
         <form onSubmit={send} className="flex items-end gap-2">
           <label className="sr-only" htmlFor="comment-body">
             {w.post.commentPlaceholder}
@@ -226,6 +231,7 @@ function Loaded({ initial }: { initial: Post }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const isAuthor = !!post.viewer?.isAuthor;
+  const { publishing } = useSite();
   const canRecreate = post.allowRecreate || isAuthor;
   const recreate = useSWR<Recreate>(canRecreate ? `/api/community/posts/${post.id}/recreate` : null, fetcher, { shouldRetryOnError: false });
 
@@ -311,13 +317,14 @@ function Loaded({ initial }: { initial: Post }) {
               <span className="truncate text-base leading-5 font-medium text-text-primary hover:underline">{post.author.name || post.author.handle}</span>
             </span>
           </Link>
-          {isAuthor ? null : (
+          {isAuthor || !(publishing || post.viewer?.followingAuthor) ? null : (
             <Button variant={post.viewer?.followingAuthor ? "outline" : "white"} size="sm" onClick={follow}>
               {post.viewer?.followingAuthor ? w.profile.unfollow : w.profile.follow}
             </Button>
           )}
         </div>
         <div className="flex flex-col gap-2">
+          <PostMark post={post} />
           <h1 className="text-2xl leading-7 font-bold tracking-[-0.0375em] break-words text-text-primary">{post.title}</h1>
           {post.description ? <p className="text-sm leading-5 whitespace-pre-wrap text-text-nav">{post.description}</p> : null}
           {post.tags.length ? (
@@ -404,10 +411,12 @@ function Loaded({ initial }: { initial: Post }) {
 
         {isAuthor ? (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={action} onClick={() => setEditing(true)}>
-              <Pencil className="size-4" strokeWidth={1.5} aria-hidden />
-              {w.post.edit}
-            </button>
+            {publishing ? (
+              <button type="button" className={action} onClick={() => setEditing(true)}>
+                <Pencil className="size-4" strokeWidth={1.5} aria-hidden />
+                {w.post.edit}
+              </button>
+            ) : null}
             {confirming ? (
               <div className="flex w-full flex-col gap-2 rounded-xl border border-border-default p-3">
                 <p className="text-sm leading-5 text-text-primary">{w.post.unpublishConfirm}</p>
@@ -465,6 +474,7 @@ export function PostView({ id }: { id: string }) {
           {error && (error as { status?: number }).status === 404 ? (
             <EmptyState
               text={w.post.notFound}
+              page
               action={
                 <ButtonLink href={routes.community} variant="white" size="pill">
                   {w.post.toCommunity}

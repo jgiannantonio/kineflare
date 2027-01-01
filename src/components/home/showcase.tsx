@@ -21,6 +21,7 @@ import {
 import { routes } from "@/content/site";
 import { fetcher } from "@/lib/api";
 import { useNow } from "@/lib/browser";
+import { useFriendLinks } from "@/lib/site";
 import { Artwork, cn } from "@/ui";
 import type { Contest } from "./feed";
 
@@ -172,7 +173,8 @@ export function ContestBanner() {
     { revalidateOnFocus: false },
   );
   const now = useNow();
-  const contest = data?.contests.find((c) => c.phase === "open");
+  // Closed for entries on a server that keeps publishing closed.
+  const contest = data?.contests.find((c) => c.canEnter);
   if (!contest) return null;
   const closes =
     now === null
@@ -331,6 +333,8 @@ export function CinemaBanner() {
 
 /** Every place in Kineflare, as grey chips. */
 export function MoreFeatures() {
+  const friends = useFriendLinks();
+  const links = moreFeatures.links.filter((l) => friends || l.href !== routes.invite);
   return (
     <section
       aria-labelledby="home-more"
@@ -343,7 +347,7 @@ export function MoreFeatures() {
         {moreFeatures.title}
       </h2>
       <ul className="flex max-w-[1408px] flex-wrap justify-center gap-2">
-        {moreFeatures.links.map((l) => (
+        {links.map((l) => (
           <li key={l.label}>
             <Link
               href={l.href}

@@ -4,14 +4,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import type { MediaType } from "@/registry/types";
-import { all, dataDir, get, newId, parseJson, run, type Param } from "./db";
+import { all, dataDir, get, newId, parseJson, run, tx, type Param } from "./db";
 import { ApiError, badRequest, notFound } from "./errors";
 import { ffprobe, imageSize, mp4Probe, sniff, wavDuration, writePoster } from "./media";
+import { recheck } from "./recheck";
+import { removeFilesLater } from "./removals";
+import { isShown, requirePublishing } from "./visibility";
 
 /**
  * The asset store: every picture, clip and sound a member uploads or generates.
  * Files live on disk under `data/assets/<userId>/`, rows in the `assets` table.
- * An asset is private to its owner unless `is_public` is set.
+ * An asset is private to its owner unless `is_public` is set and its owner may be shown to
+ * others (`visibility.ts`).
  */
 
 export interface AssetRow {
@@ -40,6 +44,9 @@ export interface AssetRow {
   remote_expires_at: number | null;
   created_at: number;
   deleted_at: number | null;
+  /** Set by the operator: this file is never shown to anyone but its owner again. */
+  taken_down_at: number | null;
+  is_sample: number;
 }
 
 /** What the browser gets. No disk paths, no provider URLs. */
@@ -61,6 +68,8 @@ export interface Asset {
   favorite: boolean;
   folderId: string | null;
   isPublic: boolean;
+  /** A ready-made sample from demo (mock) mode, not made from the prompt. */
+  isSample: boolean;
   jobId: string | null;
   createdAt: number;
   /** Pass as `before` to page further back. */
@@ -87,6 +96,7 @@ export function toAsset(r: AssetRow): Asset {
     favorite: r.favorite === 1,
     folderId: r.folder_id,
     isPublic: r.is_public === 1,
+    isSample: r.is_sample === 1,
     jobId: r.job_id,
     createdAt: r.created_at,
     cursor: r.seq,
@@ -103,6 +113,8 @@ const GENERATED_LIMIT = 400 * MB;
 
 export interface NewAsset {
   userId: string;
+  /** The `User` of the request that brings the file: checked again before it is written down. */
+  by?: object;
   bytes: Buffer;
   source: "generated" | "upload";
   /** Kinds the caller will take. Anything else is refused. */
@@ -112,6 +124,7 @@ export interface NewAsset {
   prompt?: string;
   modelId?: string | null;
   params?: Record<string, unknown>;
+  sample?: boolean;
 }
 
 export async function saveAsset(input: NewAsset): Promise<AssetRow> {
@@ -152,27 +165,35 @@ export async function saveAsset(input: NewAsset): Promise<AssetRow> {
     }
   }
 
-  run(
-    `INSERT INTO assets (id, user_id, job_id, kind, source, mime, bytes, width, height, duration, path, poster_path, title, prompt, model_id, params, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id,
-    input.userId,
-    input.jobId ?? null,
-    found.kind,
-    input.source,
-    found.mime,
-    input.bytes.length,
-    width,
-    height,
-    duration,
-    rel,
-    poster,
-    (input.title ?? "").slice(0, 200),
-    (input.prompt ?? "").slice(0, 20_000),
-    input.modelId ?? null,
-    JSON.stringify(input.params ?? {}),
-    Date.now(),
-  );
+  try {
+    if (input.by) recheck(input.by);
+    run(
+      `INSERT INTO assets (id, user_id, job_id, kind, source, mime, bytes, width, height, duration, path, poster_path, title, prompt, model_id, params, created_at, is_sample)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      input.userId,
+      input.jobId ?? null,
+      found.kind,
+      input.source,
+      found.mime,
+      input.bytes.length,
+      width,
+      height,
+      duration,
+      rel,
+      poster,
+      (input.title ?? "").slice(0, 200),
+      (input.prompt ?? "").slice(0, 20_000),
+      input.modelId ?? null,
+      JSON.stringify(input.params ?? {}),
+      Date.now(),
+      input.sample ? 1 : 0,
+    );
+  } catch (err) {
+    // Its owner deleted their account, or was signed out, while the file was being written.
+    removeFilesLater([rel, poster]);
+    throw err;
+  }
   return assetById(id)!;
 }
 
@@ -192,9 +213,11 @@ export function ownedAsset(userId: string, id: string): AssetRow {
 /** An asset this viewer may see: their own, one that was published, or a member's profile picture. */
 export function visibleAsset(viewerId: string | null, id: string): AssetRow {
   const row = assetById(id);
-  if (row && (row.user_id === viewerId || row.is_public === 1)) return row;
+  if (row && row.user_id === viewerId) return row;
+  if (!row || row.taken_down_at || !isShown(row.user_id)) throw notFound("That file does not exist.");
+  if (row.is_public === 1) return row;
   // A profile picture is shown to everyone, for as long as its owner keeps it as their picture.
-  if (row?.kind === "image" && get("SELECT 1 FROM users WHERE id = ? AND avatar_asset_id = ?", row.user_id, id)) return row;
+  if (row.kind === "image" && get("SELECT 1 FROM users WHERE id = ? AND avatar_asset_id = ?", row.user_id, id)) return row;
   throw notFound("That file does not exist.");
 }
 
@@ -243,8 +266,15 @@ export interface AssetPatch {
   isPublic?: boolean;
 }
 
+/** Call before showing a file to others: what the operator took down stays down. */
+export function requireNotTakenDown(row: AssetRow) {
+  if (row.taken_down_at) throw new ApiError(403, "taken_down", "This file was taken down by the people who run this site. It stays private to you.");
+}
+
 export function patchAsset(userId: string, id: string, patch: AssetPatch): AssetRow {
+  if (patch.isPublic) requirePublishing();
   const row = ownedAsset(userId, id);
+  if (patch.isPublic) requireNotTakenDown(row);
   if (patch.title !== undefined) run("UPDATE assets SET title = ? WHERE id = ?", patch.title.trim().slice(0, 200), id);
   if (patch.favorite !== undefined) run("UPDATE assets SET favorite = ? WHERE id = ?", patch.favorite ? 1 : 0, id);
   if (patch.folderId !== undefined) {
@@ -262,10 +292,10 @@ export function patchAsset(userId: string, id: string, patch: AssetPatch): Asset
 /** Removes the asset and its files. The row stays, marked deleted, so job history still reads right. */
 export function removeAsset(userId: string, id: string) {
   const row = ownedAsset(userId, id);
-  run("UPDATE assets SET deleted_at = ?, is_public = 0, remote_url = NULL WHERE id = ?", Date.now(), id);
-  for (const rel of [row.path, row.poster_path]) {
-    if (rel) fs.rm(resolveInData(rel), { force: true }, () => {});
-  }
+  tx(() => {
+    run("UPDATE assets SET deleted_at = ?, is_public = 0, remote_url = NULL WHERE id = ?", Date.now(), id);
+    removeFilesLater([row.path, row.poster_path]);
+  });
 }
 
 /* ---------------------------------- files --------------------------------- */

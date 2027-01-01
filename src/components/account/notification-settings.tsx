@@ -84,7 +84,7 @@ export function NotificationSettings() {
   let body;
   if (loading || (user && isLoading)) body = <LoadingCard rows={4} />;
   else if (!user) body = <SignInCard {...gate.signedOut.notifications} next={`${routes.settings}/notifications`} />;
-  else if (error || !data) body = <LoadError message={errorMessage(error)} onRetry={() => mutate()} />;
+  else if (!data) body = <LoadError message={errorMessage(error)} onRetry={() => mutate()} />;
   else {
     const groups = [...GROUPS, ...new Set(data.preferences.map((p) => p.group).filter((g) => !GROUPS.includes(g)))];
     body = groups.map((g) => {

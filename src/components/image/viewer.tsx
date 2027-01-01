@@ -2,6 +2,7 @@
 
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Heart, ImagePlus, Send, SlidersHorizontal, Trash2, Wand2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { VendorGlyph } from "@/components/brand/logo";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { formatCredits } from "@/config/economy";
@@ -9,6 +10,7 @@ import { imageCopy } from "@/content/image";
 import { routes } from "@/content/site";
 import { api, errorMessage, type Asset, type Job } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import type { Studio } from "@/lib/studio";
 import { getModel, type ModelDef } from "@/registry";
 import { Button, ButtonLink, Dialog, DialogContent, IconButton, MenuItem, Popover, PopoverContent, PopoverTrigger, Switch, buttonClass, cn } from "@/ui";
@@ -251,6 +253,7 @@ function ShotView({
   onComposer: () => void;
 }) {
   const { job, asset } = shot;
+  const site = useSite();
   const model = getModel(job.modelId);
   const settings = settingsOf(job);
   const tools = editModels(studio);
@@ -287,6 +290,7 @@ function ShotView({
             </IconButton>
           </>
         ) : null}
+        <SampleMark file={asset} over className="top-3 left-3" />
         <span className="absolute bottom-3 left-3 rounded-full bg-[#00000080] px-2 py-1 font-mono text-2xs leading-[14px] text-text-tab">{position}</span>
       </div>
 
@@ -398,10 +402,12 @@ function ShotView({
               </PopoverContent>
             </Popover>
           ) : null}
-          <button type="button" aria-expanded={publishing} onClick={() => onPublishing(!publishing)} className={action}>
-            <Send className="size-4" strokeWidth={1.5} aria-hidden />
-            {v.publish}
-          </button>
+          {site.publishing ? (
+            <button type="button" aria-expanded={publishing} onClick={() => onPublishing(!publishing)} className={action}>
+              <Send className="size-4" strokeWidth={1.5} aria-hidden />
+              {v.publish}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {
@@ -414,7 +420,7 @@ function ShotView({
           </button>
         </div>
 
-        {publishing ? <Publish asset={asset} onDone={() => onPublishing(false)} /> : null}
+        {site.publishing && publishing ? <Publish asset={asset} onDone={() => onPublishing(false)} /> : null}
       </aside>
     </>
   );

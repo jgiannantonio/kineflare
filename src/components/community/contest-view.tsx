@@ -6,6 +6,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { Logo } from "@/components/brand/logo";
+import { PostMark } from "@/components/studio/sample";
 import { communityWords as w, feedKinds } from "@/content/community";
 import { routes } from "@/content/site";
 import { api, errorMessage, fetcher } from "@/lib/api";
@@ -13,7 +14,7 @@ import { useNow, useQueryParam } from "@/lib/browser";
 import { useSession } from "@/lib/session";
 import { Artwork, Button, ButtonLink, Dialog, DialogContent, Spinner, cn } from "@/ui";
 import { Avatar, EmptyState, ErrorLine, count, day, postHref, profileHref, useGate } from "./bits";
-import { ContestBar, PhaseTag, chromeButton, timeLine } from "./contest-bits";
+import { ContestBar, PhaseTag, chromeButton, timeLine, useContestState } from "./contest-bits";
 import { Pill } from "./feed";
 import { Laurel } from "./laurel";
 import { PostMedia } from "./post-tile";
@@ -126,6 +127,7 @@ function EntryCard({ entry: initial, contest, onProblem }: { entry: Entry; conte
         ) : (
           <PostMedia post={p} className="size-full" />
         )}
+        <PostMark post={p} over className="top-2 right-2" />
         <span className="absolute top-2 left-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#000000B3] px-2 font-mono text-xs leading-4 font-semibold text-text-primary backdrop-blur-sm">#{entry.rank}</span>
       </Link>
       <div className="flex items-center gap-2 p-3">
@@ -207,6 +209,7 @@ function Entries({ contest }: { contest: Contest }) {
 
 function Loaded({ initial }: { initial: Contest }) {
   const now = useNow();
+  const { closedHere } = useContestState();
   const q = useQueryParam("tab");
   const gate = useGate();
   const [contest, setContest] = useState(initial);
@@ -302,7 +305,7 @@ function Loaded({ initial }: { initial: Contest }) {
               <span className="text-[#B8B8B8]">{w.contests.prize} </span>
               <span className="text-text-primary">{c.prize}</span>
             </p>
-            <p className="truncate text-text-primary">{timeLine(c, now)}</p>
+            <p className="truncate text-text-primary">{closedHere(c) ? w.contests.closed : timeLine(c, now)}</p>
           </div>
           {c.canEnter && !entered ? (
             <button type="button" className={cn(chromeButton, "w-[218px] shrink-0")} onClick={enter}>
@@ -403,6 +406,7 @@ export function ContestView({ slug }: { slug: string }) {
             {error && (error as { status?: number }).status === 404 ? (
               <EmptyState
                 text={w.contests.notFound}
+                page
                 action={
                   <ButtonLink href={routes.contests} variant="white" size="pill">
                     {w.contests.title}

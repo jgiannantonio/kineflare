@@ -46,7 +46,7 @@ Returned by every list.
   "tags": ["style", "art", "photo"],
   "status": "available",
   "note": null,
-  "badge": "trending",
+  "badge": "pick",
   "result": "image",
   "modelId": "nano-banana-2",
   "modelName": "Nano Banana 2",
@@ -62,7 +62,7 @@ Returned by every list.
 | `category` | `image-tool`, `video-tool`, `effect` or `template` |
 | `status` | `available`: can run. `soon`: show it greyed out, it cannot run. |
 | `note` | Why a `soon` app cannot run yet (show it as a tooltip). Null when available. |
-| `badge` | `new`, `trending` or null. Marketing only. |
+| `badge` | `new`, `pick` (one to start with, chosen by us) or null. |
 | `result` | What a run makes: `image`, `video` or `audio`. |
 | `added` | `YYYY-MM-DD`, used by the "new" sort. |
 | `runs` | Runs by all members. Used by the "popular" sort. |
@@ -211,12 +211,14 @@ POST /api/apps/outfit-try-on/run
   "fields": { "fit": "Sleeves rolled up" },
   "values": {},
   "inputs": { "person": ["ast_a..."], "outfit": ["ast_b...", "ast_c..."] },
-  "count": 1
+  "count": 1,
+  "consent": true
 }
 
 200 { "run": AppRun, "jobs": [Job, ...], "balance": 57900 }
 ```
 
+`consent: true` is needed when `inputs` holds a file (`400 consent_required`, see core.md).
 `jobs` is the same list as `run.jobs`, all `queued`. `balance` is after the hold. Credits are held at
 once, charged when a job succeeds and given back when it fails.
 

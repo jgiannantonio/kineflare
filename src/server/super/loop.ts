@@ -190,6 +190,9 @@ function kick(chatId: string) {
   void runTurn(next, abort).finally(() => {
     state.running.delete(chatId);
     state.origins.delete(next.id);
+    // Whatever happened, this turn is over. One left `queued` (its member was suspended, or the chat
+    // deleted) would be picked again at once, for ever, and the server would do nothing else.
+    run("UPDATE super_turns SET status = 'stopped', finished_at = ? WHERE id = ? AND status IN ('queued', 'running', 'waiting')", Date.now(), next.id);
     kick(chatId);
   });
 }
@@ -208,7 +211,7 @@ function systemPrompt(user: User, chat: ChatRow, mode: Mode): string {
     "- Refer to files by their file ids. Keep replies short and plain.",
     mode === "ask"
       ? "- The member chose 'Ask before generating': each generate_media call shows them the price and waits for approval."
-      : "- The member chose 'Generate without asking': generate_media starts at once and spends credits, so only generate what they asked for.",
+      : "- The member chose 'Generate without asking': generate_media starts at once and spends credits, so only generate what they asked for. With files it still asks them first.",
     `Member's display name: ${clip(user.name, 60)}. Today is ${new Date().toISOString().slice(0, 10)}.`,
   ];
   if (chat.project_id) {
@@ -328,6 +331,7 @@ async function builtInTurn(turn: TurnRow, user: User, ctx: ToolCtx): Promise<voi
     run("UPDATE super_turns SET steps = ? WHERE id = ?", steps, turn.id);
     const chat = chatById(chatId);
     if (!chat) throw new StopTurn("deleted");
+    if (!userById(user.id)) throw new StopTurn("suspended");
     const tools = await toolsFor(user.id);
 
     // The reply row is made on the first text and rewritten as text streams in.

@@ -104,6 +104,10 @@ EventSource("/api/super/events")`; the session cookie is sent automatically). Ea
 can have up to 4 open streams, for example several tabs. When a fifth opens, the oldest
 closes.
 
+The stream belongs to the session that opened it. When that ends (signed out, a new password,
+suspended) nothing more is sent and it closes within a few seconds. It also closes after
+`timeout` seconds (1 to 900, default 900) with a `bye` event; `EventSource` reconnects by itself.
+
 | `event:` | `data` | When |
 |---|---|---|
 | `ready` | `{ "at": 1794560000000 }` | Right after connecting |
@@ -260,6 +264,8 @@ The composer's options.
 ```
 `tier` (`standard|low|medium|high`) is a cost hint for the model picker. `services` shows
 `mock` while a service is not live. You may want to show a "demo" badge in that case.
+`GET /api/site` (public) has `superDemo: true` while all three are, so a page can say so to
+signed-out visitors too.
 `engine` says what runs the chat: `builtin`, or `hermes` with the agent's display name. On
 the Hermes engine `models` has one entry, `auto`, named after the agent, and `services.llm`
 is `live`.

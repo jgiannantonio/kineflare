@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { DemoNote } from "@/components/studio/sample";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { formatCredits } from "@/config/economy";
 import { remixCopy, remixModes, type RemixModeId } from "@/content/remix";
@@ -18,7 +19,6 @@ import type { Asset } from "@/lib/api";
 import type { Studio } from "@/lib/studio";
 import { enabledOptions, type MediaSlot } from "@/registry";
 import {
-  ButtonLink,
   MenuItem,
   MenuLabel,
   Popover,
@@ -276,7 +276,6 @@ function Problem({
 }) {
   const [join, setJoin] = useState(false);
   const needsAccount = failure.status === 401 || failure.status === 403;
-  const needsCredits = failure.code === "insufficient_credits";
   return (
     <div
       role="alert"
@@ -299,11 +298,6 @@ function Problem({
             next={routes.remix}
           />
         </>
-      ) : null}
-      {needsCredits ? (
-        <ButtonLink href={routes.pricing} variant="tint" size="xs">
-          Get credits
-        </ButtonLink>
       ) : null}
       <button
         type="button"
@@ -534,6 +528,7 @@ export function RemixForm({
             />
           ) : null}
         </div>
+        <DemoNote className="px-3 pb-2 text-center" />
         <div className="flex h-[60px] shrink-0 justify-center px-2">
           <button
             type="submit"

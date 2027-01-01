@@ -11,6 +11,7 @@ export const accountNav = {
     { id: "sign-in", label: "Sign-in", anchor: "sign-in" },
     { id: "sessions", label: "Devices", anchor: "sessions" },
     { id: "preferences", label: "Preferences", anchor: "preferences" },
+    { id: "data", label: "Your data", anchor: "data" },
     { id: "delete", label: "Delete account", anchor: "delete" },
   ],
   notifications: "Notifications",
@@ -24,7 +25,7 @@ export const gate = {
   signedOut: {
     settings: { title: "Your settings live here", body: "Sign in to change your profile, password, devices and preferences." },
     notifications: { title: "Choose what you hear about", body: "Sign in to pick which notices reach you." },
-    wallet: { title: "Your credits, in one place", body: "Sign in to see your balance, add credits and read your history." },
+    wallet: { title: "Your credits, in one place", body: "Sign in to see your balance and read your history." },
     invite: { title: "Bring a friend, both get credits", body: "Sign in to get your own invite link." },
   },
   signIn: "Log in",
@@ -74,10 +75,20 @@ export const signInCopy = {
   newEmail: "New email",
   currentPassword: "Current password",
   newPassword: "New password",
-  passwordRule: "8 characters or more.",
+  passwordRule: "10 characters or more. This signs out every other device.",
   changeEmail: "Change email",
   changePassword: "Change password",
   emailSaved: "Email changed.",
+  emailSent: (email: string) => `We sent a link to ${email}. Your address changes when you open it.`,
+  waiting: (email: string) => `Waiting for you to open the link we sent to ${email}.`,
+  resend: "Send again",
+  resent: "Sent.",
+  cancelChange: "Keep my current address",
+  canceled: "Your address stays as it is.",
+  /** Offered when something still opens the account without the password. */
+  endKeys: (keys: number, webhooks: number) =>
+    `Also switch off ${[keys ? `${keys} API ${keys === 1 ? "key" : "keys"}` : "", webhooks ? `${webhooks} ${webhooks === 1 ? "webhook" : "webhooks"}` : ""].filter(Boolean).join(" and ")}`,
+  endKeysHint: "They go on working with a new password. Switch them off if somebody else may have been in your account.",
   passwordSaved: (n: number) =>
     n > 0 ? `Password changed. ${n} other ${n === 1 ? "device was" : "devices were"} signed out.` : "Password changed.",
   guest: "Guests have no email or password. Create an account to add them.",
@@ -92,6 +103,8 @@ export const sessionsCopy = {
   signedInAt: "Signed in",
   signOut: "Sign out",
   signOutOthers: "Sign out all others",
+  signOutEverywhere: "Sign out everywhere",
+  everywhereHelp: "This device too. You then log in again.",
   signedOutOne: "That device is signed out.",
   signedOutMany: (n: number) => (n === 0 ? "No other devices were signed in." : `${n} ${n === 1 ? "device" : "devices"} signed out.`),
   onlyThis: "Only this device is signed in.",
@@ -125,6 +138,16 @@ export const languageNames: Record<string, string> = {
   ko: "한국어",
   zh: "中文",
 };
+
+export const dataCopy = {
+  title: "Your data",
+  hint: "Download everything",
+  body: "One zip file with your account details, prompts, settings and history as data.json, and every picture, video and sound in your library.",
+  password: "Current password",
+  button: "Download my data",
+  preparing: "Preparing…",
+  started: "Your download has started.",
+} as const;
 
 export const deleteCopy = {
   title: "Delete account",
@@ -161,7 +184,6 @@ export const walletCopy = {
   perMonth: "credits a month",
   jobsAtOnce: "jobs at once",
   nextCharge: (price: string) => `Next charge ${price}`,
-  changePlan: "Change plan",
   seePlans: "See plans",
   cancel: "Cancel plan",
   resume: "Keep my plan",
@@ -172,10 +194,6 @@ export const walletCopy = {
   adding: "Adding…",
   added: (n: string) => `${n} credits added.`,
   packsClosed: "Top-ups are not open yet.",
-  promo: "Promo code",
-  promoPlaceholder: "Enter a code",
-  promoApply: "Apply",
-  promoDone: (code: string, n: string) => `${code}: ${n} credits added.`,
   usage: "Usage",
   usageHint: "Last 30 days",
   spent: "Spent",
@@ -196,6 +214,7 @@ export const walletCopy = {
 
 export const inviteCopy = {
   title: "Invite friends",
+  closed: "Accounts here are by invitation. Only the person who runs this site can invite somebody.",
   lead: (n: string) => `Share your link. When a friend creates an account with it, you each get ${n} credits.`,
   link: "Your invite link",
   copy: "Copy",

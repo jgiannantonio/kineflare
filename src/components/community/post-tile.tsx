@@ -3,6 +3,7 @@
 import { Bookmark, Heart, Music, Play } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { PostMark } from "@/components/studio/sample";
 import { communityWords as w } from "@/content/community";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/ui";
@@ -103,6 +104,7 @@ export function PostTile({ post: initial, hideAuthor }: { post: Post; hideAuthor
             <Play className="size-3 fill-current text-text-primary" strokeWidth={1.5} aria-hidden />
           </span>
         ) : null}
+        <PostMark post={post} over className="top-2 right-2" />
       </Link>
       <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-[linear-gradient(in_oklab_180deg,#00000000_39.24%,#131416CC_87.22%)] p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <div className="flex items-end justify-between gap-2">

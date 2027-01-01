@@ -4,7 +4,7 @@
  */
 export const brand = {
   name: "Kineflare",
-  tagline: "One studio for every generative model.",
+  tagline: "One studio for many generative models.",
   description:
     "An open-source creative studio. Pick a model, set the shot, see the price before you press Generate.",
   /** Shown in the footer and the About dialog. */

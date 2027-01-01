@@ -111,7 +111,6 @@ export const shortsCopy = {
     noPrice: "Price shows once the form is filled in",
     guest: "You are trying Kineflare as a guest. Create an account to keep your shorts.",
     join: "Create account",
-    topUp: "Get credits",
     dismiss: "Dismiss",
     noModels: "No model can make vertical video right now.",
   },
@@ -120,7 +119,8 @@ export const shortsCopy = {
     loading: "Loading your shorts",
     emptyTitle: "Your shorts will appear here.",
     emptyBody: "Start from one idea. Each short is tall and a few seconds long.",
-    signedOut: "Make your first short in a minute. No account needed to try.",
+    signedOut: "Make your first short in a minute.",
+    tryIt: "No account needed to try.",
     start: "Start generating",
   },
   tile: {

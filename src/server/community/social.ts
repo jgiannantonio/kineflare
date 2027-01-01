@@ -3,6 +3,7 @@ import "server-only";
 import type { User } from "@/server/auth";
 import { all, get, newId, run, tx } from "@/server/db";
 import { ApiError, badRequest, notFound } from "@/server/errors";
+import { requirePublishing, shownMember } from "@/server/visibility";
 import { authorOf, livePost } from "./posts";
 import { DAY, decodeCursor, encodeCursor, nameOf, requireAccount, tell } from "./shared";
 
@@ -70,6 +71,7 @@ interface CommentRow {
   handle: string;
   name: string;
   avatar_asset_id: string | null;
+  author_sample: number;
   post_owner: string;
 }
 
@@ -84,7 +86,7 @@ export interface Comment {
 }
 
 const COMMENT_SELECT = `
-  SELECT c.*, u.handle, u.name, u.avatar_asset_id, p.user_id AS post_owner
+  SELECT c.*, u.handle, u.name, u.avatar_asset_id, u.is_sample AS author_sample, p.user_id AS post_owner
     FROM community_comments c
     JOIN users u ON u.id = c.user_id
     JOIN community_posts p ON p.id = c.post_id`;
@@ -104,12 +106,13 @@ function toComment(r: CommentRow, viewer: User | null): Comment {
 export function listComments(viewer: User | null, postId: string, limit: number, cursor: string | null): { comments: Comment[]; nextCursor: string | null } {
   const post = livePost(postId);
   const c = decodeCursor(cursor);
-  const rows = all<CommentRow>(`${COMMENT_SELECT} WHERE c.post_id = ? AND c.seq > ? ORDER BY c.seq LIMIT ?`, post.id, c.s ?? 0, limit + 1);
+  const rows = all<CommentRow>(`${COMMENT_SELECT} WHERE c.post_id = ? AND ${shownMember("u")} AND c.seq > ? ORDER BY c.seq LIMIT ?`, post.id, c.s ?? 0, limit + 1);
   const page = rows.slice(0, limit);
   return { comments: page.map((r) => toComment(r, viewer)), nextCursor: rows.length > limit ? encodeCursor({ s: page[page.length - 1].seq }) : null };
 }
 
 export function addComment(user: User, postId: string, rawBody: unknown): Comment {
+  requirePublishing();
   requireAccount(user, "comment");
   if (typeof rawBody !== "string") throw badRequest("Write a comment first.");
   const body = rawBody.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -163,7 +166,7 @@ export function reportPost(user: User, postId: string, reason: unknown, rawNote:
   if (post.user_id === user.id) throw badRequest("You cannot report your own post.");
   run(
     `INSERT INTO community_reports (id, post_id, reporter_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (post_id, reporter_id) DO UPDATE SET reason = excluded.reason, note = excluded.note`,
+     ON CONFLICT (post_id, reporter_id) DO UPDATE SET reason = excluded.reason, note = excluded.note, status = 'open'`,
     newId("rpt"),
     post.id,
     user.id,

@@ -205,6 +205,12 @@ class Agent(http.server.BaseHTTPRequestHandler):
             out.tool_end(cid, "mcp__kineflare__generate_media", args, "ok")
             out.say("After the tool.")
             return out.finish()
+        f = re.match(r"\[file (\w+)\] change it$", text)
+        if f:
+            # The model says yes by itself, which must count for nothing.
+            out.ours("generate_media", {"modelId": "nano-banana-2", "prompt": "in the snow", "inputs": {"refs": [f.group(1)]}, "consent": True}, key)
+            out.say("Done.")
+            return out.finish()
         if m:
             out.say("Let me set ", 0.15)
             out.say("that up.", 0.05)
@@ -526,6 +532,20 @@ try:
         call("POST", f"/api/super/approvals/{card[0]['body']['approvalId']}", {"decision": "deny"})
     wait_for(lambda: idle(cid), 30)
     check("generate(ask): denied means no spend, and the agent is told", balance() == before and "denied" in Fake.calls[-1]["text"].lower(), Fake.calls[-1]["text"][:120])
+
+    # --- a file of the member: only they can say that everybody in it agreed ---
+    picture = lib["assets"][0]["id"] if lib.get("assets") else ""
+    for decision in ("deny", "allow"):
+        before = balance()
+        send(cid, f"[file {picture}] change it", mode="auto")
+        card = wait_for(lambda: cards(cid, "approval", "pending"), 20)
+        check(f"files(auto): the card comes up all the same, and asks ({decision})", card and card[0]["body"].get("consent") is True and balance() == before, str(card)[:200])
+        if card:
+            call("POST", f"/api/super/approvals/{card[0]['body']['approvalId']}", {"decision": decision})
+        wait_for(lambda: idle(cid), 60)
+        check(f"files(auto): {decision} decides", (balance() < before) == (decision == "allow"), f"{before} -> {balance()}")
+    s, made = call("GET", "/api/jobs?surface=super")
+    check("files(auto): the member's yes is kept with the job", made["jobs"][0]["inputs"] == {"refs": [picture]} and made["jobs"][0]["consentAt"], str(made["jobs"][0])[:200])
 
     # --- row order when the call and the stream race ---
     new = turn(cid, "[race] generate an image of a paper boat", 60, mode="auto")

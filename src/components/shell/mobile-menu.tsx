@@ -1,12 +1,12 @@
 "use client";
 
-import { Building2, Crown, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Dialog as D } from "radix-ui";
 import Link from "next/link";
 import { useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { navWords } from "@/content/shell";
-import { navPrimary, navStudios, pricingBadge, routes, type NavId, type NavLink } from "@/content/site";
+import { navPrimary, navStudios, routes, type NavId, type NavLink } from "@/content/site";
 import { useSession } from "@/lib/session";
 import { cn } from "@/ui";
 import { AccountPanel } from "./account-menu";
@@ -105,21 +105,11 @@ export function MobileMenu({ active, onAsk, size }: { active?: NavId; onAsk: (mo
             ))}
             <div className="my-2 h-px shrink-0 bg-border-subtle" />
             <Link
-              href={routes.enterprise}
-              onClick={done}
-              className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm leading-5 font-medium text-text-primary transition-colors duration-150 hover:bg-border-subtle"
-            >
-              <Building2 className="size-4 text-text-secondary" strokeWidth={1.5} aria-hidden />
-              {navWords.enterprise}
-            </Link>
-            <Link
               href={routes.pricing}
               onClick={done}
-              className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm leading-5 font-medium text-brand transition-colors duration-150 hover:bg-border-subtle"
+              className="flex h-10 items-center rounded-lg px-3 text-sm leading-5 font-medium text-text-primary transition-colors duration-150 hover:bg-border-subtle"
             >
-              <Crown className="size-4 fill-current" strokeWidth={1.5} aria-hidden />
-              {member ? navWords.upgrade : navWords.pricing}
-              {pricingBadge ? <span>{pricingBadge}</span> : null}
+              {navWords.pricing}
             </Link>
           </nav>
 

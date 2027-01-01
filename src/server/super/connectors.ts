@@ -2,7 +2,9 @@ import "server-only";
 
 import { routes } from "@/content/site";
 import { all, get, newId, run } from "@/server/db";
+import type { User } from "@/server/auth";
 import { ApiError, badRequest, notFound } from "@/server/errors";
+import { recheck } from "@/server/recheck";
 import { serviceMode } from "./config";
 
 /**
@@ -276,7 +278,8 @@ export function activeApps(userId: string): string[] {
 
 const SLUG = /^[a-z0-9_-]{1,60}$/;
 
-export async function startConnect(userId: string, app: string, origin: string): Promise<{ url: string; connection: Connection }> {
+export async function startConnect(user: User, app: string, origin: string): Promise<{ url: string; connection: Connection }> {
+  const userId = user.id;
   if (!SLUG.test(app)) throw badRequest("Unknown app.");
   const client = connectorClient();
   const known = await client.catalog("");
@@ -289,6 +292,7 @@ export async function startConnect(userId: string, app: string, origin: string):
   } catch {
     throw new ApiError(502, "connector_unavailable", "Connecting apps is not working right now. Try again soon.");
   }
+  recheck(user); // the service took its time
   const now = Date.now();
   run(
     `INSERT INTO super_connections (user_id, app, status, external_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -307,11 +311,13 @@ export async function startConnect(userId: string, app: string, origin: string):
  * The member came back from the sign-in page. Query parameters alone prove nothing, so
  * we only trust the connection id we stored for this member, and ask the service.
  */
-export async function finishConnect(userId: string, app: string, returnedId: string | null): Promise<Connection> {
+export async function finishConnect(user: User, app: string, returnedId: string | null): Promise<Connection> {
+  const userId = user.id;
   const row = get<ConnectionRow>("SELECT * FROM super_connections WHERE user_id = ? AND app = ?", userId, app);
   if (!row || !row.external_id) throw notFound("There is no connection waiting for that app.");
   if (returnedId && returnedId !== row.external_id) throw badRequest("That sign-in does not match. Start connecting again.");
   const status = await connectorClient().status(row.external_id).catch(() => "pending" as const);
+  recheck(user);
   if (status === "failed") {
     run("DELETE FROM super_connections WHERE user_id = ? AND app = ?", userId, app);
     throw new ApiError(409, "connect_failed", "Connecting that app did not finish. Try again.");

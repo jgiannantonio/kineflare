@@ -1,10 +1,9 @@
 "use client";
 
-import { Building2, Crown, Languages, Search } from "lucide-react";
-import Link from "next/link";
+import { Languages, Search } from "lucide-react";
 import { useState } from "react";
 import { SearchDialog } from "@/components/entry/search-dialog";
-import { pricingBadge, routes, type NavLink } from "@/content/site";
+import type { NavLink } from "@/content/site";
 import { navWords } from "@/content/shell";
 import { MenuItem, MenuLabel, Popover, PopoverContent, PopoverTrigger, Tag, cn } from "@/ui";
 
@@ -58,36 +57,6 @@ export function LanguagePlate() {
         <p className="px-2 pt-1 pb-2 text-xs leading-4 text-text-secondary">{navWords.languageNote}</p>
       </PopoverContent>
     </Popover>
-  );
-}
-
-export function EnterprisePlate() {
-  return (
-    <Link href={routes.enterprise} className={cn("flex h-8 shrink-0 items-center gap-2 px-[10px] text-xs leading-4 font-medium whitespace-nowrap", plate)}>
-      <Building2 className="size-[14px]" strokeWidth={1.5} aria-hidden />
-      {navWords.enterprise}
-    </Link>
-  );
-}
-
-/** "Pricing" or "Upgrade", with the yearly saving hanging under it in the pink tab, as drawn. */
-export function PricingPlate({ label }: { label: string }) {
-  return (
-    <Link
-      href={routes.pricing}
-      className={cn("relative flex h-8 shrink-0 items-center gap-2 pr-[10px] pl-[10px] text-xs leading-4 font-medium whitespace-nowrap", plate)}
-    >
-      <Crown className="size-[14px] fill-current" strokeWidth={1.5} aria-hidden />
-      {label}
-      {pricingBadge ? (
-        <span
-          className="absolute top-[26px] left-[11px] flex h-[15px] items-center rounded-[2px] px-[3px] font-display text-xs leading-[14px] font-bold whitespace-nowrap text-text-primary uppercase"
-          style={{ backgroundImage: "radial-gradient(ellipse 39.43% 136.54% at 51.64% 117.31% in oklab, #EE4596 0%, #ED2D84 50%, #ED1572 100%)" }}
-        >
-          {pricingBadge}
-        </span>
-      ) : null}
-    </Link>
   );
 }
 

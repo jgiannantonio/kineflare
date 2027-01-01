@@ -7,10 +7,12 @@ export interface Author {
   handle: string;
   name: string;
   avatarUrl: string | null;
+  isSample: boolean;
 }
 
 export interface Post {
   id: string;
+  isSample: boolean;
   kind: PostKind;
   media: {
     assetId: string;
@@ -49,6 +51,7 @@ export interface Profile {
   name: string;
   bio: string;
   avatarUrl: string | null;
+  isSample: boolean;
   joinedAt: number;
   counts: { posts: number; followers: number; following: number; likes: number; views: number };
   viewer: { isSelf: boolean; following: boolean; followsYou: boolean; hidden: boolean } | null;

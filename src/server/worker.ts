@@ -140,7 +140,15 @@ const replayable = (endpoint: string) => !endpoint.startsWith("google-ai.");
 
 /* --------------------------------- submit --------------------------------- */
 
+/** Ends a job whose owner was suspended, and gives the credits back. Nothing more is sent for them. */
+function endedBySuspension(job: JobRow): boolean {
+  if (!get("SELECT 1 FROM users WHERE id = ? AND suspended_at IS NOT NULL", job.user_id)) return false;
+  fail(job.id, "suspended", "This account is suspended.");
+  return true;
+}
+
 async function start(job: JobRow) {
+  if (endedBySuspension(job)) return;
   const now = Date.now();
   const claimed = run("UPDATE jobs SET status = 'running', started_at = COALESCE(started_at, ?), attempts = attempts + 1 WHERE id = ? AND status = 'queued'", now, job.id).changes === 1;
   if (!claimed) return;
@@ -162,8 +170,13 @@ async function start(job: JobRow) {
     throw err;
   }
 
+  if (endedBySuspension(job)) return; // sending the files along took a while
+
   const rule = catalogEndpoint(job.endpoint);
   let reply;
+  // Written down before the call, so a crash in the middle does not forget it either.
+  run("UPDATE jobs SET cost_unknown = 1 WHERE id = ?", job.id);
+  const costKnown = () => run("UPDATE jobs SET cost_unknown = 0 WHERE id = ?", job.id);
   try {
     reply = await tregCall(job.endpoint, {
       body,
@@ -177,7 +190,12 @@ async function start(job: JobRow) {
   } catch (err) {
     if (!(err instanceof TregUnreachable)) throw err;
     console.warn(`[worker] ${job.id} ${job.endpoint}: ${err.message}`);
-    // No answer. The call may have run, so only send it again where a replay is free.
+    if (!err.sent) {
+      if (!job.cost_unknown) costKnown();
+      return retryOrFail(job, attempts);
+    }
+    // No answer. The call may have run and been charged, so it counts at its price until an answer
+    // to the same call says otherwise. Only send it again where a replay is free.
     if (replayable(job.endpoint)) return retryOrFail(job, attempts);
     return fail(job.id, "interrupted", "The connection to the model dropped. Try again.");
   }
@@ -185,10 +203,13 @@ async function start(job: JobRow) {
   if (!reply.ok) {
     const f = classify(reply);
     console.warn(`[worker] ${job.id} ${job.endpoint} refused (${f.kind}): ${f.detail}`);
+    // "Busy" says that this try did not run. An earlier one that got no answer may have.
+    if (f.kind !== "retry" || !job.cost_unknown) costKnown();
     if (f.kind === "retry") return retryOrFail(job, attempts, f.message);
     return fail(job.id, f.code, f.message);
   }
 
+  if (reply.costMicro != null) costKnown();
   if (reply.isAsync || rule?.async) {
     if (!reply.callId) return fail(job.id, "provider_error", "The model did not accept this one. Try again.");
     run("UPDATE jobs SET treg_call_id = ?, provider_cost_micro = ?, next_poll_at = ? WHERE id = ?", reply.callId, reply.costMicro, Date.now() + pause(rule?.async?.interval), job.id);
@@ -204,6 +225,7 @@ async function start(job: JobRow) {
 }
 
 function retryOrFail(job: JobRow, attempts: number, message = "The model is busy or unavailable. Try again shortly.") {
+  if (endedBySuspension(job)) return;
   if (attempts >= MAX_ATTEMPTS) return fail(job.id, "model_unavailable", message);
   const wait = Math.min(60_000, 3000 * 2 ** (attempts - 1));
   run("UPDATE jobs SET status = 'queued', next_poll_at = ? WHERE id = ? AND status = 'running'", Date.now() + wait, job.id);
@@ -316,6 +338,7 @@ async function finish(job: JobRow, files: Buffer[], callId: string | null = null
           prompt: job.prompt,
           modelId: job.model_id,
           params: parseJson<Record<string, unknown>>(job.params, {}),
+          sample: job.treg_call_id === "mock",
         }),
       );
     }

@@ -3,6 +3,7 @@
 import { CircleAlert, Download, Heart, Music2, Pause, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { mutate } from "swr";
+import { SampleMark } from "@/components/studio/sample";
 import { audioCopy } from "@/content/audio";
 import { ApiError, api, errorMessage, type Asset, type Job } from "@/lib/api";
 import { useNow } from "@/lib/browser";
@@ -190,7 +191,12 @@ function FavoriteButton({ asset, job, onProblem }: { asset: Asset; job: Job; onP
 }
 
 function Title({ job }: { job: Job }) {
-  return <p className="truncate text-sm leading-5 font-medium text-text-primary">{job.prompt || job.modelName}</p>;
+  return (
+    <>
+      <p className="truncate text-sm leading-5 font-medium text-text-primary">{job.prompt || job.modelName}</p>
+      <SampleMark file={job.assets[0]} />
+    </>
+  );
 }
 
 /** A finished track: the player, then download, favourite, use again and remove. */

@@ -3,10 +3,12 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { PersonMark } from "@/components/studio/sample";
 import { communityWords as w, communityViews, type CommunityView } from "@/content/community";
 import { routes } from "@/content/site";
 import { useQueryParam } from "@/lib/browser";
 import { useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { Button, ButtonLink } from "@/ui";
 import { Avatar, EmptyState, profileHref } from "./bits";
 import { Featured } from "./featured";
@@ -21,7 +23,10 @@ function isView(v: string | null): v is CommunityView {
   return communityViews.some((c) => c.view === v);
 }
 
+/** Drawn only where the server lets members publish. */
 function ShareButton({ onClick }: { onClick: () => void }) {
+  const { publishing } = useSite();
+  if (!publishing) return null;
   return (
     <Button variant="white" size="pill" onClick={onClick} className="gap-1">
       <Plus className="size-4" strokeWidth={1.5} aria-hidden />
@@ -123,6 +128,7 @@ function Creators() {
                 <span className="flex w-full min-w-0 flex-col">
                   <span className="truncate text-sm leading-5 font-semibold text-text-primary">{author.name || author.handle}</span>
                   <span className="truncate text-xs leading-4 text-text-secondary">@{author.handle}</span>
+                  <PersonMark who={author} className="mx-auto mt-1" />
                 </span>
               </Link>
             </li>
@@ -141,8 +147,9 @@ export function CommunityPage() {
   const [view, setView] = useState<CommunityView | null>(null);
   const [publishChoice, setPublishing] = useState<boolean | null>(null);
   const current: CommunityView = view ?? (isView(q) ? q : "discover");
+  const site = useSite();
   const wantsPublish = useQueryParam("publish") === "1";
-  const publishing = publishChoice ?? wantsPublish;
+  const publishing = site.publishing && (publishChoice ?? wantsPublish);
   useEffect(() => {
     const onPop = () => setView(null);
     window.addEventListener("popstate", onPop);

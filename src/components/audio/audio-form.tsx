@@ -2,6 +2,7 @@
 
 import { ChevronRight, CircleAlert, LoaderCircle, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useState } from "react";
+import { DemoNote } from "@/components/studio/sample";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { formatCredits } from "@/config/economy";
 import { audioCopy, audioTabs, type AudioSurface } from "@/content/audio";
@@ -10,7 +11,7 @@ import type { Studio } from "@/lib/studio";
 import { cn } from "@/ui";
 import { BatchRow, ControlRow, ModelRow, ScriptBox } from "./form-parts";
 
-const NEEDS_ACCOUNT = new Set(["insufficient_credits", "unauthorized", "forbidden", "members_only", "guest_limit"]);
+const NEEDS_ACCOUNT = new Set(["unauthorized", "forbidden", "members_only", "guest_limit"]);
 
 /** The 56px lime Generate bar at the foot of the panel, with the live price beside the word. */
 function GenerateBar({ studio }: { studio: Studio }) {
@@ -157,7 +158,8 @@ export function AudioForm({ surface, onSurface, studios }: { surface: AudioSurfa
           <TabForm studio={studio} surface={surface} />
         </div>
         <div className="min-h-0 flex-1" />
-        <div className="sticky bottom-0 z-10 -mt-6 flex shrink-0 justify-center rounded-b-4xl bg-linear-to-b from-[#1C1E2100] to-surface-secondary px-3 pt-6 pb-4 lg:-mt-14 lg:pt-14">
+        <div className="sticky bottom-0 z-10 -mt-6 flex shrink-0 flex-col items-center gap-2 rounded-b-4xl bg-linear-to-b from-[#1C1E2100] to-surface-secondary px-3 pt-6 pb-4 lg:-mt-14 lg:pt-14">
+          <DemoNote className="px-1 text-center" />
           <GenerateBar studio={studio} />
         </div>
       </div>

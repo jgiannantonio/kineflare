@@ -1,7 +1,9 @@
 import "server-only";
 
 import { all, get, newId, parseJson, run, type Param } from "@/server/db";
+import { publishingOn } from "@/server/config";
 import { badRequest, notFound } from "@/server/errors";
+import { shownMember } from "@/server/visibility";
 import { publish } from "./bus";
 import { KIND_INFO, NOTICE_KINDS, isKind, type NoticeKind } from "./kinds";
 
@@ -50,6 +52,18 @@ function toNotice(r: NoticeRow): Notice {
     createdAt: r.created_at,
     cursor: r.seq,
   };
+}
+
+/**
+ * Notices that are neither deleted nor about someone who may not be shown. A like, comment or
+ * follow names the member who did it and quotes what they wrote, so it hides and comes back
+ * with them (`visibility.ts`).
+ */
+function live(): string {
+  const from = "SELECT 1 FROM users u WHERE u.id = json_extract(notify_notices.data, '$.fromUserId')";
+  // A member who deleted their account leaves no row. Their old notices stay, as long as publishing is on.
+  const shown = publishingOn() ? `NOT EXISTS (${from} AND NOT ${shownMember("u")})` : `EXISTS (${from} AND ${shownMember("u")})`;
+  return `deleted_at IS NULL AND (kind NOT IN ('like', 'comment', 'follow') OR ${shown})`;
 }
 
 export interface NotifyInput {
@@ -102,7 +116,7 @@ export function notify(userId: string, kind: NoticeKind, input: NotifyInput): No
 }
 
 export function unreadCount(userId: string): number {
-  return get<{ n: number }>("SELECT COUNT(*) AS n FROM notify_notices WHERE user_id = ? AND read_at IS NULL AND deleted_at IS NULL", userId)!.n;
+  return get<{ n: number }>(`SELECT COUNT(*) AS n FROM notify_notices WHERE user_id = ? AND read_at IS NULL AND ${live()}`, userId)!.n;
 }
 
 export interface NoticeFilter {
@@ -113,7 +127,7 @@ export interface NoticeFilter {
 }
 
 export function listNotices(userId: string, f: NoticeFilter): Notice[] {
-  const where = ["user_id = ?", "deleted_at IS NULL"];
+  const where = ["user_id = ?", live()];
   const params: Param[] = [userId];
   if (f.unread) where.push("read_at IS NULL");
   if (f.kinds?.length) {
@@ -125,7 +139,7 @@ export function listNotices(userId: string, f: NoticeFilter): Notice[] {
 }
 
 function owned(userId: string, id: string): NoticeRow {
-  const row = get<NoticeRow>("SELECT * FROM notify_notices WHERE id = ? AND user_id = ? AND deleted_at IS NULL", id, userId);
+  const row = get<NoticeRow>(`SELECT * FROM notify_notices WHERE id = ? AND user_id = ? AND ${live()}`, id, userId);
   if (!row) throw notFound("That notification does not exist.");
   return row;
 }

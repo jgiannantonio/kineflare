@@ -66,7 +66,8 @@ def session_cookie(hdrs):
 def boot(name, extra, drop=()):
     data = f"{DATA}-{name}"
     env = {k: v for k, v in os.environ.items() if k not in drop}
-    env.update({"TREG_MODE": "mock", "SUPER_MODE": "mock", "KINEFLARE_DATA_DIR": data, **extra})
+    env.update({"TREG_MODE": "mock", "SUPER_MODE": "mock", "KINEFLARE_DATA_DIR": data,
+                "KINEFLARE_OPERATOR": "Example Operator", "KINEFLARE_CONTACT_EMAIL": "help@example.com", **extra})
     log = open(f"{data}.log", "wb")
     proc = subprocess.Popen(
         ["node", "node_modules/next/dist/bin/next", "start", "-p", PORT],
@@ -106,7 +107,7 @@ def log_of(data):
 PUBLIC_DROP = ("KINEFLARE_DEMO_BILLING", "KINEFLARE_ORIGIN", "COOKIE_SECURE", "TREG_DAILY_BUDGET_USD")
 
 # 1. A public server with nothing set refuses to start, and says what to set.
-proc, data = boot("bare", {"KINEFLARE_PUBLIC": "1", "TREG_MODE": "live"}, drop=PUBLIC_DROP)
+proc, data = boot("bare", {"KINEFLARE_PUBLIC": "1", "TREG_MODE": "live", "KINEFLARE_OPERATOR": "", "KINEFLARE_CONTACT_EMAIL": ""}, drop=PUBLIC_DROP)
 try:
     proc.wait(timeout=60)
     exited = True
@@ -116,6 +117,8 @@ log = log_of(data)
 check("public, unset: the server refuses to start", exited and proc.returncode != 0, f"exit {proc.returncode}")
 check("public, unset: names KINEFLARE_ORIGIN", "KINEFLARE_ORIGIN must" in log)
 check("public, unset: names COOKIE_SECURE", "COOKIE_SECURE must" in log)
+check("public, unset: names KINEFLARE_OPERATOR", "KINEFLARE_OPERATOR must" in log)
+check("public, unset: names KINEFLARE_CONTACT_EMAIL", "KINEFLARE_CONTACT_EMAIL must" in log)
 check("public, live without a budget: names TREG_DAILY_BUDGET_USD", "TREG_DAILY_BUDGET_USD must" in log)
 stop(proc, data)
 
@@ -180,9 +183,6 @@ try:
     check("free top-up is closed", s == 403, f"{s} {out}")
     s, _, plans = request("GET", "/api/billing/plans", cookie=cookie)
     check("plans say demo billing is off", s == 200 and plans.get("demoBilling") is False, s)
-    for code in ("HELLO-KINEFLARE", "launch-week", "STUDIO-100"):
-        s, _, out = request("POST", "/api/billing/promo", {"code": code}, cookie=cookie)
-        check(f"sample code {code} does not work", s == 404 and out.get("error", {}).get("code") == "invalid_code", f"{s} {out}")
     s, _, after = request("GET", "/api/wallet", cookie=cookie)
     check("balance did not change", after.get("balance") == wallet.get("balance"), f"{wallet.get('balance')} -> {after.get('balance')}")
 
@@ -206,8 +206,6 @@ try:
     cookie = session_cookie(h).split(";", 1)[0]
     s, _, wallet = request("GET", "/api/wallet", cookie=cookie)
     check("KINEFLARE_DEMO_BILLING=on opens it", wallet.get("demoBilling") is True, wallet.get("demoBilling"))
-    s, _, out = request("POST", "/api/billing/promo", {"code": "HELLO-KINEFLARE"}, cookie=cookie)
-    check("sample codes work again", s == 200, f"{s} {out}")
 finally:
     stop(proc, data)
 

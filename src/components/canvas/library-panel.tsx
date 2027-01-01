@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import useSWRInfinite from "swr/infinite";
+import { SampleMark } from "@/components/studio/sample";
 import { canvasCopy } from "@/content/canvas";
 import { errorMessage, fetcher, type Asset } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -80,10 +81,11 @@ export function LibraryPanel({ onClose, onAdd, onSignIn }: { onClose: () => void
                 }}
                 onClick={() => onAdd(a)}
                 aria-label={t.add(a.title || a.prompt)}
-                className="block aspect-square w-full overflow-hidden rounded-lg bg-surface-secondary transition-opacity duration-150 hover:opacity-80"
+                className="relative block aspect-square w-full overflow-hidden rounded-lg bg-surface-secondary transition-opacity duration-150 hover:opacity-80"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={a.posterUrl ?? a.url} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+                <SampleMark file={a} over short className="bottom-1 left-1" />
               </button>
             </li>
           ))}

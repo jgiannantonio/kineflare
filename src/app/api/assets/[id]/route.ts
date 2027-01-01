@@ -1,11 +1,13 @@
 import { ownedAsset, patchAsset, removeAsset, toAsset, type AssetPatch } from "@/server/assets";
 import { badRequest, readJson, route } from "@/server/http";
+import { requirePublishing } from "@/server/visibility";
 
 export const GET = route<{ id: string }>(({ user, params }) => ({ asset: toAsset(ownedAsset(user.id, params.id)) }));
 
 /** PATCH /api/assets/:id  { title?, favorite?, folderId?, isPublic? } */
 export const PATCH = route<{ id: string }>(async ({ req, user, params }) => {
   const body = await readJson(req);
+  if (body.isPublic === true) requirePublishing();
   const patch: AssetPatch = {};
   if (body.title !== undefined) {
     if (typeof body.title !== "string") throw badRequest("The title must be text.");

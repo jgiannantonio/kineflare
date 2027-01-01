@@ -2,6 +2,7 @@
 
 import { Check, CircleAlert, CircleSlash, Download, Heart, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { imageCopy } from "@/content/image";
 import type { Asset, Job } from "@/lib/api";
 import { useNow } from "@/lib/browser";
@@ -53,6 +54,7 @@ function Done({ job, asset, studio, selected, selecting, onOpen, onSelect, onFav
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={asset.posterUrl ?? asset.url} alt={name} loading="lazy" className="size-full object-cover" />
       </button>
+      <SampleMark file={asset} over className="top-11 left-2 max-w-[calc(100%-16px)]" />
       <div
         className={cn(
           "pointer-events-none absolute inset-0 flex flex-col justify-between bg-linear-to-t from-[#000000B3] via-transparent to-transparent p-2 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",

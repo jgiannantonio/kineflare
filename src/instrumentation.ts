@@ -7,13 +7,15 @@ export async function register() {
 
   // A server marked public (KINEFLARE_PUBLIC=1) refuses to start until it is safe to be public.
   if (process.env.NEXT_PHASE !== "phase-production-build") (await import("./server/config")).enforcePublicConfig();
+  (await import("./server/account/handles")).replaceAddressHandles();
   const { ensureWorker } = await import("./server/worker");
   ensureWorker();
 
   // Each feature keeps its own loop. One that fails to start must not stop the others.
   const loops: [string, () => Promise<void>][] = [
+    ["files", async () => (await import("./server/removals")).ensureRemovals()],
+    ["expiry", async () => (await import("./server/expiry")).ensureExpiry()],
     ["webhooks", async () => (await import("./server/developer/webhooks")).ensureDispatcher()],
-    ["ads", async () => (await import("./server/ads/campaigns")).ensurePump()],
     ["cinema", async () => (await import("./server/cinema/batch")).pump()],
     ["super", async () => (await import("./server/super/loop")).ensureSuper()],
   ];

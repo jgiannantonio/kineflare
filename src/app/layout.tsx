@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter, Racing_Sans_One, Space_Grotesk, Space_Mono } from "next/font/google";
+import { AskConsent } from "@/components/shell/ask-consent";
+import { AskSignIn } from "@/components/shell/ask-sign-in";
 import { brand } from "@/config/brand";
 import { bootScript } from "@/lib/closable";
 import "./globals.css";
@@ -55,7 +57,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Hides what the visitor closed earlier before the first paint. See src/lib/closable.ts. */}
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* The two windows any page may need, also those that draw their own frame. */}
+        <AskSignIn />
+        <AskConsent />
+      </body>
     </html>
   );
 }

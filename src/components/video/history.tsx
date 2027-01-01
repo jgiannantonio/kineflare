@@ -3,6 +3,7 @@
 import { CircleAlert, Play, RotateCcw, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { mutate } from "swr";
+import { SampleMark } from "@/components/studio/sample";
 import { videoCopy as t } from "@/content/video";
 import { api, errorMessage, type Asset, type Job } from "@/lib/api";
 import { useNow } from "@/lib/browser";
@@ -97,6 +98,7 @@ function Done({
           <Play className="size-3 fill-current" strokeWidth={1.5} />
         </span>
       )}
+      <SampleMark file={asset} over className="top-12 left-3 max-w-[calc(100%-24px)]" />
     </button>
   );
 }

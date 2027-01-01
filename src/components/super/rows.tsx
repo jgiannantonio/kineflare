@@ -1,5 +1,6 @@
 "use client";
 
+import { consentWords } from "@/registry/consent";
 import {
   AlertTriangle,
   Ban,
@@ -20,6 +21,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { SampleMark } from "@/components/studio/sample";
 import { copy } from "@/content/super";
 import { api, errorMessage } from "@/lib/api";
 import { Button, cn, Spinner } from "@/ui";
@@ -32,11 +34,13 @@ const files = (v: unknown) => (Array.isArray(v) ? (v as FileRef[]) : []);
 
 /** A member's or a generated file, drawn with its own address. */
 function Media({ file, alt, large }: { file: FileRef; alt: string; large?: boolean }) {
-  const box = cn("overflow-clip rounded-xl border border-border-subtle bg-surface-secondary", large ? "w-full" : "size-20");
+  const mark = <SampleMark file={file} short={!large} over={file.kind !== "audio"} className={file.kind === "audio" ? "ml-2 shrink-0" : "top-1 left-1"} />;
+  const box = cn("relative overflow-clip rounded-xl border border-border-subtle bg-surface-secondary", large ? "w-full" : "size-20");
   if (file.kind === "video") {
     return (
       <div className={box}>
         <video src={file.url} poster={file.posterUrl ?? undefined} controls={large} muted playsInline preload="metadata" className="size-full object-cover" aria-label={alt} />
+        {mark}
       </div>
     );
   }
@@ -44,6 +48,7 @@ function Media({ file, alt, large }: { file: FileRef; alt: string; large?: boole
     return (
       <div className={cn("flex items-center rounded-xl border border-border-subtle bg-surface-secondary p-2", large ? "w-full" : "w-60")}>
         <audio src={file.url} controls preload="metadata" className="h-9 w-full" aria-label={alt} />
+        {mark}
       </div>
     );
   }
@@ -51,6 +56,7 @@ function Media({ file, alt, large }: { file: FileRef; alt: string; large?: boole
     <div className={box}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={file.posterUrl ?? file.url} alt={alt} loading="lazy" className={cn("size-full object-cover", large && "h-auto")} />
+      {mark}
     </div>
   );
 }
@@ -219,7 +225,7 @@ function ApprovalCard({ body }: { body: B }) {
   const tool = str(body.tool);
   const args = body.args && typeof body.args === "object" ? Object.entries(body.args as B) : [];
   const interval = num(body.intervalMinutes);
-  const labels: Record<string, string> = { allow: copy.rows.allow, always: copy.rows.always, deny: copy.rows.deny };
+  const labels: Record<string, string> = { allow: body.consent === true ? consentWords.confirm : copy.rows.allow, always: copy.rows.always, deny: copy.rows.deny };
   return (
     <CardFrame icon={<ShieldCheck className="size-4 text-brand" strokeWidth={1.5} aria-hidden />} title={str(body.title) || tool} tone={status === "pending" ? "ask" : "default"}>
       <dl className="grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -230,6 +236,7 @@ function ApprovalCard({ body }: { body: B }) {
             <div className="sm:col-span-2">
               <Field label={copy.schedules.prompt}>{str(body.prompt)}</Field>
             </div>
+            {body.consent === true ? <p className="text-sm leading-5 text-text-primary sm:col-span-2">{consentWords.body}</p> : null}
           </>
         ) : (
           <div className="flex flex-col gap-2 sm:col-span-2">

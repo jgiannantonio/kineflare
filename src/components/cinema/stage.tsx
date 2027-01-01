@@ -1,6 +1,7 @@
 "use client";
 
 import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { SampleMark } from "@/components/studio/sample";
 import { cinema } from "@/content/cinema";
 import { Artwork, cn } from "@/ui";
 import { type Shot } from "./data";
@@ -24,7 +25,14 @@ function Sheen({ className }: { className?: string }) {
 function PosterBody({ shot, slot }: { shot: Shot | null; slot: string }) {
   if (!shot) return <Artwork name={slot} className="size-full" />;
   const take = shot.selectedTake ?? null;
-  if (take?.asset) return <TakeMedia take={take} still className="size-full object-cover" />;
+  if (take?.asset) {
+    return (
+      <>
+        <TakeMedia take={take} still className="size-full object-cover" />
+        <SampleMark file={take.asset} over short className="top-2 left-2" />
+      </>
+    );
+  }
   return (
     <div className="flex size-full flex-col items-center justify-center gap-1 bg-surface-secondary px-3 text-center">
       {shot.status === "generating" ? (

@@ -222,7 +222,7 @@ s, out = call("GET", f"/api/cinema/shots/{shot1['id']}/compose?mode=dance")
 check("compose: bad mode refused", s == 400, f"{s}")
 
 # --- generate -----------------------------------------------------------------------------
-s, out = call("POST", f"/api/cinema/shots/{shot1['id']}/takes", {"mode": "still", "count": 2})
+s, out = call("POST", f"/api/cinema/shots/{shot1['id']}/takes", {"mode": "still", "count": 2, "consent": True})
 takes = out.get("takes", [])
 check("takes: two stills queued", s == 200 and len(takes) == 2 and all(t["status"] in ("queued", "running") for t in takes), f"{s} {str(out)[:200]}")
 if takes:
@@ -241,7 +241,7 @@ s, out = call("POST", f"/api/cinema/shots/{shot1['id']}/takes", {"mode": "animat
 check("takes: animate on an image model refused", s == 400, f"{s}")
 
 first_still = takes[0]["id"] if takes else ""
-s, out = call("POST", f"/api/cinema/shots/{shot1['id']}/takes", {"mode": "animate", "fromTakeId": first_still})
+s, out = call("POST", f"/api/cinema/shots/{shot1['id']}/takes", {"mode": "animate", "fromTakeId": first_still, "consent": True})
 anim = (out.get("takes") or [{}])[0]
 check("takes: animate a still", s == 200 and anim.get("output") == "video" and anim.get("sourceTakeId") == first_still, f"{s} {str(out)[:200]}")
 if anim.get("jobId"):

@@ -63,7 +63,7 @@ export default function VideoPage() {
 }
 ```
 
-- `AppShell({ active, fixed, nav, footer, children })` draws the promo strip and the top nav, then
+- `AppShell({ active, fixed, nav, footer, children })` draws the top nav, then
   your page in a `<main>` that is a flex column. `active` is the nav item to light up (a `NavId`
   from `@/content/site`). `fixed` makes the page exactly one screen tall, for a studio that
   scrolls inside itself; leave it out for a page that scrolls as a whole. `nav="full"` asks for
@@ -224,8 +224,8 @@ returns. For your feature's shapes, write types in your own files from the API p
 
 **Other**
 
-- `@/content/site`: `routes` (every page address), `navPrimary`, `navStudios`, `NavId`, `promo`,
-  `pricingBadge`. Link with `routes.library`, never a typed-out string. For a page under yours,
+- `@/content/site`: `routes` (every page address), `navPrimary`, `navStudios`, `NavId`.
+  Link with `routes.library`, never a typed-out string. For a page under yours,
   build on it: `` `${routes.apps}/${app.id}` ``.
 - Addresses of other features' pages. Link to them in exactly this form:
   - one public post: `` `${routes.post}/${post.id}` ``

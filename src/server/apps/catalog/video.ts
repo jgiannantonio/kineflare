@@ -9,7 +9,7 @@ const DRAFT = "seedance-1-lite";
 
 export const videoApps: AppDef[] = [
   app({
-    id: "animate-photo", name: "Bring a photo to life", category: "video-tool", badge: "trending",
+    id: "animate-photo", name: "Bring a photo to life", category: "video-tool", badge: "pick",
     pitch: "Gentle, natural motion from a single still.",
     tags: ["animate", "photo", "motion"], modelId: ANIMATE, values: { duration: "6", resolution: "768P", enhance: true },
     inputs: [still("Photo")],

@@ -2,6 +2,7 @@
 
 import { Check, Download, Film, LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
 import { mutate } from "swr";
+import { SampleMark } from "@/components/studio/sample";
 import { cinema } from "@/content/cinema";
 import { api } from "@/lib/api";
 import { cn } from "@/ui";
@@ -49,7 +50,10 @@ function TakeTile({ take, chosen }: { take: Take; chosen: boolean }) {
       data-status={take.status}
     >
       {done ? (
-        <TakeMedia take={take} className="size-full object-cover" />
+        <>
+          <TakeMedia take={take} className="size-full object-cover" />
+          <SampleMark file={take.asset} over className="top-2 left-2 max-w-[calc(100%-16px)]" />
+        </>
       ) : isWorking(take) ? (
         <div className="shimmer flex size-full flex-col items-center justify-center gap-1 bg-surface-secondary text-xs leading-4 text-text-secondary">
           <LoaderCircle className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />

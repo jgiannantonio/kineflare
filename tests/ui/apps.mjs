@@ -156,6 +156,7 @@ try {
       await b.until(`document.querySelectorAll('[data-input="photo"] img').length === 1`, 5000, "photo chosen");
       await b.until(`!document.querySelector("form > button").disabled`, 5000, "Run enabled");
       await b.click("form > button", "Run");
+      await b.agree();
       await b.until(`document.querySelectorAll('${resultTiles}[data-state="done"] img').length >= 1`, 60000, "restyled picture");
       await b.sleep(500);
       await b.shot("15-restyle-done");

@@ -3,6 +3,7 @@ import "server-only";
 import type { User } from "@/server/auth";
 import { all, get, run } from "@/server/db";
 import { badRequest, notFound } from "@/server/errors";
+import { requirePublishing, shownMember } from "@/server/visibility";
 import { authorOf, type Author } from "./posts";
 import { decodeCursor, encodeCursor, nameOf, requireAccount, tell } from "./shared";
 
@@ -15,6 +16,7 @@ interface ProfileRow {
   bio: string;
   avatar_asset_id: string | null;
   created_at: number;
+  is_sample: number;
 }
 
 export interface Profile {
@@ -23,36 +25,39 @@ export interface Profile {
   name: string;
   bio: string;
   avatarUrl: string | null;
+  /** A made-up person from the demo seed. */
+  isSample: boolean;
   joinedAt: number;
   counts: { posts: number; followers: number; following: number; likes: number; views: number };
   /** Null when signed out. */
   viewer: { isSelf: boolean; following: boolean; followsYou: boolean; hidden: boolean } | null;
 }
 
-/** A full (non-guest) member by handle, or a 404. */
-export function memberByHandle(handle: string): ProfileRow {
+/** A full (non-guest) member by handle whom this viewer may see, or a 404. Everyone may see themselves. */
+export function memberByHandle(handle: string, viewer: User | null): ProfileRow {
   const clean = handle.trim().toLowerCase().replace(/^@/, "");
-  const row = clean.length <= 40 ? get<ProfileRow>("SELECT id, handle, name, bio, avatar_asset_id, created_at FROM users WHERE handle = ? AND is_guest = 0", clean) : undefined;
+  const row = clean.length <= 40 ? get<ProfileRow>(`SELECT id, handle, name, bio, avatar_asset_id, created_at, is_sample FROM users u WHERE handle = ? AND is_guest = 0 AND (u.id = ? OR ${shownMember("u")})`, clean, viewer?.id ?? null) : undefined;
   if (!row) throw notFound("That member does not exist.");
   return row;
 }
 
 export function getProfile(viewer: User | null, handle: string): Profile {
-  const u = memberByHandle(handle);
+  const u = memberByHandle(handle, viewer);
   const stats = get<{ posts: number; likes: number; views: number }>(
     `SELECT COUNT(*) AS posts, COALESCE(SUM(p.like_count), 0) AS likes, COALESCE(SUM(p.view_count), 0) AS views
        FROM community_posts p JOIN assets a ON a.id = p.asset_id AND a.deleted_at IS NULL AND a.is_public = 1
       WHERE p.user_id = ?`,
     u.id,
   )!;
-  const followers = get<{ n: number }>("SELECT COUNT(*) AS n FROM community_follows WHERE followee_id = ?", u.id)!.n;
-  const following = get<{ n: number }>("SELECT COUNT(*) AS n FROM community_follows WHERE follower_id = ?", u.id)!.n;
+  const followers = countFollows(u.id, "followers");
+  const following = countFollows(u.id, "following");
   return {
     id: u.id,
     handle: u.handle,
     name: u.name,
     bio: u.bio,
     avatarUrl: u.avatar_asset_id ? `/api/assets/${u.avatar_asset_id}/file` : null,
+    isSample: u.is_sample === 1,
     joinedAt: u.created_at,
     counts: { posts: stats.posts, followers, following, likes: stats.likes, views: stats.views },
     viewer: viewer
@@ -68,9 +73,22 @@ export function getProfile(viewer: User | null, handle: string): Profile {
 
 /* --------------------------------- follows -------------------------------- */
 
+const FOLLOW_COLUMNS = { followers: ["followee_id", "follower_id"], following: ["follower_id", "followee_id"] } as const;
+
+/** Counts the same members `listFollows` lists. */
+function countFollows(userId: string, which: "followers" | "following"): number {
+  const [me, them] = FOLLOW_COLUMNS[which];
+  return get<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM community_follows f JOIN users u ON u.id = f.${them} AND u.is_guest = 0 AND ${shownMember("u")} WHERE f.${me} = ?`,
+    userId,
+  )!.n;
+}
+
 export function setFollow(user: User, handle: string, on: boolean): { following: boolean; followers: number } {
+  // Following puts the member's name on a public list. Unfollowing is always allowed.
+  if (on) requirePublishing();
   requireAccount(user, "follow people");
-  const target = memberByHandle(handle);
+  const target = memberByHandle(handle, user);
   if (target.id === user.id) throw badRequest("You cannot follow yourself.");
   if (on) {
     const added = run("INSERT OR IGNORE INTO community_follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)", user.id, target.id, Date.now()).changes;
@@ -78,18 +96,17 @@ export function setFollow(user: User, handle: string, on: boolean): { following:
       tell(target.id, user, "follow", `follow:${target.id}:${user.id}`, { title: `${nameOf(user)} followed you`, link: `/u/${user.handle}` });
     }
   } else run("DELETE FROM community_follows WHERE follower_id = ? AND followee_id = ?", user.id, target.id);
-  const followers = get<{ n: number }>("SELECT COUNT(*) AS n FROM community_follows WHERE followee_id = ?", target.id)!.n;
-  return { following: on, followers };
+  return { following: on, followers: countFollows(target.id, "followers") };
 }
 
 /** Followers of a member, or the members they follow. Newest first. Guests are left out. */
-export function listFollows(handle: string, which: "followers" | "following", limit: number, cursor: string | null): { members: Author[]; nextCursor: string | null } {
-  const u = memberByHandle(handle);
+export function listFollows(viewer: User | null, handle: string, which: "followers" | "following", limit: number, cursor: string | null): { members: Author[]; nextCursor: string | null } {
+  const u = memberByHandle(handle, viewer);
   const c = decodeCursor(cursor);
-  const [me, them] = which === "followers" ? ["followee_id", "follower_id"] : ["follower_id", "followee_id"];
-  const rows = all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null; created_at: number }>(
-    `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id, f.created_at
-       FROM community_follows f JOIN users u ON u.id = f.${them} AND u.is_guest = 0
+  const [me, them] = FOLLOW_COLUMNS[which];
+  const rows = all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null; author_sample: number; created_at: number }>(
+    `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id, u.is_sample AS author_sample, f.created_at
+       FROM community_follows f JOIN users u ON u.id = f.${them} AND u.is_guest = 0 AND ${shownMember("u")}
       WHERE f.${me} = ? AND f.created_at < ?
       ORDER BY f.created_at DESC LIMIT ?`,
     u.id,
@@ -104,7 +121,7 @@ export function listFollows(handle: string, which: "followers" | "following", li
 
 /** Hides (or shows again) a member's posts in the viewer's own feeds. Nobody else is told. */
 export function setHidden(user: User, handle: string, on: boolean): { hidden: boolean } {
-  const target = memberByHandle(handle);
+  const target = memberByHandle(handle, user);
   if (target.id === user.id) throw badRequest("You cannot hide your own posts.");
   if (on) run("INSERT OR IGNORE INTO community_hides (user_id, hidden_user_id, created_at) VALUES (?, ?, ?)", user.id, target.id, Date.now());
   else run("DELETE FROM community_hides WHERE user_id = ? AND hidden_user_id = ?", user.id, target.id);
@@ -112,9 +129,9 @@ export function setHidden(user: User, handle: string, on: boolean): { hidden: bo
 }
 
 export function listHidden(user: User): Author[] {
-  return all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null }>(
-    `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id
-       FROM community_hides h JOIN users u ON u.id = h.hidden_user_id
+  return all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null; author_sample: number }>(
+    `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id, u.is_sample AS author_sample
+       FROM community_hides h JOIN users u ON u.id = h.hidden_user_id AND ${shownMember("u")}
       WHERE h.user_id = ? ORDER BY h.created_at DESC`,
     user.id,
   ).map(authorOf);

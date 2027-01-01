@@ -2,6 +2,7 @@ import "server-only";
 
 import { all, run, tx } from "@/server/db";
 import { badRequest } from "@/server/errors";
+import { requirePublishing } from "@/server/visibility";
 
 /** A small, fixed set of per-member settings. Unknown keys are refused, so the store stays small. */
 
@@ -69,6 +70,7 @@ export function getPreferences(userId: string): Preferences {
 /** Applies a partial update. `notices` merges, so one switch can be flipped alone. */
 export function setPreferences(userId: string, patch: Record<string, unknown>): Preferences {
   const keys = Object.keys(patch);
+  if (patch.defaultPrivacy === "public") requirePublishing();
   if (!keys.length) throw badRequest("Send at least one setting.");
   const clean = keys.map((k) => [k, check(k, patch[k])] as const);
   tx(() => {

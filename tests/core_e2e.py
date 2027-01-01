@@ -168,13 +168,13 @@ if assets:
     check("upload: html refused", s == 400, f"{s} {bad.get('error', {}).get('message', '')[:80]}")
     if s == 200 or up.get("asset"):
         ref = up["asset"]["id"]
-        s, out = call("POST", "/api/jobs", {"modelId": "nano-banana-2", "prompt": "make it snow", "inputs": {"refs": [ref]}})
+        s, out = call("POST", "/api/jobs", {"modelId": "nano-banana-2", "prompt": "make it snow", "inputs": {"refs": [ref]}, "consent": True})
         done = wait_jobs([j["id"] for j in out.get("jobs", [])])
         check("reference image: succeeded", s == 200 and bool(done) and done[0]["status"] == "succeeded" and done[0]["inputs"].get("refs") == [ref], f"{s} {str(out)[:200] if s != 200 else done[0].get('error')}")
-        s, out = call("POST", "/api/jobs", {"modelId": "nano-banana-2", "prompt": "x", "inputs": {"refs": ["ast_0000000000000000"]}})
+        s, out = call("POST", "/api/jobs", {"modelId": "nano-banana-2", "prompt": "x", "inputs": {"refs": ["ast_0000000000000000"]}, "consent": True})
         check("reference image: unknown file refused", s == 404, f"{s}")
         if vassets:
-            s, out = call("POST", "/api/jobs", {"modelId": "nano-banana-2", "prompt": "x", "inputs": {"refs": [vassets[0]["id"]]}})
+            s, out = call("POST", "/api/jobs", {"modelId": "nano-banana-2", "prompt": "x", "inputs": {"refs": [vassets[0]["id"]]}, "consent": True})
             check("reference image: video refused", s == 400, f"{s} {out.get('error', {}).get('message', '')[:90]}")
 
 # --- validation ---------------------------------------------------------------
@@ -240,7 +240,7 @@ call("POST", "/api/auth/guest")
 if len(assets) > 1:
     s, _, _ = call("GET", assets[1]["url"], raw=True)
     check("privacy: other member cannot fetch a file", s == 404, f"{s}")
-    s, out = call("POST", "/api/jobs", {"modelId": "nano-banana-2", "prompt": "x", "inputs": {"refs": [assets[1]["id"]]}})
+    s, out = call("POST", "/api/jobs", {"modelId": "nano-banana-2", "prompt": "x", "inputs": {"refs": [assets[1]["id"]]}, "consent": True})
     check("privacy: other member cannot use a file", s == 404, f"{s}")
 if jobs:
     s, out = call("GET", f"/api/jobs/{jobs[0]['id']}")

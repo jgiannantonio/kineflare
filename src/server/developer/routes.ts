@@ -43,6 +43,7 @@ const draft = obj(
     values: { type: "object", description: "Control values by control id. Missing or invalid values fall back to the control's default.", additionalProperties: true },
     inputs: { type: "object", description: "Media slots: `{ slotId: [fileId, ...] }`. Files must belong to the key's owner.", additionalProperties: { type: "array", items: { type: "string" } } },
     count: int("How many results. Clamped to the model's `batch.max`."),
+    consent: { type: "boolean", description: "Required, and true, when `inputs` holds files: you confirm that every person they show or sound like has given permission." },
   },
   ["modelId"],
 );

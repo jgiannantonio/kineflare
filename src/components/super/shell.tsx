@@ -4,15 +4,17 @@ import { Menu, PanelLeft } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { LogoMark } from "@/components/brand/logo";
+import { ConfirmBar } from "@/components/shell/confirm-bar";
 import { routes } from "@/content/site";
 import { copy } from "@/content/super";
+import { useSite } from "@/lib/site";
 import { cn, Tag } from "@/ui";
 import { useDemoHint, useSuperEvents } from "./data";
 import { Sidebar, type SideId } from "./sidebar";
 
 /**
  * The Supercomputer's own full-screen frame: the sidebar on the left and one rounded pane
- * on the right, exactly one screen tall. No top nav and no promo strip, as drawn. Below
+ * on the right, exactly one screen tall. No top nav, as drawn. Below
  * 1024 pixels the sidebar becomes a sheet behind a menu button.
  */
 export function SuperShell({
@@ -30,6 +32,7 @@ export function SuperShell({
   const [collapsed, setCollapsed] = useState(false);
   const [sheet, setSheet] = useState(false);
   const demoHint = useDemoHint(active);
+  const { superDemo } = useSite();
   // Opening the stream here keeps the chat list live on every page.
   useSuperEvents(() => {});
 
@@ -53,6 +56,12 @@ export function SuperShell({
       ) : null}
 
       <main className="flex min-w-0 flex-1 flex-col py-1 pr-1 pl-1 lg:pl-0">
+        <ConfirmBar />
+        {superDemo ? (
+          <p data-chat-demo className="shrink-0 px-4 py-2 text-center text-xs leading-4 text-text-secondary">
+            {copy.allDemo}
+          </p>
+        ) : null}
         <div className="relative flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl">
           <div className="pointer-events-none absolute top-0 right-0 left-0 z-20 flex h-[60px] items-start justify-between px-5 pt-5"
             style={{ backgroundImage: "linear-gradient(180deg, #131416 55%, #13141600 100%)" }}>

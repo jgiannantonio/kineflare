@@ -8,7 +8,7 @@ exact price shown before you press Generate.**
 ![The Kineflare home page](docs/screenshots/home.png)
 
 Kineflare puts many generative models behind one interface: studios for pictures, video,
-voices and music, tools built on top of them (Remix, Cinema, Shorts, Ads, Apps), a community
+voices and music, tools built on top of them (Remix, Cinema, Shorts, Apps), a community
 feed, a library, credits, a developer REST API, an MCP server for AI agents, and
 Supercomputer, an agent chat that plans and makes things for you.
 
@@ -46,13 +46,12 @@ in as the demo accounts. Leave the variable out for an empty feed. Data goes to 
 | `/remix` | Restyle or move a picture or clip you already have |
 | `/cinema` | Plan a film shot by shot and generate the shots as a batch |
 | `/shorts` | Turn one idea into a short vertical video |
-| `/ads` | Product ad campaigns with rounds and winners |
 | `/apps` | One-purpose tools built on the models |
 | `/canvas` | An open board for pictures and notes (kept in the browser) |
 | `/supercomputer` | An agent chat that plans, asks before it spends, and generates |
 | `/`, `/explore`, `/community`, `/u/<handle>`, `/contests` | Home, the public feed, posts, profiles, likes, comments, follows |
 | `/library` | Everything you made or uploaded, with folders and favourites |
-| `/pricing`, `/wallet`, `/settings`, `/notifications` | Plans, credits and your account |
+| `/pricing`, `/wallet`, `/settings`, `/notifications` | What plans would cost (nobody can pay yet), credits and your account |
 | `/developer`, `/mcp` | API keys, webhooks, usage, and the MCP server for agents |
 | `/guide`, `/horizon` | How it works, and a preview of what comes next |
 
@@ -83,7 +82,7 @@ in as the demo accounts. Leave the variable out for an empty feed. Data goes to 
   controls has an exact price.
 - **One gateway**, [treg.to](https://treg.to), reaches every model in live mode. Provider URLs
   never reach the browser.
-- Feature loops (webhooks, ads, cinema batches, Supercomputer) start with the server.
+- Feature loops (webhooks, cinema batches, Supercomputer) start with the server.
 
 ## Developer API and MCP server
 
@@ -144,12 +143,17 @@ Everything is optional for local use. Put settings in `.env.local` (see `.env.ex
 | `TREG_TOKEN` | The gateway key. Without it the app runs in mock mode |
 | `TREG_MODE` | Force `mock` or `live` (any case). Any other value stops the start |
 | `TREG_DAILY_BUDGET_USD` | Stop paid requests after this many dollars in 24 hours (falls back to 10 when unset). Write a plain number such as `5`: in live mode the server will not start with anything else |
+| `KINEFLARE_ACCOUNT_DAILY_USD` | The most one account may spend in 24 hours, in dollars. Required on a public server with real generations; unset means no such cap |
 | `KINEFLARE_DATA_DIR` | Where the database and files live. Default `./data` |
 | `KINEFLARE_DEMO_SEED` | `1` adds the demo accounts and posts to a new data folder (`true`/`yes` work too). Any value other than yes or no stops the start |
 | `KINEFLARE_ORIGIN` | The public address when the app runs behind a proxy or a public link, e.g. `https://kineflare.example.com`. Links and shared-link previews use it, and writes from pages at that address are accepted |
 | `COOKIE_SECURE` | `1` when serving over https, so the session cookie is `Secure` (`true`/`yes` work too). Any value other than yes or no stops the start |
-| `KINEFLARE_PUBLIC` | `1` when the server is open to the internet. It will not start until `KINEFLARE_ORIGIN` is https and `COOKIE_SECURE=1` (and, in live mode, `TREG_DAILY_BUDGET_USD` is set), and it closes the demo billing by default |
-| `KINEFLARE_DEMO_BILLING` | `off` closes the free top-up, the demo plan changes and the sample promo codes; `on` opens them (`0`/`1` and `no`/`yes` work too). Unset: open, except when `KINEFLARE_PUBLIC=1`. Any other value stops the start |
+| `KINEFLARE_PUBLIC` | `1` when the server is open to the internet. It will not start until `KINEFLARE_ORIGIN` is https, `COOKIE_SECURE=1`, and the operator and contact address are set (and, in live mode, both spending caps). It closes publishing and the demo billing by default, and in live mode sign-up is by invitation |
+| `KINEFLARE_OPERATOR`, `KINEFLARE_CONTACT_EMAIL` | Who runs the site and where to write to them. Shown on `/terms` and `/privacy`; required on a public server |
+| `KINEFLARE_PUBLISHING` | `on` lets members show their work to others, `off` keeps it private and hides what they published earlier. Unset: on, except when `KINEFLARE_PUBLIC=1`. Any other value stops the start |
+| `KINEFLARE_SIGNUP` | `open` or `invite` (one account for each link from `node scripts/admin.mjs invite`). Unset: open, except on a public server with real generations, where `open` is refused |
+| `KINEFLARE_MAIL_KEY`, `KINEFLARE_MAIL_FROM` | A [Resend](https://resend.com) key and the sender. With both set, new addresses are confirmed and a lost password is solved by mail. One without the other stops the start |
+| `KINEFLARE_DEMO_BILLING` | `off` closes the free top-up and the demo plan changes; `on` opens them (`0`/`1` and `no`/`yes` work too). Unset: open, except when `KINEFLARE_PUBLIC=1`. Any other value stops the start |
 | `KINEFLARE_API_RATE_LIMIT` | Requests per minute per API key, a whole number such as 60 (default 120). Any other value stops the server at start |
 | `SUPER_MODE` | `live` lets Supercomputer use the three keys below; they can cost money |
 | `ANTHROPIC_API_KEY`, `ORGO_API_KEY`, `COMPOSIO_API_KEY` | The agent's model, its cloud computer, and its app connections |
@@ -160,8 +164,9 @@ Everything is optional for local use. Put settings in `.env.local` (see `.env.ex
 
 For a server on the internet, follow **[`docs/production.md`](docs/production.md)**: the
 settings checklist, a `Dockerfile`, the https proxy in front, the health check
-(`/api/health`), backups of the data folder (`scripts/backup.mjs`), and what a public server
-with real generations can spend. Read [`SECURITY.md`](SECURITY.md) too.
+(`/api/health`), inviting and suspending people (`scripts/admin.mjs`), backups of the data folder
+(`scripts/backup.mjs`), and what a public server with real generations can spend. Read
+[`SECURITY.md`](SECURITY.md) too.
 
 To run the built app in the background on one machine (Linux or macOS):
 
@@ -178,13 +183,15 @@ put a proxy or tunnel on the same machine in front of it, or start it with `BIND
 
 - **Payments.** There is no payment processor. The demo top-up adds credits for free and says
   so; a public server keeps it closed (see `KINEFLARE_DEMO_BILLING`). Do not sell credits.
-- **Moderation.** Anyone can publish to the community feed; there is no report queue yet.
+- **Moderation.** Nothing checks a picture before it is published. Members can report a post, and
+  the operator reads reports and takes posts down with `scripts/admin.mjs`. On a public server
+  publishing is closed unless you open it.
+- **Terms and privacy.** The pages say what the code does. No lawyer has approved them yet
+  ([`docs/legal-review.md`](docs/legal-review.md)).
+- **Mail** has been tested against a stand-in, not with Resend itself.
 - **Supercomputer's live mode** can start cloud computers and connect outside apps, which can
-  cost money. It has had far less testing than the studios.
+  cost money. It has had far less testing than the studios, and a public server refuses it.
 - **Canvas** boards live in the browser only. **Horizon** is a preview page.
-- **Sample marketing.** The `LAUNCH-WEEK` offer ended on 2026-11-20 and hides itself (`promo`
-  in `src/content/site.ts` explains how to run a new one). The `-17%` badge is the yearly
-  price of the demo plans.
 
 Each page in `docs/api/` ends with an "Open improvements" list. Those are good first changes.
 
@@ -216,7 +223,7 @@ checks on every pull request (`.github/workflows/ci.yml`).
 | `migrations/` | The database tables, applied in order on first start |
 | `seed/demo/` | The demo content |
 | `docs/api/` | The API reference, one page per feature |
-| `docs/production.md`, `Dockerfile`, `scripts/backup.mjs` | Deploying, the container, backups |
+| `docs/production.md`, `Dockerfile`, `scripts/backup.mjs`, `scripts/admin.mjs` | Deploying, the container, backups, the operator's tool |
 | `docs/hermes-on-orgo.md` | Running Supercomputer on a Hermes agent |
 | `docs/ui/README.md`, `CONTRIBUTING.md` | How to build a screen, and how to build a feature |
 | `deploy/` | Scripts to run the built app in the background, and to join it to an agent |

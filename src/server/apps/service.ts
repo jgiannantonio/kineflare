@@ -169,7 +169,7 @@ export interface AppSummary {
   tags: string[];
   status: "available" | "soon";
   note: string | null;
-  badge: "new" | "trending" | null;
+  badge: "new" | "pick" | null;
   result: "image" | "video" | "audio";
   modelId: string | null;
   modelName: string | null;
@@ -360,6 +360,7 @@ export function runApp(user: User, id: string, body: Record<string, unknown>) {
     values: { ...app.values, ...member },
     inputs: bySlot,
     count,
+    consent: body.consent,
     surface: surfaceOf(app.id),
     meta: { appId: app.id, appRunId: runId },
   });

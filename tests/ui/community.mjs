@@ -16,7 +16,7 @@ const post = (path, body) =>
 
 async function signUp(name) {
   await b.evaluate(post("/api/auth/logout"));
-  const r = await b.evaluate(post("/api/auth/signup", { email: `${name.toLowerCase()}-${stamp}@example.com`, password: "password123", name }));
+  const r = await b.evaluate(post("/api/auth/signup", { email: `${name.toLowerCase()}-${stamp}@example.com`, password: "long-password-123", name }));
   if (r.status !== 200) throw new Error(`signup ${r.status}: ${JSON.stringify(r.body)}`);
   return r.body.user.handle;
 }

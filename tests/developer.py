@@ -465,6 +465,7 @@ else:
     s, out = api(KEY_A, "POST", "/v1/generations", {"modelId": "flux-schnell", "prompt": "the hook is on again"})
     on = out["generations"][0]["id"] if s == 201 else "x"
     check("webhooks: switched on again, new events arrive", wait_received(lambda i: i in about(on), 30), on)
+    wait_received(lambda i: sent() == 2, 10)  # sent beside the new event, so it may come in after it
     check("webhooks: the waiting retry is sent once it is on", sent() == 2, f"sent {sent()} times")
     check("webhooks: what finished while it was off is not replayed", state == "succeeded" and not about(off), f"{state} {len(about(off))}")
 

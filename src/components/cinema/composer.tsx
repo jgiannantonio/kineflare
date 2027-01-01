@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
+import { DemoNote } from "@/components/studio/sample";
 import { VendorGlyph } from "@/components/brand/logo";
 import { formatCredits, MAX_BATCH } from "@/config/economy";
 import { cinema } from "@/content/cinema";
@@ -444,6 +445,7 @@ export function CinemaComposer() {
           </div>
           <GenerateButton onGenerate={go} />
         </div>
+        <DemoNote className="px-3 pb-1 text-center" />
       </div>
     </div>
   );

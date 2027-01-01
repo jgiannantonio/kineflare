@@ -52,7 +52,10 @@ the session, refuse cross-site writes, and turn a thrown `ApiError` into one err
 `message` is shown to the member as written. Write it for them: short, plain, no jargon.
 Do not export `runtime` or `dynamic` from a route file. `context.params` is a Promise;
 the wrappers already await it and hand you `ctx.params`. Read JSON bodies with
-`readJson(req)`. Never trust a body: check every field's type and length yourself.
+`readJson(req)` and forms with `readForm(req, maxBytes)`: both look at the session or API key again
+once the body is in, because it may have ended meanwhile. If you wait for something else before you
+write (a password check, another server), call `recheck(user)` from `@/server/recheck` inside the
+transaction that writes. Never trust a body: check every field's type and length yourself.
 
 ```ts
 import { badRequest, notFound, readJson, route } from "@/server/http";

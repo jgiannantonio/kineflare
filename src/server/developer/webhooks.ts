@@ -3,11 +3,12 @@ import "server-only";
 import { createHmac, randomBytes } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
-import type { User } from "../auth";
+import { requireConfirmed, type User } from "../auth";
 import { assetsOfJobs } from "../assets";
 import { all, get, newId, parseJson, run, tx } from "../db";
 import { ApiError, badRequest, notFound } from "../errors";
 import { toJob, type JobRow } from "../jobs";
+import { recheck } from "../recheck";
 import { checkResolves, guardedLookup, isAllowedLocal, parseWebhookUrl, UrlRefused } from "./netguard";
 import { generationOut } from "./service";
 
@@ -133,12 +134,14 @@ export const getWebhook = (userId: string, id: string) => toWebhook(ownedWebhook
 
 export async function createWebhook(user: User, body: Record<string, unknown>): Promise<{ webhook: Webhook; secret: string }> {
   if (user.isGuest) throw new ApiError(403, "account_required", "Create a free account to use webhooks.");
+  requireConfirmed(user);
   const events = cleanEvents(body.events);
   const description = cleanDescription(body.description);
   const url = await checkedUrl(body.url);
   const id = newId("whk");
   const secret = newSecret();
   tx(() => {
+    recheck(user); // the address was looked up meanwhile
     const n = get<{ n: number }>("SELECT COUNT(*) AS n FROM dev_webhooks WHERE user_id = ?", user.id)!.n;
     if (n >= MAX_WEBHOOKS) throw new ApiError(409, "limit_reached", `You can have ${MAX_WEBHOOKS} endpoints. Delete one first.`);
     const now = Date.now();
@@ -158,19 +161,22 @@ export async function createWebhook(user: User, body: Record<string, unknown>): 
   return { webhook: getWebhook(user.id, id), secret };
 }
 
-export async function updateWebhook(userId: string, id: string, body: Record<string, unknown>): Promise<Webhook> {
-  ownedWebhook(userId, id);
+export async function updateWebhook(user: User, id: string, body: Record<string, unknown>): Promise<Webhook> {
+  ownedWebhook(user.id, id);
   const url = body.url !== undefined ? await checkedUrl(body.url) : undefined;
   const events = body.events !== undefined ? cleanEvents(body.events) : undefined;
   const description = body.description !== undefined ? cleanDescription(body.description) : undefined;
   if (body.enabled !== undefined && typeof body.enabled !== "boolean") throw badRequest("enabled must be true or false.");
-  if (url !== undefined) run("UPDATE dev_webhooks SET url = ? WHERE id = ?", url, id);
-  if (events !== undefined) run("UPDATE dev_webhooks SET events = ? WHERE id = ?", JSON.stringify(events), id);
-  if (description !== undefined) run("UPDATE dev_webhooks SET description = ? WHERE id = ?", description, id);
-  // `enabled = 0` in the WHERE: switching on an endpoint that is already on must not move its start.
-  if (body.enabled === true) run("UPDATE dev_webhooks SET enabled = 1, enabled_at = ? WHERE id = ? AND enabled = 0", Date.now(), id);
-  if (body.enabled === false) run("UPDATE dev_webhooks SET enabled = 0 WHERE id = ?", id);
-  return getWebhook(userId, id);
+  tx(() => {
+    recheck(user); // the address was looked up meanwhile
+    if (url !== undefined) run("UPDATE dev_webhooks SET url = ? WHERE id = ?", url, id);
+    if (events !== undefined) run("UPDATE dev_webhooks SET events = ? WHERE id = ?", JSON.stringify(events), id);
+    if (description !== undefined) run("UPDATE dev_webhooks SET description = ? WHERE id = ?", description, id);
+    // `enabled = 0` in the WHERE: switching on an endpoint that is already on must not move its start.
+    if (body.enabled === true) run("UPDATE dev_webhooks SET enabled = 1, enabled_at = ? WHERE id = ? AND enabled = 0", Date.now(), id);
+    if (body.enabled === false) run("UPDATE dev_webhooks SET enabled = 0 WHERE id = ?", id);
+  });
+  return getWebhook(user.id, id);
 }
 
 export function deleteWebhook(userId: string, id: string) {
@@ -346,6 +352,7 @@ function scan() {
   const rows = all<JobRow & { wid: string; wevents: string }>(
     `SELECT j.*, w.id AS wid, w.events AS wevents
        FROM jobs j JOIN dev_webhooks w ON w.user_id = j.user_id AND w.enabled = 1
+       JOIN users u ON u.id = j.user_id AND u.suspended_at IS NULL
       WHERE j.finished_at >= ? AND j.finished_at >= w.enabled_at AND j.status IN ('succeeded', 'failed', 'canceled')
       ORDER BY j.finished_at LIMIT 500`,
     mark,
@@ -411,8 +418,10 @@ function tick() {
   try {
     scan();
     // Deliveries of a switched-off endpoint stay pending and go out when it is switched on again.
+    // Nothing goes to a suspended member, whatever the switch says.
     const due = all<DeliveryRow>(
       `SELECT d.* FROM dev_webhook_deliveries d JOIN dev_webhooks w ON w.id = d.webhook_id AND w.enabled = 1
+         JOIN users u ON u.id = d.user_id AND u.suspended_at IS NULL
         WHERE d.status = 'pending' AND d.next_attempt_at <= ? ORDER BY d.next_attempt_at LIMIT 20`,
       Date.now(),
     );

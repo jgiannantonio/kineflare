@@ -48,7 +48,6 @@ export const cinema = {
     close: "Hide this card",
   },
   account: {
-    pricing: "Pricing",
     login: "Log in",
     join: "Create account",
     credits: "credits",

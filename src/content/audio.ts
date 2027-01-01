@@ -27,7 +27,7 @@ export const audioCopy = {
     scriptInfo: "Say what it should sound like. Turn Instrumental off to add a voice and words.",
     hero: {
       title: "Score your next idea",
-      lead: "Describe a sound and get a finished track in under a minute",
+      lead: "Describe a sound and get a finished track",
       cards: [
         { title: "Describe the sound", body: "Name a genre, a mood and the instruments you hear", art: "audio/music-describe" },
         { title: "Add words or keep it pure", body: "Write your own lyrics, or leave the track instrumental", art: "audio/music-lyrics" },

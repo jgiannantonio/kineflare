@@ -1,18 +1,17 @@
 "use client";
 
-import { ChevronRight, CircleHelp, Coins, Crown, Folder, Gift, LogOut, Settings, Sparkles, UserRound, BookOpen } from "lucide-react";
+import { ChevronRight, CircleHelp, Folder, Gift, LogOut, Settings, Sparkles, UserRound, BookOpen } from "lucide-react";
 import { Popover as P } from "radix-ui";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { PLANS, SIGNUP_CREDITS, formatCredits, planOf } from "@/config/economy";
+import { SIGNUP_CREDITS, formatCredits, planOf } from "@/config/economy";
 import { accountWords, navWords } from "@/content/shell";
 import { routes } from "@/content/site";
 import { errorMessage } from "@/lib/api";
 import { logOut, useSession } from "@/lib/session";
+import { useFriendLinks } from "@/lib/site";
 import { cn } from "@/ui";
 import { Avatar } from "./parts";
-
-const TOP_PLAN = Object.values(PLANS).reduce((a, b) => (b.priceUsd > a.priceUsd ? b : a));
 
 /** One dotted run of the credits meter. */
 function dots(color: string) {
@@ -32,28 +31,13 @@ function Row({ href, icon, children, onDone }: { href: string; icon: ReactNode; 
   );
 }
 
-function GetRow({ href, icon, label, onDone }: { href: string; icon: ReactNode; label: string; onDone?: () => void }) {
-  return (
-    <Link
-      href={href}
-      onClick={onDone}
-      className="group flex h-[41px] shrink-0 items-center gap-[10px] border-t border-[#FFFFFF14] text-sm leading-5 font-medium text-text-primary"
-    >
-      <span className="flex size-4 shrink-0 items-center justify-center text-brand">{icon}</span>
-      <span className="min-w-0 grow truncate">{label}</span>
-      <span className="flex h-[23px] w-[41px] shrink-0 items-center justify-center rounded-full bg-brand text-xs leading-4 font-semibold text-text-inverse transition-colors duration-150 group-hover:bg-brand-glow">
-        {accountWords.get}
-      </span>
-    </Link>
-  );
-}
-
 /**
- * Everything in the account menu, for a member: who they are, their credits, where to top up,
+ * Everything in the account menu, for a member: who they are, their credits
  * and the account pages. Used in the avatar popover and in the small-screen panel.
  */
 export function AccountPanel({ onDone }: { onDone?: () => void }) {
   const { member, balance } = useSession();
+  const friends = useFriendLinks();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (!member) return null;
@@ -114,13 +98,6 @@ export function AccountPanel({ onDone }: { onDone?: () => void }) {
           <div className="h-[5px] rounded-full" style={{ width: `${pct}%`, background: dots("#D1FE17") }} />
           <div className="h-[5px] grow rounded-full" style={{ background: dots("#FFFFFF1A") }} />
         </div>
-        <GetRow href={routes.wallet} icon={<Coins className="size-4" strokeWidth={1.5} aria-hidden />} label={accountWords.topUp} onDone={onDone} />
-        <GetRow
-          href={routes.pricing}
-          icon={<Crown className="size-4 fill-current" strokeWidth={1.5} aria-hidden />}
-          label={plan.id === TOP_PLAN.id ? accountWords.changePlan : accountWords.upgrade}
-          onDone={onDone}
-        />
       </section>
 
       <nav aria-label={navWords.account} className="flex flex-col pt-[2px]">
@@ -135,9 +112,11 @@ export function AccountPanel({ onDone }: { onDone?: () => void }) {
         <Row href={routes.library} icon={<Folder className="size-4" strokeWidth={1.5} aria-hidden />} onDone={onDone}>
           {accountWords.library}
         </Row>
-        <Row href={routes.invite} icon={<Gift className="size-4" strokeWidth={1.5} aria-hidden />} onDone={onDone}>
-          {accountWords.invite}
-        </Row>
+        {friends ? (
+          <Row href={routes.invite} icon={<Gift className="size-4" strokeWidth={1.5} aria-hidden />} onDone={onDone}>
+            {accountWords.invite}
+          </Row>
+        ) : null}
         <Row href={routes.whatsNew} icon={<Sparkles className="size-4" strokeWidth={1.5} aria-hidden />} onDone={onDone}>
           {accountWords.whatsNew}
         </Row>

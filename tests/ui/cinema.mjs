@@ -109,6 +109,7 @@ try {
       await b.click('[role="radio"]', "Video");
       await b.until(`(document.querySelector('[data-testid="composed-prompt"]')?.parentElement.textContent || "").includes("starts from")`, 8000, "animate note");
       await b.click("button", "Generate");
+      await b.agree();
       await b.until(`document.querySelectorAll('${takes}').length >= 2`, 20000, "a second take");
       await b.until(`document.querySelectorAll('${takes} video').length >= 1`, 60000, "a finished video");
       await b.sleep(400);
@@ -170,6 +171,7 @@ try {
       await b.until(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes("no still"))`, 8000, "quote");
       await b.shot("12-batch");
       await b.click('[role="dialog"] button', "Start");
+      await b.agree(); // Ada is in one of the shots
       await b.until(`document.querySelectorAll('${shotCards} img').length >= 2`, 60000, "stills for the shots");
     }],
     ["export offers JSON and CSV", async () => {
@@ -214,6 +216,7 @@ try {
       await b.click("textarea");
       await b.type(" [fail]");
       await b.key("Enter");
+      await b.agree();
       await b.until(`[...document.querySelectorAll('${takes}')].some((l) => l.dataset.status === "failed")`, 60000, "a failed take");
       await b.sleep(300);
       await b.shot("14-failed");

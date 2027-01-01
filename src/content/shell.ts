@@ -19,7 +19,6 @@ export type FeatureIcon =
   | "cinema"
   | "remix"
   | "shorts"
-  | "ads"
   | "speech"
   | "music"
   | "contests";
@@ -64,7 +63,6 @@ export const navMenus: Record<MenuId, MenuSpec> = {
       { label: "Create Video", blurb: "Shots from text, frames and references", href: routes.video, icon: "video" },
       { label: "Cinema Studio", blurb: "Direct a scene with camera and lens", href: routes.cinema, icon: "cinema" },
       { label: "Shorts", blurb: "Go from a script to a ready short", href: routes.shorts, icon: "shorts" },
-      { label: "Ads Studio", blurb: "Product videos and stills for a brand", href: routes.ads, icon: "ads" },
       { label: "Remix", blurb: "One clip in, many new versions out", href: routes.remix, icon: "remix" },
       { label: "Contests", blurb: "Make a film and enter this month's call", href: routes.contests, icon: "contests" },
       { label: "Canvas", blurb: "Lay out ideas and run them as a flow", href: routes.canvas, icon: "canvas" },
@@ -88,7 +86,7 @@ export const navMenus: Record<MenuId, MenuSpec> = {
 
 /** Small labels on a model row. */
 export const modelFlags = {
-  featured: "Top",
+  featured: "Pick",
   soon: "Soon",
   offline: "Offline",
 } as const;
@@ -97,15 +95,12 @@ export const navWords = {
   home: `${brand.name} home`,
   search: "Search",
   language: "Language",
-  languageNote: "More languages are on the way.",
+  languageNote: "English is the only language.",
   english: "English",
-  enterprise: "Enterprise",
   pricing: "Pricing",
-  upgrade: "Upgrade",
   login: "Login",
   join: "Get started",
   library: "Library",
-  invite: "Invite a friend, earn credits",
   account: "Your account",
   openMenu: "Open menu",
   closeMenu: "Close menu",
@@ -124,10 +119,6 @@ export const accountWords = {
   creditsHint: "Every generation spends credits. The price shows on the Generate button before you press it.",
   left: (amount: string) => `${amount} left`,
   meter: (pct: number) => `${pct}% of your monthly credits left`,
-  topUp: "Top up credits",
-  upgrade: "Upgrade plan",
-  changePlan: "Change plan",
-  get: "Get",
   viewProfile: "View profile",
   settings: "Manage account",
   library: "Your library",
@@ -145,12 +136,13 @@ export const accountWords = {
 
 export const footerWords = {
   legal: `© 2026 ${brand.name}.`,
-  rights: "All rights reserved.",
+  rights: "Open source, MIT licence.",
   links: [
     { label: "Guide", href: routes.guide },
     { label: "What's new", href: routes.whatsNew },
     { label: "API", href: routes.developer },
-    { label: "Enterprise", href: routes.enterprise },
     { label: "Pricing", href: routes.pricing },
+    { label: "Terms", href: routes.terms },
+    { label: "Privacy", href: routes.privacy },
   ],
 } as const;

@@ -4,6 +4,7 @@ import { ChevronLeft, CircleAlert, Download, Lock, Play, RotateCcw } from "lucid
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
+import { DemoNote, SampleMark } from "@/components/studio/sample";
 import { LoginDialog } from "@/components/entry/login-dialog";
 import { appCopy, appsCopy } from "@/content/apps";
 import { routes } from "@/content/site";
@@ -65,6 +66,7 @@ function Done({ job, asset }: { job: Job; asset: Asset }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={asset.posterUrl ?? asset.url} alt={`Made with ${job.modelName}`} loading="lazy" className="size-full object-cover" />
       )}
+      <SampleMark file={asset} over className="top-2 left-2 max-w-[calc(100%-52px)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-end p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <a href={`${asset.url}?download=1`} download aria-label={appCopy.download} title={appCopy.download} className={cn(overlayButton, "pointer-events-auto")}>
           <Download className="size-4" strokeWidth={1.5} aria-hidden />
@@ -227,7 +229,7 @@ export function AppRunner({ id }: { id: string }) {
       void setBalance(r.balance);
       await reloadRuns((d) => ({ runs: [r.run, ...(d?.runs ?? [])] }), { revalidate: true });
     } catch (e) {
-      const member = e instanceof ApiError && (e.status === 401 || e.status === 403) && e.code !== "forbidden";
+      const member = e instanceof ApiError && (e.status === 401 || e.status === 403) && !["forbidden", "email_unconfirmed", "suspended"].includes(e.code);
       setProblem({ message: errorMessage(e), member });
     } finally {
       setBusy(false);
@@ -372,6 +374,7 @@ export function AppRunner({ id }: { id: string }) {
             ) : null}
             {priceProblem && available ? <p className="text-xs leading-4 text-text-secondary">{priceProblem}</p> : null}
 
+            <DemoNote />
             <button
               type={signedOut ? "button" : "submit"}
               onClick={signedOut ? () => setLoginOpen(true) : undefined}

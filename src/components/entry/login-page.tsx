@@ -37,8 +37,8 @@ export function LoginPage({ mode: initial }: { mode: LoginMode }) {
               mode={mode}
               onModeChange={(m) => {
                 setMode(m);
-                const q = next ? `?next=${encodeURIComponent(next)}` : "";
-                window.history.replaceState(null, "", `${m === "join" ? routes.join : routes.login}${q}`);
+                // Keeps ?next= and an invitation code.
+                window.history.replaceState(null, "", `${m === "join" ? routes.join : routes.login}${window.location.search}`);
               }}
               next={next ?? routes.home}
               onDone={() => router.refresh()}

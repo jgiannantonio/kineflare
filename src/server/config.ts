@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { LegalFacts } from "@/content/legal";
+
 /**
  * Deployment settings that decide how open the app is. Read from the environment on every
  * call, so a test or a restart with new settings never sees a stale value.
@@ -45,7 +47,7 @@ function cookieFlagUnclear(): boolean {
 }
 
 /**
- * The sample billing: the free top-up button, demo plan changes and the sample promo codes.
+ * The sample billing: the free top-up button and demo plan changes.
  * `KINEFLARE_DEMO_BILLING=off` closes it and `=on` (or `1`) opens it. Left unset, it is open on
  * a private install and closed on a public one. The start-up check refuses any other value, so
  * the fallback to the default here only covers a value changed after start-up.
@@ -59,7 +61,7 @@ export function demoBillingOn(): boolean {
 
 /**
  * True when KINEFLARE_DEMO_BILLING holds something that is neither on nor off (a typo such as
- * `of`). Read as unset, that kept the free top-up and sample codes open on a private server
+ * `of`). Read as unset, that kept the free top-up open on a private server
  * whose operator asked to close them.
  */
 function demoBillingUnclear(): boolean {
@@ -80,6 +82,108 @@ export function demoSeedOn(): boolean {
 function demoSeedUnclear(): boolean {
   const v = process.env.KINEFLARE_DEMO_SEED;
   return word(v) !== "" && !on(v) && !off(v);
+}
+
+/**
+ * True when members may show their work to other people: posts, comments, contest entries,
+ * public files and profile pages. `KINEFLARE_PUBLISHING` is on or off. Left unset, it is closed
+ * on a public server and open on a private one. The rules that follow from it live in
+ * `visibility.ts`.
+ */
+export function publishingOn(): boolean {
+  const v = process.env.KINEFLARE_PUBLISHING;
+  if (off(v)) return false;
+  if (on(v)) return true;
+  return !isPublicDeployment();
+}
+
+/** True when KINEFLARE_PUBLISHING holds something that is neither on nor off (a typo such as `of`). */
+function publishingUnclear(): boolean {
+  const v = process.env.KINEFLARE_PUBLISHING;
+  return word(v) !== "" && !on(v) && !off(v);
+}
+
+/** Where people can write to whoever runs this server, or null when it is not set. */
+export function contactEmail(): string | null {
+  return process.env.KINEFLARE_CONTACT_EMAIL?.trim() || null;
+}
+
+/** The person or company that runs this server, or null when it is not set. Named on /terms and /privacy. */
+export function operatorName(): string | null {
+  return process.env.KINEFLARE_OPERATOR?.trim() || null;
+}
+
+/** Supercomputer's chat, computers and connected apps are real. A public server refuses to start like that. */
+const superLive = () => process.env.SUPER_MODE === "live" || word(process.env.SUPER_ENGINE) === "hermes";
+
+/** What /terms and /privacy need to know about this server. */
+export function legalFacts(): LegalFacts {
+  return {
+    operator: operatorName(),
+    contact: contactEmail(),
+    live: liveGenerations(),
+    chatLive: superLive(),
+    publishing: publishingOn(),
+    inviteOnly: signupMode() === "invite",
+    mail: mailOn(),
+  };
+}
+
+const RESEND = "https://api.resend.com/emails";
+
+export interface MailSettings {
+  key: string;
+  from: string;
+  url: string;
+}
+
+/**
+ * How this server sends mail about accounts, or null when it sends none. It takes both
+ * `KINEFLARE_MAIL_KEY` (a Resend API key) and `KINEFLARE_MAIL_FROM` (the sender). The start-up
+ * check refuses one without the other. `KINEFLARE_MAIL_URL` points the tests at a stand-in.
+ */
+export function mailSettings(): MailSettings | null {
+  const key = process.env.KINEFLARE_MAIL_KEY?.trim();
+  const from = process.env.KINEFLARE_MAIL_FROM?.trim();
+  return key && from ? { key, from, url: process.env.KINEFLARE_MAIL_URL?.trim() || RESEND } : null;
+}
+
+/** True when this server sends mail, and so asks people to confirm their address. */
+export const mailOn = () => mailSettings() !== null;
+
+/** What is wrong with the mail settings, or null. Never repeats the key. */
+function mailProblem(): string | null {
+  const key = process.env.KINEFLARE_MAIL_KEY?.trim();
+  const from = process.env.KINEFLARE_MAIL_FROM?.trim();
+  if (!key && !from) return null;
+  if (!key || !from) return "KINEFLARE_MAIL_KEY and KINEFLARE_MAIL_FROM belong together: set both to send mail, or neither.";
+  if (!/^(?:[^<>\r\n]+<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(from)) {
+    return "KINEFLARE_MAIL_FROM must be an address, such as hello@example.com or Kineflare <hello@example.com>.";
+  }
+  try {
+    new URL(process.env.KINEFLARE_ORIGIN?.trim() ?? "");
+  } catch {
+    return "KINEFLARE_ORIGIN must be set to this server's address when it sends mail, because the links in the mail start with it.";
+  }
+  const url = process.env.KINEFLARE_MAIL_URL?.trim();
+  if (url && !/^(?:https:\/\/|http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/)/.test(url)) return "KINEFLARE_MAIL_URL must start with https://, or name this machine.";
+  return null;
+}
+
+/**
+ * Who may make an account. `KINEFLARE_SIGNUP` is open (anyone, guests too) or invite (one
+ * account per invitation code, no guests). Left unset, a server that is public and makes real
+ * generations is by invitation, and every other server is open.
+ */
+export function signupMode(): "open" | "invite" {
+  const v = word(process.env.KINEFLARE_SIGNUP);
+  if (v === "open" || v === "invite") return v;
+  return isPublicDeployment() && liveGenerations() ? "invite" : "open";
+}
+
+/** True when KINEFLARE_SIGNUP holds something that is neither open nor invite. */
+function signupUnclear(): boolean {
+  return !["", "open", "invite"].includes(word(process.env.KINEFLARE_SIGNUP));
 }
 
 /** What `TREG_DAILY_BUDGET_USD` falls back to when it is not set. */
@@ -103,6 +207,25 @@ function budgetUnclear(): boolean {
   if (!raw) return false;
   const usd = Number(raw);
   return !Number.isFinite(usd) || usd < 0;
+}
+
+/**
+ * The most one account may spend on the paid gateway in 24 hours, in US dollars, or null for no
+ * such cap. A public live server refuses to start without one. As with the server's budget, a
+ * value that is not a number of dollars counts as 0, never as no cap.
+ */
+export function accountDailyUsd(): number | null {
+  const raw = process.env.KINEFLARE_ACCOUNT_DAILY_USD?.trim();
+  if (!raw) return null;
+  return accountCapUnclear() ? 0 : Number(raw);
+}
+
+/** True when KINEFLARE_ACCOUNT_DAILY_USD is set to something that is not a positive number of dollars. */
+function accountCapUnclear(): boolean {
+  const raw = process.env.KINEFLARE_ACCOUNT_DAILY_USD?.trim();
+  if (!raw) return false;
+  const usd = Number(raw);
+  return !Number.isFinite(usd) || usd <= 0;
 }
 
 /** What `KINEFLARE_API_RATE_LIMIT` falls back to when it is not set. */
@@ -166,21 +289,29 @@ export function publicConfigProblems(): string[] {
   if (!origin) problems.push("KINEFLARE_ORIGIN must be the public https address, for example https://kineflare.example.com.");
   else if (origin.protocol !== "https:") problems.push("KINEFLARE_ORIGIN must start with https:// on a public server.");
   if (!cookieSecure()) problems.push("COOKIE_SECURE must be 1 on a public server, so the session cookie only travels over https.");
+  if (!operatorName()) problems.push("KINEFLARE_OPERATOR must name the person or company that runs this server. The terms and the privacy page show it.");
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contactEmail() ?? "")) problems.push("KINEFLARE_CONTACT_EMAIL must be the address people can write to, for example help@example.com.");
   if (liveGenerations()) {
+    if (signupMode() === "open") problems.push("KINEFLARE_SIGNUP must be invite, or unset, when a public server makes real generations. Open sign-up would let anyone spend the budget.");
     const budget = Number(process.env.TREG_DAILY_BUDGET_USD);
     if (!process.env.TREG_DAILY_BUDGET_USD?.trim() || !Number.isFinite(budget) || budget <= 0) {
       problems.push("TREG_DAILY_BUDGET_USD must be set to a positive number of dollars when real generations are on.");
     }
+    if (accountDailyUsd() === null) problems.push("KINEFLARE_ACCOUNT_DAILY_USD must be set to a positive number of dollars when real generations are on: the most one account may spend in 24 hours.");
+  }
+  // These charge by the token or by the hour, outside the two caps, so nothing here could stop them.
+  if (superLive()) {
+    problems.push("SUPER_MODE=live and SUPER_ENGINE=hermes must be off on a public server. The chat model, cloud computers and connected apps cost money that the daily caps do not count. Supercomputer still makes pictures, video and sound without them.");
   }
   return problems;
 }
 
 /**
  * Called once at start-up. A public server with unsafe settings stops here with a list of what
- * to fix, instead of serving people with them. So does any live server whose daily budget is
- * not a number, and any server whose COOKIE_SECURE is neither yes nor no, whose TREG_MODE is
- * neither mock nor live, whose KINEFLARE_DEMO_BILLING is neither on nor off, or whose
- * KINEFLARE_DEMO_SEED is neither yes nor no.
+ * to fix, instead of serving people with them. So does any live server whose daily budget
+ * or account cap is not a number, and any server whose COOKIE_SECURE is neither yes nor no, whose TREG_MODE is
+ * neither mock nor live, whose KINEFLARE_DEMO_BILLING or KINEFLARE_PUBLISHING is neither on nor
+ * off, whose KINEFLARE_SIGNUP is neither open nor invite, or whose KINEFLARE_DEMO_SEED is neither yes nor no.
  */
 export function enforcePublicConfig(): void {
   // Checked on every server: with a token set, a misspelt mode once meant real, paid generations.
@@ -191,6 +322,10 @@ export function enforcePublicConfig(): void {
   // Checked on every live server, public or not: a cap the server cannot read is no cap at all.
   if (liveGenerations() && budgetUnclear()) {
     console.error("[boot] TREG_DAILY_BUDGET_USD must be a number of US dollars, such as 5 (no currency sign or unit). Leave it unset for the default of 10.");
+    process.exit(1);
+  }
+  if (liveGenerations() && accountCapUnclear()) {
+    console.error("[boot] KINEFLARE_ACCOUNT_DAILY_USD must be a positive number of US dollars, such as 1 (no currency sign or unit). Leave it unset for no cap on each account, which only a private server may do.");
     process.exit(1);
   }
   // Also checked on every server: read as "no", a typo would send the session cookie over http.
@@ -205,12 +340,28 @@ export function enforcePublicConfig(): void {
   }
   // Also checked on every server: read as unset, a typo could leave the free credits open.
   if (demoBillingUnclear()) {
-    console.error("[boot] KINEFLARE_DEMO_BILLING must be off (no free top-up, demo plan changes or sample codes) or on (open them). Leave it unset to open them only when KINEFLARE_PUBLIC is not set.");
+    console.error("[boot] KINEFLARE_DEMO_BILLING must be off (no free top-up or demo plan changes) or on (open them). Leave it unset to open them only when KINEFLARE_PUBLIC is not set.");
     process.exit(1);
   }
   // Also checked on every server: read as "no", a typo would leave a new install without its demo content.
   if (demoSeedUnclear()) {
     console.error("[boot] KINEFLARE_DEMO_SEED must be 1 (add the demo accounts and posts to a new data folder) or 0 (leave it empty).");
+    process.exit(1);
+  }
+  // Also checked on every server: read as unset, a typo could let everyone in.
+  if (signupUnclear()) {
+    console.error("[boot] KINEFLARE_SIGNUP must be open (anyone may make an account) or invite (only with an invitation code).");
+    process.exit(1);
+  }
+  // Also checked on every server: read as unset, a typo could leave publishing open to everyone.
+  if (publishingUnclear()) {
+    console.error("[boot] KINEFLARE_PUBLISHING must be off (what members make stays private to them) or on (they may publish it). Leave it unset to open it only when KINEFLARE_PUBLIC is not set.");
+    process.exit(1);
+  }
+  // Also checked on every server: half a mail setting would leave people waiting for a link.
+  const mail = mailProblem();
+  if (mail) {
+    console.error(`[boot] ${mail}`);
     process.exit(1);
   }
   const problems = publicConfigProblems();
@@ -230,6 +381,9 @@ export function configSummary(): string {
     `secure-cookie=${cookieSecure() ? "yes" : "no"}`,
     `super=${process.env.SUPER_MODE === "live" ? "live" : "mock"}`,
     `api-rate-limit=${apiRateLimit()}`,
+    `publishing=${publishingOn() ? "on" : "off"}`,
+    `signup=${signupMode()}`,
+    `mail=${mailOn() ? "on" : "off"}`,
   ];
   return parts.join(" ");
 }

@@ -1,7 +1,7 @@
 # Account, plans and billing API
 
 Everything about a member's own account: profile, sign-in details, sessions, plans, receipts,
-usage numbers, promo codes, invites and preferences. This page is written for the people
+usage numbers, invites and preferences. This page is written for the people
 building the screens. You should not need the code.
 
 ## Ground rules
@@ -30,10 +30,11 @@ building the screens. You should not need the code.
 
 ```json
 { "id": "usr_…", "email": "ada@example.com", "handle": "ada", "name": "Ada Maker", "isGuest": false,
-  "plan": "plus", "avatarUrl": "/api/assets/ast_…/file", "bio": "I make short films.", "createdAt": 1794562307000 }
+  "pendingEmail": null, "plan": "plus", "avatarUrl": "/api/assets/ast_…/file", "bio": "I make short films.", "createdAt": 1794562307000 }
 ```
 
-`email` is `null` for guests. `avatarUrl` is `null` when there is no picture.
+`email` is `null` for guests, and for a member who has not confirmed an address yet.
+`pendingEmail` is an address waiting for the link sent to it. `avatarUrl` is `null` when there is no picture.
 
 **PlanCard**:
 
@@ -41,7 +42,7 @@ building the screens. You should not need the code.
 { "id": "plus", "name": "Plus", "tagline": "For steady weekly making.", "rank": 1,
   "priceMonthCents": 1900, "priceYearCents": 19000, "priceYearPerMonthCents": 1583, "yearlySavingPercent": 17,
   "monthlyCredits": 400, "concurrency": 6,
-  "features": ["Fresh credits every month", "More jobs running at once", "Commercial use", "Top up any time"],
+  "features": ["Fresh credits every month", "More jobs running at once", "Unused credits stay in your balance"],
   "highlight": null }
 ```
 
@@ -50,7 +51,7 @@ building the screens. You should not need the code.
 - `monthlyCredits` is in **whole credits** (not millicredits) and is the same on both intervals:
   a yearly plan still gets its credits month by month.
 - `concurrency`: jobs that may be queued or running at once.
-- `highlight`: a short badge ("Most chosen") or `null`.
+- `highlight`: a short badge ("Lowest price per credit") or `null`.
 
 **Subscription**:
 
@@ -89,9 +90,11 @@ Everything a settings screen needs, in one read.
 
 ```json
 { "user": { "...": "User" }, "balance": 549900, "subscription": { "...": "Subscription" },
-  "preferences": { "...": "Preferences" }, "hasPassword": true }
+  "preferences": { "...": "Preferences" }, "hasPassword": true,
+  "access": { "keys": 1, "webhooks": 0 } }
 ```
 
+`access` counts the API keys and webhooks that are on: they work without the password.
 `hasPassword` is `false` for guests: hide the password and email forms and show "Create an
 account" instead.
 
@@ -137,17 +140,33 @@ The member's own current handle counts as available.
 
 Errors: `400` invalid email or missing password, `403 wrong_password`, `409 email_taken`,
 `409 already_current`, `409 guest_account` (guests must create an account first),
-`429 rate_limited` (10 an hour). There is no email verification step (there is no mail sender).
+`429 too_many_attempts` (10 wrong passwords in 15 minutes, shared by every password check here).
+
+Where the server sends mail, the new address waits in `user.pendingEmail` and counts once the
+link sent to it is used; the address in use is told. `409 email_taken` is then never answered:
+the owner of a taken address gets a mail instead.
+
+### `POST /api/account/email/resend` and `DELETE /api/account/email`
+
+Send the link again (`{ "sent": true }`), or forget the waiting address
+(`{ "user": User }`).
+
+An account gets 5 confirmation mails an hour, the first one included, and so does one client
+address for one email address. After that both routes answer `429 too_many_attempts` and change nothing.
 
 ### `POST /api/account/password`
 
-`{ "currentPassword": "…", "newPassword": "…" }` → `200 { "changed": true, "signedOut": 1 }`
+`{ "currentPassword": "…", "newPassword": "…", "endKeys"?: true }`
+→ `200 { "changed": true, "signedOut": 1, "keysLeft": 0, "webhooksLeft": 0 }`
 
-The new password needs 8 to 200 characters and must differ from the current one. Changing the
-password signs out every **other** session; `signedOut` says how many. This device stays signed in.
+The new password needs 10 to 200 characters, must not be a common one and must differ from the
+current one. Changing the password signs out every **other** session; `signedOut` says how many.
+This device stays signed in, with a new token. API keys and webhooks go on working unless `endKeys`
+is `true`, which revokes the keys for good and switches the webhooks off; `keysLeft` and
+`webhooksLeft` say what still works. The owner is told by mail where mail is on.
 
 Errors: `400` (too short / same as before / missing), `403 wrong_password`,
-`409 guest_account`, `429 rate_limited`.
+`409 guest_account`, `429 too_many_attempts`.
 
 ## Sessions
 
@@ -175,7 +194,19 @@ use `POST /api/auth/logout` instead).
 
 ### `DELETE /api/account/sessions`
 
-Signs out every session except this one. → `200 { "signedOut": 2 }`.
+Signs out every session except this one. With `?all=1` this one too. → `200 { "signedOut": 2 }`.
+
+A session ends 30 days after it began, or after 14 days without use.
+
+## Download everything
+
+### `POST /api/account/export`
+
+`{ "password": "…" }` (guests send nothing) → `200 { "url": "/api/account/export?code=…" }`. Open
+the `url` in the same browser within five minutes; it works once. It answers a zip with
+`data.json` (the member's rows from every table, without hashes or keys) and their files.
+
+Errors: `403 wrong_password`, `429 too_many_attempts`, and `410 link_expired` from the `url`.
 
 ## Delete the account
 
@@ -189,7 +220,7 @@ Guests send only `confirm`. Have the member type `DELETE` into a box and send wh
 → `200 { "deleted": true }` and the session cookie is cleared. Then send them to the home page.
 
 Removes the member and all their data: sessions, credits and history, jobs, folders, library
-files (rows and files on disk), subscription, receipts, codes, invites and preferences.
+files (rows, and files on disk; one that will not go is logged and tried again), subscription, receipts, codes, invites and preferences.
 Credits are not refunded. This cannot be undone; say so on the screen.
 
 Errors: `400` (no `DELETE`), `400`/`403 wrong_password`, `500 delete_failed` (nothing was removed),
@@ -332,23 +363,8 @@ Renewals have descriptions starting with "Renewal:". There are no downloadable i
 - `perKind` (`image | video | audio | music`) and `perModel` are sorted by `spent`, largest
   first. Good for a stacked bar or a list with percentages.
 - `totals.generations` counts succeeded jobs, `totals.failed` failed jobs, in the range.
-  `granted` covers sign-up, plan, promo and invite credits; `toppedUp` covers wallet top-ups.
-
-## Promo codes
-
-### `POST /api/billing/promo`
-
-`{ "code": "hello-kineflare" }` (case and surrounding spaces do not matter)
-→ `200 { "code": "HELLO-KINEFLARE", "credits": 25000, "balance": 2174900 }`
-
-Each code works once per member. Errors: `400` (empty), `404 invalid_code`,
-`409 already_redeemed`, `410 code_expired`, `410 code_used_up`, `429 rate_limited` (20 an hour).
-
-Codes that exist out of the box: `HELLO-KINEFLARE` (25 credits, no limit) and `STUDIO-100`
-(100 credits, first 1000 members). They are sample content: while the demo billing is closed
-they answer `404 invalid_code` like an unknown code (so does the ended `LAUNCH-WEEK`). Codes
-an operator adds are not affected. New codes are rows in `account_promo_codes`; there is no
-admin API for them yet.
+  `granted` covers sign-up, plan and invite credits (and promo codes from before they were
+  removed); `toppedUp` covers wallet top-ups.
 
 ## Invites
 
@@ -360,8 +376,8 @@ admin API for them yet.
 ```
 
 - `code` is made on first request and never changes. `path` is a suggestion for the share link:
-  build the full link with the site origin. The screen that reads `?ref=` must call claim after
-  the invited person has created an account.
+  build the full link with the site origin. `/join` sends `ref` along with the sign-up, which
+  pays both sides by itself. Claiming by hand is for people who were told a code.
 - `creditsEach`: what both sides get (millicredits). `invited`: members who claimed this code and
   still have an account. `creditsEarned`: what the inviter was paid for invites, from the ledger.
   The inviter is paid for at most `limit` invites, ever: a friend who deletes their account lowers
@@ -413,14 +429,14 @@ Other features may read these server-side with `getPreferences(userId)` from
 | `account_subscriptions` | one row per member who ever had a paid plan: plan, interval, `status` (`active`/`ended`), period, cancel flag, pending change |
 | `account_receipts` | one row per demo charge (provider, amount in cents, period) |
 | `account_credit_grants` | one row per granted monthly credit window; its primary key `(user_id, window_start)` makes the grant happen once |
-| `account_promo_codes` | promo codes, credits, use limits, expiry; seeded with two demo codes |
-| `account_promo_redemptions` | who used which code; primary key makes it once per member |
+| `account_promo_codes` | no longer used: the old codes, switched off by migration 200 |
+| `account_promo_redemptions` | no longer written: who used which code, kept so old credits stay explained |
 | `account_referral_codes` | each member's invite code |
 | `account_referrals` | one row per invited member (`invitee_id` primary key = once) |
 | `account_prefs` | per-member key/value settings, value as JSON |
 
 All rows are removed with the member (`ON DELETE CASCADE`), except `account_referrals.inviter_id`,
-which has no foreign key so an invitee cannot be invited twice after their inviter leaves.
+which is emptied instead, so an invitee cannot be invited twice after their inviter leaves.
 
 The module also updates these core `users` columns: `name`, `handle`, `bio`,
 `avatar_asset_id`, `email`, `password_hash`, `plan`.

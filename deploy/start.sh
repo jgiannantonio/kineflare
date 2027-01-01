@@ -34,6 +34,13 @@ if [ ! -d "$APP_DIR/.next" ]; then echo "not built yet: run npm ci && npm run bu
 mkdir -p "$RUN_DIR"
 "$DEPLOY_DIR/stop.sh" > /dev/null 2>&1 || true
 
+# Whatever answers on the port now is not ours, and would be taken for it below.
+case "$BIND" in 0.0.0.0|::|'[::]') host=127.0.0.1 ;; *:*) host="[$BIND]" ;; *) host="$BIND" ;; esac
+if curl -s -o /dev/null -m 2 "http://$host:$PORT/"; then
+  echo "not started: another server already answers on http://$host:$PORT. Stop it, or set PORT to a free one."
+  exit 1
+fi
+
 # A clean environment: the only keys the server can see are the ones in .env.local and the
 # files named below. SUPER_MODE stays mock unless deploy/run/env says otherwise, so
 # Supercomputer cannot start cloud computers or connect outside apps by accident.
@@ -78,8 +85,8 @@ detach nohup env -i "${vars[@]}" node node_modules/next/dist/bin/next start -H "
 pid=$!
 echo "$pid" > "$RUN_DIR/server.pid"
 
-# Say "started" only once the server answers, so a failed start is never reported as running.
-case "$BIND" in 0.0.0.0|::|'[::]') host=127.0.0.1 ;; *:*) host="[$BIND]" ;; *) host="$BIND" ;; esac
+# Say "started" only once the server answers and its database opens, so a failed start is never
+# reported as running.
 for _ in $(seq 1 120); do
   if ! kill -0 "$pid" 2> /dev/null; then
     rm -f "$RUN_DIR/server.pid"
@@ -87,9 +94,14 @@ for _ in $(seq 1 120); do
     tail -n 20 "$RUN_DIR/server.log"
     exit 1
   fi
-  if curl -s -o /dev/null -m 2 "http://$host:$PORT/api/auth/me"; then
+  code="$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://$host:$PORT/api/health" || true)"
+  if [ "$code" = 200 ]; then
     echo "started, pid $pid, http://$host:$PORT, mode ${1:-live}, chat engine: $engine"
     exit 0
+  elif [ "$code" != 000 ]; then
+    echo "pid $pid is running but answers with an error ($code). deploy/stop.sh ends it. The end of $RUN_DIR/server.log:"
+    tail -n 20 "$RUN_DIR/server.log"
+    exit 1
   fi
   sleep 0.5
 done

@@ -356,7 +356,7 @@ const minimaxModels: ModelDef[] = [
   h3({ id: "minimax-h3", model: "MiniMax-H3", name: "Hailuo H3", tagline: "MiniMax's newest model, sharp up to 2K.", badges: ["2K"], sizes: ["768P", "2K"], defaultSize: "768P", minSeconds: 4 }),
   h3({ id: "minimax-h3-max", model: "MiniMax-H3-Max", name: "Hailuo H3 Max", tagline: "The most capable Hailuo, tuned for motion and physics.", sizes: ["480P", "768P"], defaultSize: "768P", minSeconds: 5 }),
   hailuo({ id: "hailuo-2.3", model: "MiniMax-Hailuo-2.3", name: "Hailuo 2.3", tagline: "Expressive characters and stylised motion.", text: true, draft: false }),
-  hailuo({ id: "hailuo-2.3-fast", model: "MiniMax-Hailuo-2.3-Fast", name: "Hailuo 2.3 Fast", tagline: "Animates a start frame quickly and cheaply.", badges: ["Fast"], text: false, draft: false }),
+  hailuo({ id: "hailuo-2.3-fast", model: "MiniMax-Hailuo-2.3-Fast", name: "Hailuo 2.3 Fast", tagline: "Animates a start frame at a low price.", badges: ["Fast"], text: false, draft: false }),
   hailuo({ id: "hailuo-02", model: "MiniMax-Hailuo-02", name: "Hailuo 02", tagline: "Solid physics, with a low-cost 512p draft size.", badges: ["Budget"], text: true, draft: true }),
 ];
 

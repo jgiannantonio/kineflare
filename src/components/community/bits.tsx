@@ -68,11 +68,12 @@ export function ErrorLine({ error, onRetry, className }: { error: unknown; onRet
   );
 }
 
-/** One line on what belongs here, and one button. */
-export function EmptyState({ text, action, className }: { text: string; action?: ReactNode; className?: string }) {
+/** One line on what belongs here, and one button. `page` when it is all the page has to say: the line is then its heading. */
+export function EmptyState({ text, action, className, page }: { text: string; action?: ReactNode; className?: string; page?: boolean }) {
+  const Line = page ? "h1" : "p";
   return (
     <div className={cn("flex flex-col items-center justify-center gap-4 rounded-2xl border border-border-subtle px-6 py-16 text-center", className)}>
-      <p className="max-w-[420px] text-sm leading-5 text-text-secondary">{text}</p>
+      <Line className="max-w-[420px] text-sm leading-5 text-text-secondary">{text}</Line>
       {action}
     </div>
   );

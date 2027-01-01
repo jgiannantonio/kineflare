@@ -18,7 +18,7 @@ export const templateApps: AppDef[] = [
     template: "A {{style}} event poster. Large headline text reading \"{{title}}\". {{?details}}Smaller text reading \"{{details}}\".{{/details}} Main colour {{main}}. Clean, legible lettering.",
   }),
   app({
-    id: "thumbnail", name: "Video thumbnail", category: "template", badge: "trending",
+    id: "thumbnail", name: "Video thumbnail", category: "template", badge: "pick",
     pitch: "A bold thumbnail with a headline and, if you like, your face.",
     tags: ["youtube", "text", "social"], modelId: LAYOUT, values: { aspect: "16:9", quality: "medium", background: "auto" },
     inputs: [input("face", "Your photo", "refs", { min: 0, hint: "Optional. Put yourself on the thumbnail." })],

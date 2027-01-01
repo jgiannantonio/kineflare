@@ -1,9 +1,9 @@
 import "server-only";
 
-import fs from "node:fs";
-import { assetFile, toAsset, type Asset, type AssetRow } from "@/server/assets";
+import { toAsset, type Asset, type AssetRow } from "@/server/assets";
 import { all, get, run, tx } from "@/server/db";
 import { notFound } from "@/server/errors";
+import { removeFilesLater } from "@/server/removals";
 import { decodeCursor, encodeCursor, idList, marks, TRASH_MS } from "./common";
 import { requireLive } from "./folders";
 
@@ -81,7 +81,7 @@ export function restoreAll(userId: string): { restored: number } {
 
 /**
  * Deletes files for good: from the trash, or straight from the library. All or nothing.
- * Disk files are removed after the rows commit, so a failed call never loses a file.
+ * Disk files go after the rows commit (`removals.ts`), so a failed call never loses a file.
  */
 export function purgeAssets(userId: string, rawIds: unknown): { deleted: number } {
   const ids = idList(rawIds);
@@ -99,18 +99,16 @@ export function purgeAssets(userId: string, rawIds: unknown): { deleted: number 
     }
     return forget(userId, rows);
   });
-  removeFiles(rows);
   return { deleted: rows.length };
 }
 
 /** Deletes everything in the trash for good. */
 export function emptyTrash(userId: string): { deleted: number } {
   const rows = tx(() => forget(userId, all<AssetRow>("SELECT a.* FROM assets a JOIN library_trash t ON t.asset_id = a.id WHERE t.user_id = ? AND a.user_id = ?", userId, userId)));
-  removeFiles(rows);
   return { deleted: rows.length };
 }
 
-/** Deletes trash older than 30 days. Called lazily whenever the member's trash or library summary is read. */
+/** Deletes trash older than 30 days. Called when the member's trash or library summary is read, and for everybody every hour (`expiry.ts`). */
 export function expireTrash(userId: string, now = Date.now()): number {
   const rows = tx(() =>
     forget(
@@ -123,11 +121,10 @@ export function expireTrash(userId: string, now = Date.now()): number {
       ),
     ),
   );
-  removeFiles(rows);
   return rows.length;
 }
 
-/** Marks rows deleted for good, inside the caller's transaction. */
+/** Marks rows deleted for good and lists their files for removal, inside the caller's transaction. */
 function forget(userId: string, rows: AssetRow[]): AssetRow[] {
   if (rows.length === 0) return rows;
   const ids = rows.map((r) => r.id);
@@ -143,20 +140,8 @@ function forget(userId: string, rows: AssetRow[]): AssetRow[] {
     run(`DELETE FROM library_trash WHERE user_id = ? AND asset_id IN (${marks(part.length)})`, userId, ...part);
     run(`DELETE FROM element_assets WHERE asset_id IN (${marks(part.length)})`, ...part);
   }
+  removeFilesLater(rows.flatMap((r) => [r.path, r.poster_path]));
   return rows;
-}
-
-function removeFiles(rows: AssetRow[]) {
-  for (const row of rows) {
-    for (const rel of [row.path, row.poster_path]) {
-      if (!rel) continue;
-      try {
-        fs.rm(assetFile({ ...row, path: rel }), { force: true }, () => {});
-      } catch {
-        /* a path outside the data folder is never touched */
-      }
-    }
-  }
 }
 
 export interface TrashPage {

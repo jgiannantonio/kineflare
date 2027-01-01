@@ -3,6 +3,7 @@
 import { Heart, Info, LayoutGrid, ListFilter, Search, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import useSWRInfinite from "swr/infinite";
+import { SampleMark } from "@/components/studio/sample";
 import { library } from "@/content/library";
 import { routes } from "@/content/site";
 import { errorMessage, fetcher } from "@/lib/api";
@@ -398,6 +399,7 @@ function Tile({
         className="absolute inset-0 z-[1] outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset"
       />
       <AssetMedia asset={asset} active={hot} />
+      <SampleMark file={asset} over short className="bottom-2 left-2" />
       <div
         className={cn(
           "pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-[#00000066] via-transparent to-transparent opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100",

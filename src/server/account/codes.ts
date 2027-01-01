@@ -2,13 +2,12 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import { MILLI } from "@/config/economy";
-import type { User } from "@/server/auth";
-import { demoBillingOn } from "@/server/config";
+import { requireConfirmed, unconfirmed, type User } from "@/server/auth";
 import { grant } from "@/server/credits";
 import { get, run, tx } from "@/server/db";
 import { ApiError, badRequest } from "@/server/errors";
 
-/** Promo codes and invite links. Each pays out once per member. */
+/** Invite links. Each pays out once per member. */
 
 /** Credits each side gets when an invite is claimed. Whole credits. */
 export const REFERRAL_CREDITS = 50;
@@ -23,40 +22,6 @@ function cleanCode(raw: unknown, what: string): string {
   if (!code) throw badRequest(`Enter ${what}.`);
   if (code.length > 40 || !/^[A-Z0-9-]+$/.test(code)) throw new ApiError(404, "invalid_code", "That code does not exist.");
   return code;
-}
-
-/**
- * The codes the migrations seed as sample content. They hand out free credits to anyone who
- * reads the README, so they only work while the demo billing is open (see `demoBillingOn`).
- * Codes an operator adds to `account_promo_codes` are not affected.
- */
-const SAMPLE_CODES = new Set(["HELLO-KINEFLARE", "STUDIO-100", "LAUNCH-WEEK"]);
-
-interface PromoRow {
-  code: string;
-  credits: number;
-  max_uses: number | null;
-  uses: number;
-  expires_at: number | null;
-  active: number;
-}
-
-export function redeemPromo(userId: string, raw: unknown): { code: string; credits: number } {
-  const code = cleanCode(raw, "a code");
-  if (SAMPLE_CODES.has(code) && !demoBillingOn()) throw new ApiError(404, "invalid_code", "That code does not exist.");
-  return tx(() => {
-    const promo = get<PromoRow>("SELECT * FROM account_promo_codes WHERE code = ?", code);
-    if (!promo || !promo.active) throw new ApiError(404, "invalid_code", "That code does not exist.");
-    if (promo.expires_at !== null && promo.expires_at <= Date.now()) throw new ApiError(410, "code_expired", "That code has expired.");
-    if (get("SELECT 1 FROM account_promo_redemptions WHERE user_id = ? AND code = ?", userId, code)) {
-      throw new ApiError(409, "already_redeemed", "You have already used this code.");
-    }
-    if (promo.max_uses !== null && promo.uses >= promo.max_uses) throw new ApiError(410, "code_used_up", "That code has been used up.");
-    run("INSERT INTO account_promo_redemptions (user_id, code, credits, created_at) VALUES (?, ?, ?, ?)", userId, code, promo.credits, Date.now());
-    run("UPDATE account_promo_codes SET uses = uses + 1 WHERE code = ?", code);
-    grant(userId, "grant", promo.credits, `Promo code ${code}`);
-    return { code, credits: promo.credits };
-  });
 }
 
 /* -------------------------------- referrals ------------------------------- */
@@ -99,6 +64,7 @@ export function referralSummary(userId: string) {
 
 export function claimReferral(user: User, raw: unknown): { credits: number } {
   if (user.isGuest) throw new ApiError(409, "guest_account", "Create an account first, then claim the invite.");
+  requireConfirmed(user);
   const code = cleanCode(raw, "an invite code");
   return tx(() => {
     const owner = get<{ user_id: string }>("SELECT user_id FROM account_referral_codes WHERE code = ?", code);
@@ -114,4 +80,17 @@ export function claimReferral(user: User, raw: unknown): { credits: number } {
     if (invitesPaid(owner.user_id).n < REFERRAL_LIMIT) grant(owner.user_id, "grant", credits, INVITER_NOTE);
     return { credits };
   });
+}
+
+/** Pays out the friend's link somebody signed up with (`/join?ref=CODE`), once their address counts. A code that does not work is dropped. */
+export function settleReferral(user: User) {
+  if (user.isGuest || unconfirmed(user)) return;
+  const code = get<{ pending_ref: string | null }>("SELECT pending_ref FROM users WHERE id = ?", user.id)?.pending_ref;
+  if (!code) return;
+  run("UPDATE users SET pending_ref = NULL WHERE id = ?", user.id);
+  try {
+    claimReferral(user, code);
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+  }
 }

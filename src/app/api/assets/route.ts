@@ -1,5 +1,5 @@
 import { listAssets, saveAsset, toAsset, UPLOAD_LIMIT } from "@/server/assets";
-import { ApiError, badRequest, intParam, route } from "@/server/http";
+import { ApiError, badRequest, intParam, readForm, route } from "@/server/http";
 
 const KINDS = ["image", "video", "audio"] as const;
 const SOURCES = ["generated", "upload"] as const;
@@ -26,14 +26,7 @@ export const GET = route(({ req, user }) => {
  * Uploads reference media. The type is read from the bytes, never from the name.
  */
 export const POST = route(async ({ req, user }) => {
-  const declared = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > LARGEST + 1_000_000) throw new ApiError(413, "invalid_request", "That file is too large.");
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    throw badRequest("Send the file as multipart form data.");
-  }
+  const form = await readForm(req, LARGEST + 1_000_000);
   const file = form.get("file");
   if (!(file instanceof File)) throw badRequest("Attach a file.");
   if (file.size > LARGEST) throw new ApiError(413, "invalid_request", "That file is too large.");
@@ -43,6 +36,7 @@ export const POST = route(async ({ req, user }) => {
     .filter((k) => k !== undefined);
   const row = await saveAsset({
     userId: user.id,
+    by: user,
     bytes: Buffer.from(await file.arrayBuffer()),
     source: "upload",
     accept: accept.length > 0 ? accept : undefined,

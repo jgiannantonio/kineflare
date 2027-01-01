@@ -5,6 +5,7 @@ import { listAssets, ownedAsset, toAsset } from "@/server/assets";
 import type { User } from "@/server/auth";
 import { ApiError } from "@/server/errors";
 import { getJob, submitJobs, type Job } from "@/server/jobs";
+import { needsConsent } from "@/registry/consent";
 import { defaultModel, getModel, models, quoteJob, resolveValues, type MediaType } from "@/registry";
 import { limits, serviceMode, type Mode } from "./config";
 import { computerClient, ensureComputer, saveScreenshot } from "./computer";
@@ -91,7 +92,7 @@ async function waitJobs(ctx: ToolCtx, ids: string[]): Promise<Job[]> {
 const generateMedia: ToolDef = {
   name: "generate_media",
   description:
-    "Generate images, video, speech or music with a model from the registry. Costs credits. Depending on the member's setting this first shows them the model, prompt and price and waits for approval. Use list_models/get_model to pick a model and valid values.",
+    "Generate images, video, speech or music with a model from the registry. Costs credits. Depending on the member's setting, and always when files are used, this first shows them the model, prompt and price and waits for approval. Use list_models/get_model to pick a model and valid values.",
   input_schema: {
     type: "object",
     properties: {
@@ -117,13 +118,17 @@ const generateMedia: ToolDef = {
 
     // Price shown on the card. submitJobs prices again and is the one that charges.
     let price: number;
+    let consent: boolean;
     try {
-      price = quoteJob(model, { prompt, values: resolveValues(model, values, filled), filled, count }).millicredits;
+      const settled = resolveValues(model, values, filled);
+      consent = needsConsent(model, settled, filled);
+      price = quoteJob(model, { prompt, values: settled, filled, count }).millicredits;
     } catch {
       return fail("Could not price that request. Check the values with get_model.", "Could not price");
     }
 
-    if (ctx.mode === "ask") {
+    // Only the member can say that everybody in the files agreed, so files always bring up the card.
+    if (ctx.mode === "ask" || consent) {
       const answer = await ctx.ask("approval", "generate_media", {
         title: `Generate with ${model.name}`,
         modelId: model.id,
@@ -133,6 +138,7 @@ const generateMedia: ToolDef = {
         count,
         price,
         priceLabel: `${formatCredits(price)} credits`,
+        consent,
         choices: ["allow", "deny"],
       });
       if (answer.status !== "allowed" && answer.status !== "always") {
@@ -142,7 +148,7 @@ const generateMedia: ToolDef = {
 
     let jobs: Job[];
     try {
-      jobs = submitJobs(ctx.user, { modelId: model.id, prompt, values, inputs, count, surface: "super", meta: { superChatId: ctx.chatId, superTurnId: ctx.turnId } });
+      jobs = submitJobs(ctx.user, { modelId: model.id, prompt, values, inputs, count, consent, surface: "super", meta: { superChatId: ctx.chatId, superTurnId: ctx.turnId } });
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "The generation could not start.";
       addRow(ctx.chatId, "card", { card: "result", status: "failed", modelId: model.id, modelName: model.name, prompt, jobIds: [], assetIds: [], files: [], message: msg });
@@ -165,11 +171,11 @@ const generateMedia: ToolDef = {
     updateRow(ctx.chatId, card.seq, {
       status,
       assetIds: assets.map((a) => a.id),
-      files: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, posterUrl: a.posterUrl, width: a.width, height: a.height })),
+      files: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, posterUrl: a.posterUrl, width: a.width, height: a.height, isSample: a.isSample })),
       errors: done.filter((j) => j.error).map((j) => j.error!.message),
     });
     return ok(
-      json({ status, files: assets.map((a) => ({ fileId: a.id, kind: a.kind })), errors: done.filter((j) => j.error).map((j) => j.error!.message) }),
+      json({ status, files: assets.map((a) => ({ fileId: a.id, kind: a.kind, readyMadeSample: a.isSample })), errors: done.filter((j) => j.error).map((j) => j.error!.message) }),
       status === "succeeded" ? `Made ${assets.length} ${assets.length === 1 ? "file" : "files"}` : `Generation ${status}`,
     );
   },
@@ -342,7 +348,7 @@ const connectorBase: ToolDef[] = [
     async run(ctx, input) {
       const app = S(input.app, "app", 60).toLowerCase();
       try {
-        const { url, connection } = await startConnect(ctx.user.id, app, ctx.origin);
+        const { url, connection } = await startConnect(ctx.user, app, ctx.origin);
         addRow(ctx.chatId, "card", { card: "connect", app, reason: clip(S(input.reason, "reason", 300, false), 300), url, status: connection.status });
         return ok(
           connection.status === "active" ? `The ${app} app is connected. Its tools are available from the next step.` : `A connect card was shown. The member has not finished connecting ${app} yet.`,

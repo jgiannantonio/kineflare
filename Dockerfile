@@ -35,7 +35,7 @@ COPY --from=build /app/public ./public
 COPY --from=build /app/migrations ./migrations
 COPY --from=build /app/mock-media ./mock-media
 COPY --from=build /app/seed ./seed
-COPY --from=build /app/scripts/backup.mjs ./scripts/backup.mjs
+COPY --from=build /app/scripts/backup.mjs /app/scripts/admin.mjs ./scripts/
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data

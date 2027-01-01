@@ -179,6 +179,12 @@ export async function launch({ width = 1440, height = 900, out = ".", mobile = w
     writeFileSync(file, Buffer.from(r.data, "base64"));
     return file;
   }
+  /** Says yes in the window that asks for permission when files are used. It must come up. */
+  async function agree() {
+    await until(`document.querySelector("[data-consent]")?.getClientRects().length > 0`, 10000, "the question about permission");
+    await click("[data-consent] button", "I have permission");
+    await until(`!document.querySelector("[data-consent]")`, 5000, "the question to go");
+  }
   async function resize(w, h) {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
     await sleep(300);
@@ -192,7 +198,7 @@ export async function launch({ width = 1440, height = 900, out = ".", mobile = w
     rmSync(profile, { recursive: true, force: true });
   }
 
-  return { send, evaluate, until, centre, hover, click, key, type, goto, reload, shot, resize, close, sleep, logs: () => [...new Set(seen)] };
+  return { send, evaluate, until, centre, hover, click, key, type, goto, reload, shot, agree, resize, close, sleep, logs: () => [...new Set(seen)] };
 }
 
 /** Runs named steps, keeps going after a failure, and prints a short report. Returns true when all passed. */

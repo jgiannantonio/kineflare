@@ -6,6 +6,7 @@ import useSWRInfinite from "swr/infinite";
 import useSWR from "swr";
 import { communityWords as w, feedKinds, feedPeriods, feedTabs } from "@/content/community";
 import { fetcher } from "@/lib/api";
+import { useSite } from "@/lib/site";
 import { Artwork, MenuItem, Popover, PopoverClose, PopoverContent, PopoverTrigger, Spinner, cn } from "@/ui";
 import { EmptyState, ErrorLine } from "./bits";
 import { GridSkeleton, PostGrid } from "./post-tile";
@@ -165,6 +166,7 @@ export function FeedFilterBar({ f, set }: { f: FeedFilters; set: (patch: Partial
 }
 
 export function FeedEmpty({ filtered, onClear, action }: { filtered: boolean; onClear: () => void; action: ReactNode }) {
+  const { publishing } = useSite();
   return filtered ? (
     <EmptyState
       text={w.feed.empty}
@@ -175,6 +177,6 @@ export function FeedEmpty({ filtered, onClear, action }: { filtered: boolean; on
       }
     />
   ) : (
-    <EmptyState text={w.feed.emptyAll} action={action} />
+    <EmptyState text={publishing ? w.feed.emptyAll : w.closed} action={action} />
   );
 }

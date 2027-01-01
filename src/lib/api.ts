@@ -17,6 +17,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Heard by the shell: the server no longer knows this browser's session. */
+export const SIGNED_OUT = "kineflare:signed-out";
+
+let askConsent: (() => Promise<boolean>) | null = null;
+
+/** The shell's window that asks for permission registers itself here. */
+export function onConsentNeeded(ask: () => Promise<boolean>): () => void {
+  askConsent = ask;
+  return () => {
+    if (askConsent === ask) askConsent = null;
+  };
+}
+
 interface Options {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   /** A plain object is sent as JSON. A `FormData` is sent as a file upload. */
@@ -26,7 +39,8 @@ interface Options {
 
 /**
  * Calls our own API and returns the parsed answer. Throws `ApiError` on any failure, with the
- * server's `{ error: { code, message } }` when there is one.
+ * server's `{ error: { code, message } }` when there is one. When the server wants to know that
+ * everybody in the files agreed, the person is asked, and on a yes the call is made again.
  */
 export async function api<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
@@ -46,6 +60,11 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const e = (data as { error?: { code?: string; message?: string } } | null)?.error;
+    if (res.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event(SIGNED_OUT));
+    if (e?.code === "consent_required" && askConsent && typeof body === "object" && !isForm && !("consent" in body!)) {
+      if (await askConsent()) return api<T>(path, { method, body: { ...body, consent: true }, signal });
+      throw new ApiError(res.status, e.code, "Not started. You can only use files when everybody in them agrees.");
+    }
     throw new ApiError(res.status, e?.code ?? "error", e?.message ?? "Something went wrong. Try again.");
   }
   return data as T;

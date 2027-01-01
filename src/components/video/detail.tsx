@@ -4,10 +4,12 @@ import { Download, Heart, RotateCcw, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { mutate } from "swr";
+import { SampleMark } from "@/components/studio/sample";
 import { routes } from "@/content/site";
 import { videoCopy as t } from "@/content/video";
 import { ApiError, api, errorMessage, type Asset, type Job } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { jobsKey } from "@/lib/studio";
 import { ButtonLink, Dialog, DialogContent, cn } from "@/ui";
 import { ratioOf } from "./history";
@@ -55,6 +57,7 @@ export function VideoDetail({
   const [publishing, setPublishing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const { member } = useSession();
+  const site = useSite();
 
   function reset(next: boolean) {
     if (!next) {
@@ -151,6 +154,7 @@ export function VideoDetail({
           />
         </div>
         <div className="flex w-full shrink-0 flex-col gap-4 p-6 pt-14 lg:w-[320px]">
+          <SampleMark file={asset} />
           <div className="flex flex-col gap-1">
             <p className="text-xs leading-4 font-medium text-[#FFFFFF99]">
               {t.prompt}
@@ -210,7 +214,7 @@ export function VideoDetail({
               <RotateCcw className="size-4" strokeWidth={1.5} aria-hidden />
               {t.detail.useSettings}
             </button>
-            {post ? (
+            {!site.publishing ? null : post ? (
               <Link href={`${routes.post}/${post}`} className={action}>
                 <Send className="size-4" strokeWidth={1.5} aria-hidden />
                 {t.detail.viewPost}

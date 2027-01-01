@@ -3,6 +3,7 @@
  * Layout and style come from the design; every word here is ours.
  */
 import { brand } from "@/config/brand";
+import { SIGNUP_CREDITS } from "@/config/economy";
 
 export const loginCopy = {
   join: {
@@ -21,20 +22,67 @@ export const loginCopy = {
     switchPrompt: "New here?",
     switchLabel: "Create an account",
   },
-  withWord: { join: "with", login: "to" },
+  withWord: { join: "with", login: "to", reset: "for", forgot: "for", confirm: "for" },
   brandName: brand.name,
   email: "Email",
   password: "Password",
-  passwordHintJoin: "Password (8+ characters)",
+  /** Under the log-in form, on a server that sends no mail: a person sends the link. */
+  lost: "Lost your password? Write to",
+  lostLink: "Lost your password?",
+  /** In the window that opens when a session has ended. */
+  ended: "You were signed out. Log in to go on where you were.",
+  forgot: {
+    title: "Lost your password",
+    headline: "Lost your password",
+    submit: "Send me a link",
+    busy: "Sending…",
+    done: "If that address has an account, a link to set a new password is on its way. It works once, for one hour. Look in your spam folder too.",
+    noMail: "This server does not send mail. To get a link for a new password, write to",
+    noContact: "This server does not send mail. Ask the person who runs it for a link to set a new password.",
+    back: "Back to log in",
+  },
+  confirm: {
+    title: "Confirm your email",
+    headline: "Confirm your email",
+    submit: "Confirm my email",
+    busy: "Confirming…",
+    done: "Your email is confirmed.",
+    /** When this browser is not logged in to the account that the link is for. */
+    password: "Password of that account",
+    go: "Continue",
+    noCode: "Open this page with the whole link from the mail.",
+    /** The bar on every page until the link is used. */
+    bar: (email: string) => `We sent a link to ${email}. Open it to confirm your email and start making things.`,
+    again: "Send again",
+    sent: "Sent. Look in your spam folder too.",
+    change: "Change address",
+    /** After the reason why a link does not work. It leads to /forgot. */
+    lost: "Set a new password",
+  },
+  reset: {
+    title: "Set a new password",
+    headline: "New password",
+    submit: "Save password",
+    busy: "Saving…",
+    password: "New password (10+ characters)",
+    done: "Your password is changed and every device is logged out. API keys no longer work, and webhooks are off.",
+    logIn: "Log in",
+    noCode: "Open this page with the whole link you were sent.",
+    again: "Get a new link",
+  },
+  inviteCode: "Invitation code",
+  /** Above the form on a server by invitation. */
+  inviteOnly: `${brand.name} is by invitation for now. An invitation link fills in the code for you.`,
+  passwordHintJoin: "Password (10+ characters)",
   showPassword: "Show password",
   hidePassword: "Hide password",
   divider: "or",
   /** Shown to a guest who has already made something. */
   guestKeep: "Creating an account keeps everything you made as a guest.",
-  guestLose: "Logging in to another account leaves your guest work behind.",
+  guestLose: "Logging in to another account leaves your guest work behind, and you cannot open it again. To keep it, create an account instead.",
   /** Shown to everyone else on the join side. */
-  joinPerk: "New accounts start with free credits",
-  smallPrint: `By continuing, you agree to the ${brand.name} terms and confirm that you are at least 18 years old.`,
+  joinPerk: `A new account starts with ${SIGNUP_CREDITS} credits`,
+  smallPrint: { before: "By continuing, you agree to the", terms: "terms", between: "and the", privacy: "privacy page", after: ", and confirm that you are at least 18 years old." },
   signedInAs: (name: string) => `You are signed in as ${name}.`,
   pageDone: "Continue",
 };
@@ -49,7 +97,7 @@ export const searchCopy = {
   recentSubtitle: "Searched before",
   clearRecents: "Clear all",
   removeRecent: (q: string) => `Remove “${q}” from recent searches`,
-  popular: "Popular models",
+  popular: "Models to try",
   seeAll: "See all",
   yourFiles: "Your latest files",
   jumpTo: "Jump to",

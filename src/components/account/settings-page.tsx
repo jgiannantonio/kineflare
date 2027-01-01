@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import useSWR from "swr";
 import { Avatar } from "@/components/shell/parts";
-import { common, deleteCopy, gate, languageNames, prefsCopy, profileCopy, sessionsCopy, signInCopy } from "@/content/account";
+import { common, dataCopy, deleteCopy, gate, languageNames, prefsCopy, profileCopy, sessionsCopy, signInCopy } from "@/content/account";
 import { routes } from "@/content/site";
 import { api, errorMessage, fetcher, type Asset, type SessionUser } from "@/lib/api";
 import { useNow } from "@/lib/browser";
 import { refreshSession, setSession, useSession } from "@/lib/session";
+import { useSite } from "@/lib/site";
 import { Button, ButtonLink, Popover, PopoverContent, PopoverTrigger, Spinner, Tag, cn } from "@/ui";
 import { AccountFrame } from "./frame";
 import { Card, FIELD, FieldRow, GuestBanner, LoadError, LoadingCard, ROW_LINE, SignInCard, Status, formatDate, formatDateTime } from "./parts";
@@ -22,11 +23,18 @@ export interface Preferences {
   notices: Record<string, boolean>;
 }
 
+/** What works without the password. */
+interface Access {
+  keys: number;
+  webhooks: number;
+}
+
 interface AccountAnswer {
   user: SessionUser;
   balance: number;
   preferences: Preferences;
   hasPassword: boolean;
+  access: Access;
 }
 
 interface SessionRow {
@@ -213,7 +221,8 @@ function ProfileCard({ user, onSaved }: { user: SessionUser; onSaved: () => void
               value={handle}
               maxLength={31}
               onChange={(e) => setHandle(e.target.value)}
-              autoComplete="username"
+              autoComplete="off"
+              autoCapitalize="none"
               spellCheck={false}
               required
             />
@@ -250,22 +259,47 @@ function EmailForm({ user, onSaved }: { user: SessionUser; onSaved: () => void }
   const save = (e: FormEvent) => {
     e.preventDefault();
     out.run(async () => {
-      await api("/api/account/email", { method: "POST", body: { email, password } });
+      const r = await api<{ user: SessionUser }>("/api/account/email", { method: "POST", body: { email, password } });
       setEmail("");
       setPassword("");
       onSaved();
-      return signInCopy.emailSaved;
+      return r.user.pendingEmail ? signInCopy.emailSent(r.user.pendingEmail) : signInCopy.emailSaved;
     });
   };
+  const resend = () =>
+    out.run(async () => {
+      await api("/api/account/email/resend", { method: "POST" });
+      return signInCopy.resent;
+    });
+  const cancel = () =>
+    out.run(async () => {
+      await api("/api/account/email", { method: "DELETE" });
+      onSaved();
+      return signInCopy.canceled;
+    });
   return (
     <form onSubmit={save} className="flex flex-col" aria-label={signInCopy.changeEmail}>
       <FieldRow label={signInCopy.email} htmlFor={`${ids}-email`}>
         <p className="flex min-h-10 min-w-0 items-center truncate text-sm leading-5 text-text-primary" data-testid="current-email">
-          {user.email}
+          {user.email ?? user.pendingEmail}
         </p>
-        <input id={`${ids}-email`} type="email" className={FIELD} placeholder={signInCopy.newEmail} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+        {user.pendingEmail ? (
+          <div data-testid="pending-email" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-5 text-text-secondary">
+            <span className="min-w-0 break-words">{signInCopy.waiting(user.pendingEmail)}</span>
+            <button type="button" onClick={resend} disabled={out.busy} className="font-medium text-text-primary underline underline-offset-2">
+              {signInCopy.resend}
+            </button>
+            {user.email ? (
+              <button type="button" onClick={cancel} disabled={out.busy} className="font-medium text-text-primary underline underline-offset-2">
+                {signInCopy.cancelChange}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        <input id={`${ids}-email`} name="email" type="email" className={FIELD} placeholder={signInCopy.newEmail} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
         <input
           aria-label={signInCopy.currentPassword}
+          name="current-password"
           type="password"
           className={FIELD}
           placeholder={signInCopy.currentPassword}
@@ -285,17 +319,19 @@ function EmailForm({ user, onSaved }: { user: SessionUser; onSaved: () => void }
   );
 }
 
-function PasswordForm({ onSaved }: { onSaved: () => void }) {
+function PasswordForm({ user, access, onSaved }: { user: SessionUser; access: Access; onSaved: () => void }) {
   const ids = useId();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [endKeys, setEndKeys] = useState(false);
   const out = useOutcome();
   const save = (e: FormEvent) => {
     e.preventDefault();
     out.run(async () => {
-      const r = await api<{ changed: boolean; signedOut: number }>("/api/account/password", { method: "POST", body: { currentPassword: current, newPassword: next } });
+      const r = await api<{ changed: boolean; signedOut: number }>("/api/account/password", { method: "POST", body: { currentPassword: current, newPassword: next, endKeys } });
       setCurrent("");
       setNext("");
+      setEndKeys(false);
       onSaved();
       return signInCopy.passwordSaved(r.signedOut);
     });
@@ -303,19 +339,31 @@ function PasswordForm({ onSaved }: { onSaved: () => void }) {
   return (
     <form onSubmit={save} className="flex flex-col" aria-label={signInCopy.changePassword}>
       <FieldRow label={signInCopy.changePassword} htmlFor={`${ids}-cur`} help={signInCopy.passwordRule}>
-        <input id={`${ids}-cur`} type="password" className={FIELD} placeholder={signInCopy.currentPassword} value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+        {/* Tells a password manager which account the new password is for. */}
+        <input type="text" name="username" autoComplete="username" value={user.email ?? user.pendingEmail ?? ""} readOnly hidden />
+        <input id={`${ids}-cur`} name="current-password" aria-label={signInCopy.currentPassword} type="password" className={FIELD} placeholder={signInCopy.currentPassword} value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
         <input
           aria-label={signInCopy.newPassword}
+          name="new-password"
           type="password"
           className={FIELD}
           placeholder={signInCopy.newPassword}
           value={next}
-          minLength={8}
+          minLength={10}
           maxLength={200}
           onChange={(e) => setNext(e.target.value)}
           autoComplete="new-password"
           required
         />
+        {access.keys + access.webhooks > 0 ? (
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm leading-5 text-text-primary">
+            <input type="checkbox" name="end-keys" checked={endKeys} onChange={(e) => setEndKeys(e.target.checked)} className="mt-[2px] size-4 shrink-0 accent-[#D1FE17]" />
+            <span className="min-w-0">
+              {signInCopy.endKeys(access.keys, access.webhooks)}
+              <span className="block text-text-secondary">{signInCopy.endKeysHint}</span>
+            </span>
+          </label>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="soft" size="sm" disabled={out.busy}>
             {out.busy ? common.saving : signInCopy.changePassword}
@@ -327,13 +375,13 @@ function PasswordForm({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-function SignInDetailsCard({ user, hasPassword, onSaved }: { user: SessionUser; hasPassword: boolean; onSaved: () => void }) {
+function SignInDetailsCard({ user, hasPassword, access, onSaved }: { user: SessionUser; hasPassword: boolean; access: Access; onSaved: () => void }) {
   return (
     <Card id="sign-in" title={signInCopy.title} hint={signInCopy.hint}>
       {hasPassword && !user.isGuest ? (
         <>
           <EmailForm user={user} onSaved={onSaved} />
-          <PasswordForm onSaved={onSaved} />
+          <PasswordForm user={user} access={access} onSaved={onSaved} />
         </>
       ) : (
         <div className={cn("flex flex-col items-start gap-3 py-3 sm:flex-row sm:items-center", ROW_LINE)}>
@@ -349,8 +397,9 @@ function SignInDetailsCard({ user, hasPassword, onSaved }: { user: SessionUser; 
 
 // ── Sessions ────────────────────────────────────────────────────────
 
-function SessionsCard() {
+function SessionsCard({ guest }: { guest: boolean }) {
   const { data, error, isLoading, mutate } = useSWR<{ sessions: SessionRow[] }>("/api/account/sessions", fetcher);
+  const router = useRouter();
   const out = useOutcome();
   const [gone, setGone] = useState<string | null>(null);
   const ago = useAgo();
@@ -373,6 +422,13 @@ function SessionsCard() {
       const r = await api<{ signedOut: number }>("/api/account/sessions", { method: "DELETE" });
       await mutate();
       return sessionsCopy.signedOutMany(r.signedOut);
+    });
+  const signOutEverywhere = () =>
+    out.run(async () => {
+      await api("/api/account/sessions?all=1", { method: "DELETE" });
+      await setSession({ user: null, balance: 0 });
+      router.push(routes.login);
+      return null;
     });
 
   return (
@@ -422,6 +478,14 @@ function SessionsCard() {
             );
           })}
           {others === 0 ? <li className={cn("pt-3 text-sm leading-5 text-text-secondary", ROW_LINE)}>{sessionsCopy.onlyThis}</li> : null}
+          {guest ? null : (
+            <li className={cn("flex flex-wrap items-center gap-3 pt-3", ROW_LINE)}>
+              <Button variant="outline" size="xs" onClick={signOutEverywhere} disabled={out.busy}>
+                {sessionsCopy.signOutEverywhere}
+              </Button>
+              <span className="text-sm leading-5 text-text-secondary">{sessionsCopy.everywhereHelp}</span>
+            </li>
+          )}
         </ul>
       )}
       {out.ok || out.error ? (
@@ -459,6 +523,7 @@ function Segmented({ label, value, options, onChange, disabled }: { label: strin
 }
 
 function PreferencesCard({ prefs: initial }: { prefs: Preferences }) {
+  const { publishing } = useSite();
   const ids = useId();
   const [prefs, setPrefs] = useState(initial);
   const [langs, setLangs] = useState<string[]>(Object.keys(languageNames));
@@ -484,9 +549,11 @@ function PreferencesCard({ prefs: initial }: { prefs: Preferences }) {
   };
   return (
     <Card id="preferences" title={prefsCopy.title} hint={prefsCopy.hint}>
-      <FieldRow label={prefsCopy.privacy} help={prefsCopy.privacyHelp}>
-        <Segmented label={prefsCopy.privacy} value={prefs.defaultPrivacy} options={prefsCopy.privacyOptions} onChange={(v) => save({ defaultPrivacy: v as Preferences["defaultPrivacy"] })} disabled={out.busy} />
-      </FieldRow>
+      {publishing ? (
+        <FieldRow label={prefsCopy.privacy} help={prefsCopy.privacyHelp}>
+          <Segmented label={prefsCopy.privacy} value={prefs.defaultPrivacy} options={prefsCopy.privacyOptions} onChange={(v) => save({ defaultPrivacy: v as Preferences["defaultPrivacy"] })} disabled={out.busy} />
+        </FieldRow>
+      ) : null}
       <FieldRow label={prefsCopy.language} htmlFor={`${ids}-lang`}>
         <select
           id={`${ids}-lang`}
@@ -519,6 +586,41 @@ function PreferencesCard({ prefs: initial }: { prefs: Preferences }) {
   );
 }
 
+// ── Data ────────────────────────────────────────────────────────────
+
+function DataCard({ hasPassword }: { hasPassword: boolean }) {
+  const ids = useId();
+  const [password, setPassword] = useState("");
+  const out = useOutcome();
+  const start = (e: FormEvent) => {
+    e.preventDefault();
+    out.run(async () => {
+      const r = await api<{ url: string }>("/api/account/export", { method: "POST", body: hasPassword ? { password } : {} });
+      setPassword("");
+      window.location.assign(r.url);
+      return dataCopy.started;
+    });
+  };
+  return (
+    <Card id="data" title={dataCopy.title} hint={dataCopy.hint}>
+      <form onSubmit={start} className="flex flex-col" aria-label={dataCopy.title}>
+        <p className={cn("py-3 text-sm leading-5 text-text-secondary", ROW_LINE)}>{dataCopy.body}</p>
+        {hasPassword ? (
+          <FieldRow label={dataCopy.password} htmlFor={`${ids}-pw`}>
+            <input id={`${ids}-pw`} name="current-password" type="password" className={FIELD} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          </FieldRow>
+        ) : null}
+        <div className={cn("flex flex-wrap items-center gap-3 pt-3", ROW_LINE)}>
+          <Button type="submit" variant="soft" size="sm" disabled={out.busy}>
+            {out.busy ? dataCopy.preparing : dataCopy.button}
+          </Button>
+          <Status ok={out.ok} error={out.error} />
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 // ── Delete ──────────────────────────────────────────────────────────
 
 function DeleteCard({ hasPassword }: { hasPassword: boolean }) {
@@ -544,7 +646,7 @@ function DeleteCard({ hasPassword }: { hasPassword: boolean }) {
         <FieldRow label={deleteCopy.typeLabel} htmlFor={`${ids}-confirm`}>
           <input id={`${ids}-confirm`} className={FIELD} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} placeholder={deleteCopy.word} />
           {hasPassword ? (
-            <input aria-label={deleteCopy.password} type="password" className={FIELD} placeholder={deleteCopy.password} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            <input aria-label={deleteCopy.password} name="current-password" type="password" className={FIELD} placeholder={deleteCopy.password} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           ) : null}
         </FieldRow>
         <div className={cn("flex flex-wrap items-center gap-3 pt-3", ROW_LINE)}>
@@ -582,7 +684,8 @@ export function SettingsPage() {
     );
   } else if (!user) {
     body = <SignInCard {...gateFor("settings")} next={routes.settings} />;
-  } else if (error || !data) {
+  } else if (!data) {
+    // Only without anything to show: a later read that failed leaves the forms as they are.
     body = <LoadError message={errorMessage(error)} onRetry={() => mutate()} />;
   } else {
     const u = data.user;
@@ -590,9 +693,10 @@ export function SettingsPage() {
       <>
         {u.isGuest ? <GuestBanner next={routes.settings} /> : null}
         <ProfileCard key={u.id} user={u} onSaved={onSaved} />
-        <SignInDetailsCard user={u} hasPassword={data.hasPassword} onSaved={onSaved} />
-        <SessionsCard />
+        <SignInDetailsCard user={u} hasPassword={data.hasPassword} access={data.access} onSaved={onSaved} />
+        <SessionsCard guest={u.isGuest} />
         <PreferencesCard prefs={data.preferences} />
+        <DataCard hasPassword={data.hasPassword} />
         <DeleteCard hasPassword={data.hasPassword} />
       </>
     );

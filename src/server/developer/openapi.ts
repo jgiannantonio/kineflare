@@ -19,6 +19,7 @@ const FILE: Schema = {
     duration: nullable("number", "Seconds"),
     title: t("string"),
     generationId: nullable("string"),
+    sample: t("boolean", "A ready-made sample from a demo server, not made from the prompt."),
     url: t("string", "Path of the bytes: /api/v1/files/{id}/content. Send the same key."),
     createdAt: t("integer", "Unix milliseconds"),
     cursor: t("integer", "Pass as `before` to get the next page."),
@@ -80,6 +81,7 @@ const SCHEMAS: Record<string, Schema> = {
       promptMissing: t("boolean"),
       balance: t("integer", "Millicredits."),
       affordable: t("boolean"),
+      sample: t("boolean", "True on a demo server: the result will be a ready-made sample, not made from the prompt."),
     },
   },
   Generation: {
@@ -99,10 +101,12 @@ const SCHEMAS: Record<string, Schema> = {
       cost: t("integer", "Millicredits held, then charged on success or returned on failure."),
       error: { type: ["object", "null"], properties: { code: t("string"), message: t("string") } },
       batchId: nullable("string"),
+      sample: t("boolean", "True when a demo server made it: the files are ready-made samples, not made from the prompt."),
       eta: t("integer"),
       createdAt: t("integer"),
       startedAt: nullable("integer"),
       finishedAt: nullable("integer"),
+      consentAt: nullable("integer"),
       files: t("array", undefined, { items: { $ref: "#/components/schemas/File" } }),
       cursor: t("integer"),
     },
@@ -111,14 +115,14 @@ const SCHEMAS: Record<string, Schema> = {
 };
 
 const ERRORS: Record<string, string> = {
-  "400": "Bad input (invalid_request).",
+  "400": "Bad input (invalid_request), or files without permission (consent_required).",
   "401": "Missing, unknown or revoked key (unauthorized).",
   "402": "Not enough credits (insufficient_credits).",
   "403": "The key lacks the scope (forbidden).",
   "404": "Not found, or not yours (not_found).",
   "409": "Conflict: model unavailable, not cancelable, or a limit.",
   "422": "Idempotency-Key reused with a different body (idempotency_mismatch).",
-  "429": "Rate limited (rate_limited) or too many running (too_many_jobs). See Retry-After.",
+  "429": "Rate limited (rate_limited) or too many running (too_many_jobs), see Retry-After; or the account's limit for 24 hours is reached (daily_limit).",
 };
 
 function operation(id: string, r: RouteSpec): Schema {

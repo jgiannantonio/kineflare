@@ -4,8 +4,10 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
+import { PostMark } from "@/components/studio/sample";
 import { communityWords as w } from "@/content/community";
 import { fetcher } from "@/lib/api";
+import { useSite } from "@/lib/site";
 import { Artwork, cn } from "@/ui";
 import { Avatar, ErrorLine, postHref, profileHref } from "./bits";
 import { PostMedia } from "./post-tile";
@@ -29,6 +31,7 @@ function Side({ post, slot, className, fade }: { post?: Post; slot: string; clas
  */
 export function Featured({ onPublish }: { onPublish: () => void }) {
   const { data, error, isLoading, mutate } = useSWR<PostPage>("/api/explore?tab=trending&limit=3", fetcher);
+  const { publishing } = useSite();
   const [pick, setPick] = useState(0);
   const posts = data?.posts ?? [];
   const n = posts.length;
@@ -44,6 +47,7 @@ export function Featured({ onPublish }: { onPublish: () => void }) {
         <Side post={next} slot="community/featured-right" className="top-[82px] left-[453px] h-[412px] w-[732px] rounded-[29.685px] opacity-[0.885553]" fade="linear-gradient(in oklab 90deg, #000000 67.74%, #000000C2 100%)" />
         <div className={cn("relative aspect-[1006/567] w-full rounded-[13.012px] desktop:absolute desktop:top-[5px] desktop:left-6 desktop:h-[567px] desktop:w-[1006px]", card)}>
           {isLoading ? <div className="shimmer size-full bg-surface-secondary" role="status" aria-label={w.feed.loading} /> : main ? <PostMedia key={main.id} post={main} playing className="size-full" /> : <Artwork name="community/featured" className="size-full" />}
+          {main ? <PostMark post={main} over className="top-3 left-3" /> : null}
           {!isLoading ? (
             <div className="absolute inset-x-0 bottom-0 flex flex-col items-center justify-center gap-3 px-4 pt-10 pb-4 md:gap-[23px] desktop:h-[260px] desktop:p-0" style={{ backgroundImage: "linear-gradient(in oklab 180deg, #00000000 0%, #000000C4 84.59%)" }}>
               <div className="flex w-full max-w-[591px] flex-col items-center gap-3 text-center">
@@ -51,7 +55,7 @@ export function Featured({ onPublish }: { onPublish: () => void }) {
                   {main ? main.title || w.featured.label : w.featured.emptyTitle}
                 </h2>
                 <p className="line-clamp-2 hidden w-full max-w-[472px] text-sm leading-5 font-medium text-[#FFFFFF80] md:block">
-                  {main ? main.description || main.prompt || "" : w.featured.emptyBody}
+                  {main ? main.description || main.prompt || "" : publishing ? w.featured.emptyBody : w.closed}
                 </p>
               </div>
               <div className="flex items-center gap-[23px]">
@@ -63,7 +67,7 @@ export function Featured({ onPublish }: { onPublish: () => void }) {
                     <ArrowUpRight className="size-5" strokeWidth={1.5} aria-hidden />
                     {w.featured.open}
                   </Link>
-                ) : (
+                ) : !publishing ? null : (
                   <button
                     type="button"
                     onClick={onPublish}

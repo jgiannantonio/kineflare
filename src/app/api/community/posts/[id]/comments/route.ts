@@ -1,6 +1,7 @@
 import { intParam, publicRoute, readJson, route } from "@/server/http";
 import { addComment, listComments } from "@/server/community/social";
 import { limit } from "@/server/community/shared";
+import { requirePublishing } from "@/server/visibility";
 
 /** GET /api/community/posts/:id/comments?limit=&cursor=  Oldest first. Works signed out. */
 export const GET = publicRoute<{ id: string }>(({ req, user, params }) =>
@@ -9,6 +10,7 @@ export const GET = publicRoute<{ id: string }>(({ req, user, params }) =>
 
 /** POST /api/community/posts/:id/comments  { body }  Full accounts only. */
 export const POST = route<{ id: string }>(async ({ req, user, params }) => {
+  requirePublishing();
   const body = await readJson(req, 16_000);
   limit("comment", user.id);
   limit("commentDaily", user.id);

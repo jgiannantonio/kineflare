@@ -9,10 +9,12 @@ export interface Author {
   handle: string;
   name: string;
   avatarUrl: string | null;
+  isSample: boolean;
 }
 
 export interface Post {
   id: string;
+  isSample: boolean;
   kind: "image" | "video" | "audio";
   media: {
     assetId: string;
@@ -52,6 +54,8 @@ export interface Contest {
   closesAt: number;
   endsAt: number;
   entries: number;
+  /** Whether this server takes entries now. */
+  canEnter: boolean;
 }
 
 export interface ExploreModel {
