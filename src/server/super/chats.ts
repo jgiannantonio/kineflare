@@ -15,11 +15,32 @@ export interface ChatFilter {
   pinned?: boolean;
   search?: string;
   limit: number;
-  /** An `updatedAt` from the previous page. */
+  /** Only chats last changed before this time. Not enough to page with: see `cursor`. */
   before?: number;
+  /** `nextCursor` of the previous page. */
+  cursor?: string;
 }
 
-export function listChats(userId: string, f: ChatFilter): Chat[] {
+/** The place of a page's last chat in the list: pinned, time, id. Two chats can share a millisecond. */
+function chatCursor(c: Chat): string {
+  return Buffer.from(JSON.stringify([c.pinned ? 1 : 0, c.updatedAt, c.id])).toString("base64url");
+}
+
+function readChatCursor(raw: string): [number, number, string] {
+  let v: unknown;
+  try {
+    v = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+  } catch {
+    v = null;
+  }
+  if (!Array.isArray(v) || v.length !== 3 || !Number.isSafeInteger(v[0]) || !Number.isSafeInteger(v[1]) || typeof v[2] !== "string") {
+    throw badRequest("That page link is not valid. Reload the list.");
+  }
+  return v as [number, number, string];
+}
+
+/** Pinned chats first, then the newest. */
+export function listChats(userId: string, f: ChatFilter): { chats: Chat[]; nextCursor: string | null } {
   const where = ["user_id = ?"];
   const params: (string | number)[] = [userId];
   if (f.projectId) {
@@ -35,7 +56,13 @@ export function listChats(userId: string, f: ChatFilter): Chat[] {
     where.push("updated_at < ?");
     params.push(f.before);
   }
-  return all<ChatRow>(`SELECT * FROM super_chats WHERE ${where.join(" AND ")} ORDER BY pinned DESC, updated_at DESC LIMIT ?`, ...params, f.limit).map(toChat);
+  if (f.cursor) {
+    where.push("(pinned, updated_at, id) < (?, ?, ?)");
+    params.push(...readChatCursor(f.cursor));
+  }
+  const rows = all<ChatRow>(`SELECT * FROM super_chats WHERE ${where.join(" AND ")} ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT ?`, ...params, f.limit + 1);
+  const chats = rows.slice(0, f.limit).map(toChat);
+  return { chats, nextCursor: rows.length > f.limit ? chatCursor(chats[chats.length - 1]) : null };
 }
 
 export function newChat(userId: string, input: { title: string; projectId: string | null; skillIds: string[]; incognito: boolean }): Chat {

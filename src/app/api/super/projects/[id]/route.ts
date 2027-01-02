@@ -6,7 +6,7 @@ import { deleteProject, getProject, updateProject } from "@/server/super/library
 /** GET /api/super/projects/:id  The project and its chats. */
 export const GET = route<{ id: string }>(({ user, params }) => ({
   project: getProject(user.id, params.id),
-  chats: listChats(user.id, { projectId: params.id, limit: 200 }),
+  chats: listChats(user.id, { projectId: params.id, limit: 200 }).chats,
 }));
 
 /** PATCH /api/super/projects/:id  { name?, instructions?, fileIds? } */
