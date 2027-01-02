@@ -99,7 +99,7 @@ export function setFollow(user: User, handle: string, on: boolean): { following:
   return { following: on, followers: countFollows(target.id, "followers") };
 }
 
-/** Followers of a member, or the members they follow. Newest first. Guests are left out. */
+/** Followers of a member, or the members they follow. Newest first. Guests are left out. Paged by time and member id: two follows can share a millisecond. */
 export function listFollows(viewer: User | null, handle: string, which: "followers" | "following", limit: number, cursor: string | null): { members: Author[]; nextCursor: string | null } {
   const u = memberByHandle(handle, viewer);
   const c = decodeCursor(cursor);
@@ -107,14 +107,15 @@ export function listFollows(viewer: User | null, handle: string, which: "followe
   const rows = all<{ user_id: string; handle: string; name: string; avatar_asset_id: string | null; author_sample: number; created_at: number }>(
     `SELECT u.id AS user_id, u.handle, u.name, u.avatar_asset_id, u.is_sample AS author_sample, f.created_at
        FROM community_follows f JOIN users u ON u.id = f.${them} AND u.is_guest = 0 AND ${shownMember("u")}
-      WHERE f.${me} = ? AND f.created_at < ?
-      ORDER BY f.created_at DESC LIMIT ?`,
+      WHERE f.${me} = ? AND (f.created_at, u.id) < (?, ?)
+      ORDER BY f.created_at DESC, u.id DESC LIMIT ?`,
     u.id,
     c.s ?? Number.MAX_SAFE_INTEGER,
+    c.id ?? "",
     limit + 1,
   );
   const page = rows.slice(0, limit);
-  return { members: page.map(authorOf), nextCursor: rows.length > limit ? encodeCursor({ s: page[page.length - 1].created_at }) : null };
+  return { members: page.map(authorOf), nextCursor: rows.length > limit ? encodeCursor({ s: page[page.length - 1].created_at, id: page[page.length - 1].user_id }) : null };
 }
 
 /* ---------------------------------- hides --------------------------------- */

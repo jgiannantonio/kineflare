@@ -335,20 +335,21 @@ export function getPost(viewer: User | null, id: string): Post {
   return decorate([livePost(id)], viewer)[0];
 }
 
-/** Members' posts the viewer saved, most recently saved first. */
+/** Members' posts the viewer saved, most recently saved first. Paged by time and post id: two saves can share a millisecond. */
 export function listSaved(viewer: User, limit: number, cursor: string | null): { posts: Post[]; nextCursor: string | null } {
   const c = decodeCursor(cursor);
   const rows = all<PostRow & { saved_at: number }>(
     `${postSelect().replace("SELECT p.*", "SELECT p.*, s.created_at AS saved_at")}
        JOIN community_saves s ON s.post_id = p.id AND s.user_id = ?
-      WHERE s.created_at < ?
-      ORDER BY s.created_at DESC LIMIT ?`,
+      WHERE (s.created_at, s.post_id) < (?, ?)
+      ORDER BY s.created_at DESC, s.post_id DESC LIMIT ?`,
     viewer.id,
     c.s ?? Number.MAX_SAFE_INTEGER,
+    c.id ?? "",
     limit + 1,
   );
   const page = rows.slice(0, limit);
-  return { posts: decorate(page, viewer), nextCursor: rows.length > limit ? encodeCursor({ s: page[page.length - 1].saved_at }) : null };
+  return { posts: decorate(page, viewer), nextCursor: rows.length > limit ? encodeCursor({ s: page[page.length - 1].saved_at, id: page[page.length - 1].id }) : null };
 }
 
 /** Most used tags on visible posts, for the filter chips. */

@@ -104,6 +104,8 @@ export interface Cursor {
   o?: number;
   /** Clock of the first page. */
   t?: number;
+  /** Id of the last seen row, for lists in time order: `s` is then its time, which other rows may share. */
+  id?: string;
 }
 
 export function encodeCursor(c: Cursor): string {
@@ -115,7 +117,7 @@ export function decodeCursor(raw: string | null): Cursor {
   try {
     const c = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Record<string, unknown>;
     const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
-    return { s: num(c.s), o: num(c.o), t: num(c.t) };
+    return { s: num(c.s), o: num(c.o), t: num(c.t), id: typeof c.id === "string" ? c.id : undefined };
   } catch {
     throw badRequest("That page link is not valid. Reload the list.");
   }
