@@ -281,10 +281,14 @@ Example prompts for the home gallery.
 
 ### Chats
 
-#### `GET /api/super/chats?projectId=&pinned=1&search=&limit=50&before=`
-`{ "chats": Chat[] }`. Pinned chats come first, then the newest by `updatedAt`. To page,
-pass `before` = the last chat's `updatedAt`. `search` matches the title (100 characters at
-most). Open incognito chats are listed with `incognito: true`.
+#### `GET /api/super/chats?projectId=&pinned=1&search=&limit=50&cursor=`
+`{ "chats": Chat[], "nextCursor": string|null }`. Pinned chats come first, then the newest by
+`updatedAt`. To page, pass `cursor` = the last answer's `nextCursor`; `null` means there are no
+more. `search` matches the title (100 characters at most). Open incognito chats are listed with
+`incognito: true`. Errors: 400 for a cursor that is not valid.
+
+`before` = a time still limits the list to chats last changed before it. Do not page with it:
+it repeats pinned chats, and skips chats that share a time.
 
 #### `POST /api/super/chats`
 Body: `{ "title"?: string ≤80, "projectId"?: string, "skillIds"?: string[] ≤10, "incognito"?: boolean }`
